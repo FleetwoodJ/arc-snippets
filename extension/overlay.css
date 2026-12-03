@@ -1,0 +1,7 @@
+/* Form and search overlay inside web pages (shadow root). */
+:host { --font: 'ArcSnippetsInter', 'Inter', Arial, sans-serif; }
+.mount { all: initial; }
+.ab-overlay { position: fixed; inset: 0; background: rgba(48, 42, 50, .38); display: flex; align-items: flex-start; justify-content: center; padding-top: 10vh; font-family: var(--font); }
+.ab-panel { width: min(620px, 94vw); height: min(540px, 80vh); background: var(--bg); color: var(--text); border-radius: 12px; overflow: hidden; border-top: 3px solid var(--arc-green); box-shadow: 0 24px 60px rgba(0,0,0,.35); display: flex; flex-direction: column; }
+.ab-panel.assistant { height: min(440px, 70vh); }
+.ab-panel > * { flex: 1; min-height: 0; }

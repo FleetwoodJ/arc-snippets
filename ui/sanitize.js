@@ -1,0 +1,52 @@
+// Cleans rich snippet HTML before it is shown or inserted anywhere. Snippets can come from shared
+// libraries and imported files, so their HTML is untrusted: only formatting survives, never script.
+const KEEP = new Set(['a', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'sub', 'sup', 'small', 'mark', 'font', 'span', 'div', 'p', 'br', 'hr',
+  'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'img']);
+// Removed together with everything inside them.
+const DROP = new Set(['script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'svg', 'math', 'form', 'input', 'textarea',
+  'button', 'select', 'option', 'link', 'meta', 'base', 'noscript', 'template', 'audio', 'video', 'source', 'track', 'canvas', 'portal', 'title', 'head']);
+const ATTRS = new Set(['href', 'src', 'alt', 'title', 'width', 'height', 'colspan', 'rowspan', 'style', 'color', 'face', 'size', 'align', 'target', 'class']);
+const SAFE_URL = /^(https?:|mailto:|tel:|#|\/(?!\/))/i;
+const SAFE_IMAGE = /^data:image\/(png|gif|jpe?g|webp);base64,[a-z0-9+/=\s]+$/i;
+
+function cleanUrl(name, value) {
+  const v = value.trim().replace(/[\u0000-\u001F\u007F\s]+/g, '');
+  if (SAFE_URL.test(v)) return value.trim();
+  if (name === 'src' && SAFE_IMAGE.test(value.trim())) return value.trim();
+  return null;
+}
+
+function walk(node) {
+  for (const child of [...node.childNodes]) {
+    if (child.nodeType === 8) { child.remove(); continue; } // comments
+    if (child.nodeType !== 1) continue;
+    const tag = child.localName;
+    if (DROP.has(tag)) { child.remove(); continue; }
+    walk(child);
+    if (!KEEP.has(tag)) { child.replaceWith(...child.childNodes); continue; }
+    for (const attr of [...child.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (!ATTRS.has(name)) { child.removeAttribute(attr.name); continue; }
+      if (name === 'href' || name === 'src') {
+        const url = cleanUrl(name, attr.value);
+        if (url === null) child.removeAttribute(attr.name); else child.setAttribute(name, url);
+      } else if (name === 'style' && /expression\s*\(|url\s*\(|javascript:|@import|behavior\s*:/i.test(attr.value)) {
+        child.removeAttribute(attr.name);
+      } else if (name === 'target' && attr.value !== '_blank') {
+        child.removeAttribute(attr.name);
+      }
+    }
+    if (tag === 'a' && child.getAttribute('target') === '_blank') child.setAttribute('rel', 'noopener noreferrer');
+  }
+}
+
+export function sanitizeHtml(html) {
+  if (!html) return '';
+  const tpl = document.createElement('template'); // template content is inert: nothing loads or runs while we clean it
+  tpl.innerHTML = String(html);
+  walk(tpl.content);
+  return tpl.innerHTML;
+}
+
+/** Same, for the insertion steps built by the engine. */
+export const sanitizeSteps = (steps) => steps.map((s) => (s.type === 'insert' && s.html ? { ...s, html: sanitizeHtml(s.html) } : s));

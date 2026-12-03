@@ -1,0 +1,20 @@
+/* Desktop popup windows and the extension toolbar popup. */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("fonts/inter-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("fonts/inter-600.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("fonts/inter-700.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 900; font-display: swap; src: url("fonts/inter-900.woff2") format("woff2"); }
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; overflow: hidden; }
+em, i { font-style: normal; }
+.popup { height: 100%; display: flex; flex-direction: column; border-top: 3px solid var(--arc-green); }
+.popup > * { flex: 1; min-height: 0; }
+.popup .ab-form-head, .popup .ab-assist-search { -webkit-app-region: drag; }
+.popup .ab-form-head *, .popup .ab-assist-search input, .popup button, .popup input, .popup select, .popup textarea, .popup label { -webkit-app-region: no-drag; }
+/* Extension toolbar popup header: Arc dark band so the light logo sits on dark, unaltered */
+.action-head { flex: none !important; display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--arc-dark); color: var(--white); }
+.action-head .lockup { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.action-head img { display: block; height: 18px; width: auto; }
+.action-head .name { display: block; font-weight: 700; font-size: 12px; line-height: 1; }
+.action-head .spacer { flex: 1; }
+.ab-btn.ghost-dark { background: transparent; color: var(--white); border-color: rgba(255,255,255,.4); }

@@ -1,0 +1,61 @@
+import { useState, useEffect, useRef, useCallback } from 'preact/hooks';
+import { getPlatform, loadLibrary } from '../platform.js';
+import { normaliseLibrary } from '../../core/library.js';
+
+// Holds the library, saves it (debounced) and picks up changes made elsewhere
+// (the desktop popup recording usage, shared libraries, the extension syncing).
+export function useLibrary() {
+  const [lib, setLib] = useState(null);
+  const libRef = useRef(null);
+  const timer = useRef(null);
+  const dirty = useRef(false);
+  const platform = getPlatform();
+
+  useEffect(() => {
+    let off;
+    loadLibrary().then((l) => { libRef.current = l; setLib({ ...l }); });
+    off = platform.onChange((incoming) => {
+      if (dirty.current) return; // our own pending save wins; the host merges
+      const l = normaliseLibrary(incoming);
+      libRef.current = l;
+      setLib({ ...l });
+    });
+    const flush = () => { if (dirty.current && libRef.current) { platform.save(libRef.current); dirty.current = false; } };
+    window.addEventListener('beforeunload', flush);
+    return () => { off && off(); window.removeEventListener('beforeunload', flush); };
+  }, []);
+
+  const update = useCallback((mutate, { immediate = false } = {}) => {
+    const l = libRef.current;
+    if (!l) return;
+    mutate(l);
+    l.updatedAt = Date.now();
+    setLib({ ...l });
+    dirty.current = true;
+    clearTimeout(timer.current);
+    const save = () => { platform.save(libRef.current); dirty.current = false; };
+    if (immediate) save(); else timer.current = setTimeout(save, 400);
+  }, []);
+
+  return [lib, update];
+}
+
+export function useHashRoute() {
+  const parse = () => (location.hash.replace(/^#\/?/, '') || 'snippets').split('/').map(decodeURIComponent);
+  const [route, setRoute] = useState(parse);
+  useEffect(() => {
+    const on = () => setRoute(parse());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return route;
+}
+
+export const go = (...parts) => { location.hash = '#/' + parts.filter((p) => p !== undefined && p !== null && p !== '').map(encodeURIComponent).join('/'); };
+
+export function useToast() {
+  const [msg, setMsg] = useState(null);
+  const t = useRef();
+  const show = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(null), 3200); }, []);
+  return [msg, show];
+}

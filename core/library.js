@@ -1,0 +1,306 @@
+// The snippet library: folders, snippets, settings, usage. Plain JSON so it can be stored anywhere.
+
+export const PRODUCT_NAME = 'Arc Snippets';
+export const LIBRARY_VERSION = 1;
+export const EXPORT_KIND = 'arc-snippets-folder';
+
+export function uid(prefix = '') {
+  const r = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16) : Math.random().toString(36).slice(2, 18);
+  return prefix + r;
+}
+
+export const DEFAULT_SETTINGS = {
+  locale: 'en-GB',
+  keyboardLayout: 'uk',
+  theme: 'system',
+  typingSpeed: 200,         // characters per minute, used for time saved
+  hourlyRate: 30,           // value of an hour, used for money saved
+  currency: 'GBP',
+  expansionEnabled: true,
+  assistantHotkey: 'CommandOrControl+Shift+/',
+  restoreClipboard: true,
+  excludedApps: [],         // desktop: process names where expansion is off
+  ignoreBrowsersWhenExtensionConnected: true,
+  launchAtLogin: true,
+  packs: { randomize: true, gmail: true, linkedin: true, text: true },
+  ai: { model: 'claude-opus-5-5', hasKey: false }, // the key itself is kept outside the library, on each device
+  siteBlocklist: [],        // extension: hostnames where expansion is off
+  allowedHosts: [],         // web hosts that {urlload} and {urlsend} may contact, approved by the user
+  notifyOnSharedChanges: true,
+};
+
+export function emptyLibrary() {
+  const now = Date.now();
+  const folderId = uid('f_');
+  return {
+    version: LIBRARY_VERSION,
+    updatedAt: now,
+    folders: [{ id: folderId, name: 'My snippets', trigger: 'start', caseSensitive: false, disabled: false, order: 0, created: now }],
+    snippets: starterSnippets(folderId, now),
+    settings: structuredClone(DEFAULT_SETTINGS),
+    profile: { name: '', email: '', props: {} },
+    usage: { daily: {}, perSnippet: {} },
+    counters: {},
+    subscriptions: [],      // shared libraries: { id, url|path, folderIds, role, lastSync, etag }
+    notifications: [],
+    onboarded: false,
+  };
+}
+
+function starterSnippets(folderId, now) {
+  const mk = (name, shortcut, content, extra = {}) => ({ id: uid('s_'), folderId, name, shortcut, content, rich: false, created: now, updated: now, history: [], comments: [], ...extra });
+  return [
+    mk('Thank you', '/ty', 'Thank you for getting in touch. I really appreciate it.{cursor}'),
+    mk('Email sign-off', '/sig', 'Kind regards,\n\n{user: name}\nArc (U.K.) Systems Ltd\n01268 288100 · www.arcsystems.co.uk'),
+    mk("Today's date", '/date', '{time: dddd D MMMM YYYY}'),
+    mk('Meeting follow-up', '/followup', 'Hi {formtext: name=first name; default=there},\n\nThanks for your time {formmenu: today; yesterday; this morning; name=when}. As promised, here is a summary of what we agreed:\n\n{formparagraph: name=summary; rows=4; default=Next steps}\n\n{formtoggle: name=Include call booking; default=yes}Shall we book a follow-up call for {formdate: dddd D MMMM; name=call date; default={time: YYYY-MM-DD; shift=+7D}}?\n\n{endformtoggle}Kind regards,\n{user: name}'),
+    mk('Price with VAT', '/vat', 'Net price: {formtext: name=net; default=100; cols=8}\nVAT rate: {formmenu: 20; 5; 0; name=rate; itemformatter=(r) -> r & "%"}\nVAT: {=net * rate / 100; format=$,.2f}\nTotal: {=net * (1 + rate / 100); format=$,.2f}'),
+  ];
+}
+
+export function normaliseLibrary(lib) {
+  const base = emptyLibrary();
+  if (!lib || typeof lib !== 'object') return base;
+  const out = { ...base, ...lib };
+  out.settings = { ...DEFAULT_SETTINGS, ...(lib.settings || {}) };
+  out.settings.packs = { ...DEFAULT_SETTINGS.packs, ...(lib.settings?.packs || {}) };
+  out.settings.ai = { ...DEFAULT_SETTINGS.ai, ...(lib.settings?.ai || {}) };
+  out.profile = { name: '', email: '', props: {}, ...(lib.profile || {}) };
+  out.usage = { daily: {}, perSnippet: {}, ...(lib.usage || {}) };
+  out.folders = Array.isArray(lib.folders) && lib.folders.length ? lib.folders : base.folders;
+  out.snippets = Array.isArray(lib.snippets) ? lib.snippets.map((s) => ({ history: [], comments: [], rich: false, ...s })) : base.snippets;
+  out.subscriptions = Array.isArray(lib.subscriptions) ? lib.subscriptions : [];
+  out.notifications = Array.isArray(lib.notifications) ? lib.notifications : [];
+  out.counters = lib.counters || {};
+  out.settings.allowedHosts = Array.isArray(out.settings.allowedHosts) ? out.settings.allowedHosts.filter((h) => typeof h === 'string') : [];
+  delete out.settings.ai.apiKey;
+  delete out.settings.insertMethod;
+  delete out.settings.showTrayIcon;
+  return out;
+}
+
+/* ---------- web hosts that snippets may contact ---------- */
+// Snippets can come from shared libraries and imported files, so a snippet may only load from or send to
+// a web host after the user has approved that host once.
+export const HOST_NOT_ALLOWED = 'HOST_NOT_ALLOWED:';
+
+export function hostOf(url) {
+  try { const u = new URL(String(url)); return /^https?:$/.test(u.protocol) ? u.host.toLowerCase() : ''; } catch { return ''; }
+}
+
+export const hostAllowed = (settings, url) => {
+  const host = hostOf(url);
+  return !!host && (settings?.allowedHosts || []).includes(host);
+};
+
+/** Throws a recognisable error when a snippet may not contact this address. */
+export function checkSnippetUrl(settings, url) {
+  if (!/^https?:\/\//i.test(String(url))) throw new Error('Only http and https addresses can be loaded');
+  if (!hostAllowed(settings, url)) throw new Error(HOST_NOT_ALLOWED + hostOf(url));
+}
+
+/** Hosts a rendered snippet wants to contact that the user has not approved yet. */
+export function unapprovedHosts(result, settings) {
+  const hosts = new Set();
+  for (const s of result?.segments || []) {
+    if (s.t === 'action' && s.action === 'urlsend' && hostOf(s.url) && !hostAllowed(settings, s.url)) hosts.add(hostOf(s.url));
+    if (s.t === 'error' && String(s.msg).includes(HOST_NOT_ALLOWED)) hosts.add(String(s.msg).split(HOST_NOT_ALLOWED)[1].trim().split(/\s/)[0]);
+  }
+  return [...hosts].filter(Boolean);
+}
+
+/** Settings that stay on one device and are never synced between the desktop app and the extension. */
+export function withoutDeviceSecrets(lib) {
+  const { ai, ...settings } = lib.settings || {};
+  return { ...lib, settings: { ...settings, ai: { model: ai?.model || DEFAULT_SETTINGS.ai.model } } };
+}
+
+const HISTORY_LIMIT = 50;
+
+export function saveSnippet(lib, snippet, { author } = {}) {
+  const now = Date.now();
+  const idx = lib.snippets.findIndex((s) => s.id === snippet.id);
+  if (idx < 0) {
+    lib.snippets.push({ history: [], comments: [], created: now, ...snippet, updated: now });
+  } else {
+    const prev = lib.snippets[idx];
+    const changed = prev.content !== snippet.content || prev.name !== snippet.name || prev.shortcut !== snippet.shortcut || prev.rich !== snippet.rich;
+    const history = prev.history ? prev.history.slice() : [];
+    if (changed && (!history.length || now - (history[0].at || 0) > 60_000 || history[0].content !== prev.content)) {
+      history.unshift({ at: prev.updated || now, name: prev.name, shortcut: prev.shortcut, content: prev.content, rich: prev.rich, author: prev.author || '' });
+    }
+    lib.snippets[idx] = { ...prev, ...snippet, history: history.slice(0, HISTORY_LIMIT), updated: changed ? now : prev.updated, author: changed ? (author || prev.author || '') : prev.author };
+  }
+  lib.updatedAt = now;
+  return lib;
+}
+
+export function recordUsage(lib, snippet, chars) {
+  const day = new Date().toISOString().slice(0, 10);
+  const d = lib.usage.daily[day] || { count: 0, chars: 0 };
+  d.count++; d.chars += chars;
+  lib.usage.daily[day] = d;
+  const p = lib.usage.perSnippet[snippet.id] || { count: 0, chars: 0 };
+  p.count++; p.chars += chars; p.last = Date.now();
+  lib.usage.perSnippet[snippet.id] = p;
+  // keep a year of daily rows
+  const keys = Object.keys(lib.usage.daily).sort();
+  while (keys.length > 400) delete lib.usage.daily[keys.shift()];
+  // counters used by {counter}
+  const m = /\{counter:[^}]*name=([^;}]+)/.exec(snippet.content || '');
+  if (m) {
+    const name = m[1].trim();
+    const start = Number((/start=(\d+)/.exec(snippet.content) || [])[1] || 1);
+    lib.counters[name] = lib.counters[name] !== undefined ? lib.counters[name] + 1 : start;
+  }
+  return lib;
+}
+
+export function usageSummary(lib, days = 30) {
+  const s = lib.settings;
+  let count = 0, chars = 0;
+  for (const d of Object.values(lib.usage.daily)) { count += d.count; chars += d.chars; }
+  const minutes = chars / (s.typingSpeed || 200);
+  const hours = minutes / 60;
+  const series = [];
+  const today = new Date();
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    series.push({ date: key, ...(lib.usage.daily[key] || { count: 0, chars: 0 }) });
+  }
+  const top = Object.entries(lib.usage.perSnippet)
+    .map(([id, u]) => ({ snippet: lib.snippets.find((x) => x.id === id), ...u }))
+    .filter((x) => x.snippet)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+  return { count, chars, hours, money: hours * (s.hourlyRate || 0), series, top };
+}
+
+// ---- export / import of folders ----
+export function exportFolders(lib, folderIds) {
+  const folders = lib.folders.filter((f) => folderIds.includes(f.id));
+  return {
+    kind: EXPORT_KIND,
+    version: LIBRARY_VERSION,
+    exportedAt: new Date().toISOString(),
+    folders: folders.map((f) => ({ ...f, snippets: lib.snippets.filter((s) => s.folderId === f.id).map(({ history, ...s }) => s) })),
+  };
+}
+
+export function importFolders(lib, data, { asNew = true, subscriptionId = null, readOnly = false } = {}) {
+  if (!data || data.kind !== EXPORT_KIND || !Array.isArray(data.folders)) {
+    // also accept a bare array of snippets {name, shortcut, content}
+    if (Array.isArray(data)) data = { folders: [{ name: 'Imported snippets', snippets: data }] };
+    else if (data && Array.isArray(data.snippets)) data = { folders: [{ name: data.name || 'Imported snippets', snippets: data.snippets }] };
+    else throw new Error('This file is not an Arc Snippets export');
+  }
+  const created = [];
+  for (const f of data.folders) {
+    const folderId = asNew ? uid('f_') : f.id;
+    const existing = lib.folders.find((x) => x.id === folderId);
+    const folder = { trigger: 'start', caseSensitive: false, disabled: false, ...f, id: folderId, subscriptionId, readOnly, order: lib.folders.length };
+    delete folder.snippets;
+    if (existing) Object.assign(existing, folder); else lib.folders.push(folder);
+    for (const s of f.snippets || []) {
+      const snip = { history: [], comments: [], rich: false, ...s, id: asNew ? uid('s_') : s.id, folderId, created: s.created || Date.now(), updated: s.updated || Date.now() };
+      const i = lib.snippets.findIndex((x) => x.id === snip.id);
+      if (i >= 0) lib.snippets[i] = { ...lib.snippets[i], ...snip, history: lib.snippets[i].history }; else lib.snippets.push(snip);
+    }
+    created.push(folderId);
+  }
+  lib.updatedAt = Date.now();
+  return created;
+}
+
+// Apply a shared library (subscription) update. Returns a list of change descriptions.
+export function applySharedUpdate(lib, sub, data) {
+  const changes = [];
+  const incoming = data.folders || [];
+  const keepIds = new Set();
+  for (const f of incoming) {
+    keepIds.add(f.id);
+    let folder = lib.folders.find((x) => x.id === f.id);
+    if (!folder) {
+      folder = { trigger: 'start', caseSensitive: false, disabled: false, ...f, subscriptionId: sub.id, readOnly: sub.role === 'viewer', order: lib.folders.length };
+      delete folder.snippets;
+      lib.folders.push(folder);
+      changes.push(`New shared folder "${f.name}"`);
+    } else {
+      const { snippets, ...rest } = f;
+      Object.assign(folder, rest, { subscriptionId: sub.id, readOnly: sub.role === 'viewer' });
+    }
+    const incomingSnips = new Map((f.snippets || []).map((s) => [s.id, s]));
+    for (const s of f.snippets || []) {
+      const i = lib.snippets.findIndex((x) => x.id === s.id);
+      if (i < 0) { lib.snippets.push({ history: [], comments: [], rich: false, ...s, folderId: f.id }); changes.push(`Added "${s.name}"`); }
+      else {
+        const cur = lib.snippets[i];
+        if ((s.updated || 0) > (cur.updated || 0) && (cur.content !== s.content || cur.name !== s.name || cur.shortcut !== s.shortcut)) {
+          const history = [{ at: cur.updated, name: cur.name, shortcut: cur.shortcut, content: cur.content, rich: cur.rich, author: cur.author || '' }, ...(cur.history || [])].slice(0, HISTORY_LIMIT);
+          lib.snippets[i] = { ...cur, ...s, folderId: f.id, history };
+          changes.push(`Updated "${s.name}"${s.author ? ` (by ${s.author})` : ''}`);
+        } else if ((s.comments || []).length > (cur.comments || []).length) {
+          lib.snippets[i] = { ...cur, comments: s.comments };
+          changes.push(`New comment on "${s.name}"`);
+        }
+      }
+    }
+    for (const s of lib.snippets.filter((x) => x.folderId === f.id && !incomingSnips.has(x.id))) {
+      if ((s.updated || 0) <= (sub.lastSync || 0)) { lib.snippets = lib.snippets.filter((x) => x !== s); changes.push(`Removed "${s.name}"`); }
+    }
+  }
+  for (const folder of lib.folders.filter((x) => x.subscriptionId === sub.id && !keepIds.has(x.id))) {
+    lib.folders = lib.folders.filter((x) => x !== folder);
+    lib.snippets = lib.snippets.filter((x) => x.folderId !== folder.id);
+    changes.push(`Folder "${folder.name}" is no longer shared with you`);
+  }
+  sub.lastSync = Date.now();
+  if (changes.length) lib.updatedAt = Date.now();
+  return changes;
+}
+
+// Data for writing a shared library back (editors and owners).
+export function sharedPayload(lib, sub) {
+  const ids = lib.folders.filter((f) => f.subscriptionId === sub.id).map((f) => f.id);
+  const data = exportFolders(lib, ids);
+  data.name = sub.name || 'Shared library';
+  data.updatedAt = Date.now();
+  return data;
+}
+
+// Merge two copies of a library (desktop app and browser extension). Newest wins per snippet and folder.
+export function mergeLibraries(a, b) {
+  const pick = (x, y) => ((y?.updated || y?.created || 0) > (x?.updated || x?.created || 0) ? y : x);
+  const out = { ...(a.updatedAt >= b.updatedAt ? a : b) };
+  const folders = new Map(a.folders.map((f) => [f.id, f]));
+  for (const f of b.folders) folders.set(f.id, folders.has(f.id) ? pick(folders.get(f.id), f) : f);
+  const snippets = new Map(a.snippets.map((s) => [s.id, s]));
+  for (const s of b.snippets) snippets.set(s.id, snippets.has(s.id) ? pick(snippets.get(s.id), s) : s);
+  const deleted = new Set([...(a.deleted || []), ...(b.deleted || [])]);
+  out.deleted = [...deleted].slice(-2000);
+  out.folders = [...folders.values()].filter((f) => !deleted.has(f.id));
+  out.snippets = [...snippets.values()].filter((s) => !deleted.has(s.id) && folders.has(s.folderId) && !deleted.has(s.folderId));
+  // usage: take the max of each day
+  const daily = { ...a.usage.daily };
+  for (const [k, v] of Object.entries(b.usage.daily)) daily[k] = !daily[k] || v.count > daily[k].count ? v : daily[k];
+  const per = { ...a.usage.perSnippet };
+  for (const [k, v] of Object.entries(b.usage.perSnippet)) per[k] = !per[k] || v.count > per[k].count ? v : per[k];
+  out.usage = { daily, perSnippet: per };
+  out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+  return out;
+}
+
+export function deleteSnippet(lib, id) {
+  lib.snippets = lib.snippets.filter((s) => s.id !== id);
+  lib.deleted = [...(lib.deleted || []), id].slice(-2000);
+  lib.updatedAt = Date.now();
+}
+
+export function deleteFolder(lib, id) {
+  const ids = lib.snippets.filter((s) => s.folderId === id).map((s) => s.id);
+  lib.snippets = lib.snippets.filter((s) => s.folderId !== id);
+  lib.folders = lib.folders.filter((f) => f.id !== id);
+  lib.deleted = [...(lib.deleted || []), id, ...ids].slice(-2000);
+  lib.updatedAt = Date.now();
+}
