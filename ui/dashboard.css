@@ -274,10 +274,69 @@ ul.arrows li::before {
 
 /* Snippets workspace */
 .workspace {
+  position: relative;
   display: grid;
-  grid-template-columns: 300px 1fr;
+  /* the list keeps at least 200px and never takes more than half the space */
+  grid-template-columns: minmax(200px, min(var(--tree-w, 300px), 50%)) minmax(0, 1fr);
   height: 100vh;
   min-width: 0;
+}
+/* Drag handles on the line between two columns */
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 9px;
+  margin-left: -5px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.resizer:hover::after,
+body.resizing .resizer::after {
+  left: 3px;
+  width: 3px;
+  background: var(--arc-green);
+}
+/* the keyboard focus line uses the focus colour, which stands out on every background */
+.resizer:focus-visible::after {
+  left: 3px;
+  width: 3px;
+  background: var(--focus);
+}
+@media (forced-colors: active) {
+  .resizer:hover::after,
+  .resizer:focus-visible::after,
+  body.resizing .resizer::after {
+    background: Highlight;
+  }
+}
+.resizer:focus-visible {
+  outline: none;
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+.workspace > .resizer {
+  left: min(var(--tree-w, 300px), 50%);
+}
+.split.resizable {
+  position: relative;
+  grid-template-columns: minmax(0, var(--split-left, 50%)) minmax(0, 1fr);
+}
+.split.resizable > .resizer {
+  left: var(--split-left, 50%);
 }
 .tree {
   border-right: 1px solid var(--line);
@@ -1102,13 +1161,18 @@ pre.block {
   }
 }
 @media (max-width: 1100px) {
-  .split {
+  .split,
+  .split.resizable {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(260px, 1fr) auto;
   }
   .pane + .pane {
     border-left: 0;
     border-top: 1px solid var(--line);
+  }
+  /* stacked, so there is no line to drag */
+  .split > .resizer {
+    display: none;
   }
 }
 @media (max-width: 860px) {
@@ -1155,6 +1219,9 @@ pre.block {
   }
   .workspace {
     grid-template-columns: 220px 1fr;
+  }
+  .workspace > .resizer {
+    display: none;
   }
   .page {
     padding: 24px 16px;

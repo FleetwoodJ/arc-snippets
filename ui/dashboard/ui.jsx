@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
 let modalCount = 0;
 /** @param {{ title: any, children?: any, foot?: any, onClose: () => void, wide?: boolean }} props */
@@ -92,3 +92,72 @@ export const Icon = ({ name }) => (
     <path d={ICONS[name]} />
   </svg>
 );
+
+// A size remembered on this computer only (layout is per screen, so it is not synced with the library).
+export function useStoredNumber(key, fallback) {
+  const read = () => {
+    const v = Number(localStorage.getItem(key));
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  };
+  const [value, setValue] = useState(read);
+  const save = (v) => {
+    setValue(v);
+    try {
+      if (v === fallback) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(Math.round(v * 10) / 10));
+    } catch {
+      // a full browser store only means the size is not remembered
+    }
+  };
+  return [value, save];
+}
+
+/**
+ * A drag handle on the line between two columns. Arrow keys move it, Home and End go to the limits,
+ * and double-clicking puts it back to the starting size.
+ * @param {{ label: string, value: number, min: number, max: number, step: number, unit: string,
+ *   fromPointer: (clientX: number) => number, onChange: (v: number) => void, onReset: () => void }} props
+ */
+export function Resizer({ label, value, min, max, step, unit, fromPointer, onChange, onReset }) {
+  const clamp = (v) => Math.min(max, Math.max(min, v));
+  const onPointerDown = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    document.body.classList.add('resizing');
+    const move = (ev) => onChange(clamp(fromPointer(ev.clientX)));
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      document.body.classList.remove('resizing');
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  };
+  const onKeyDown = (e) => {
+    const next = { ArrowLeft: value - step, ArrowRight: value + step, Home: min, End: max }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    onChange(clamp(next));
+  };
+  return (
+    <div
+      class="resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={Math.round(value)}
+      aria-valuemin={Math.round(min)}
+      aria-valuemax={Math.round(max)}
+      aria-valuetext={`${Math.round(value)}${unit}`}
+      tabIndex={0}
+      title="Drag to resize. Double-click to reset."
+      onPointerDown={onPointerDown}
+      onKeyDown={onKeyDown}
+      onDblClick={onReset}
+    />
+  );
+}

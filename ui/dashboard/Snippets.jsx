@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef } from 'preact/hooks';
 import { Editor } from './Editor.jsx';
-import { Modal } from './ui.jsx';
+import { Modal, Resizer, useStoredNumber } from './ui.jsx';
 import { go } from './store.js';
 import { findConflicts, searchSnippets } from '../../core/matcher.js';
 import {
@@ -140,6 +140,8 @@ export function SnippetsPage({ lib, update, route, toast }) {
   const [closed, setClosed] = useState(() => new Set());
   const [folderDlg, setFolderDlg] = useState(null);
   const [picked, setPicked] = useState(() => new Set());
+  const workspace = useRef(null);
+  const [treeWidth, setTreeWidth] = useStoredNumber('arc-tree-width', 300);
   const [dropOn, setDropOn] = useState(null);
   const lastPick = useRef(null);
   const dragging = useRef(null);
@@ -343,7 +345,7 @@ export function SnippetsPage({ lib, update, route, toast }) {
   );
 
   return (
-    <div class="workspace">
+    <div class="workspace" ref={workspace} style={{ '--tree-w': `${treeWidth}px` }}>
       <aside class="tree" aria-label="Folders and snippets">
         <div class="tree-head">
           <input
@@ -471,6 +473,17 @@ export function SnippetsPage({ lib, update, route, toast }) {
           )}
         </div>
       </aside>
+      <Resizer
+        label="Width of the snippet list"
+        value={treeWidth}
+        min={220}
+        max={560}
+        step={20}
+        unit=" pixels"
+        fromPointer={(x) => x - workspace.current.getBoundingClientRect().left}
+        onChange={setTreeWidth}
+        onReset={() => setTreeWidth(300)}
+      />
       {snippet ? (
         <Editor
           key={snippet.id}

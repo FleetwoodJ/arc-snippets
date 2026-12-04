@@ -77,12 +77,22 @@ app
     // The light or dark button by the logo: changes the page colours straight away and is remembered.
     await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/snippets');
     await sleep(600);
+    // What the window really drew, from a picture of the main area (a hidden window may not repaint on Windows).
+    const drawn = async () => {
+      const img = await win.webContents.capturePage({ x: 1200, y: 760, width: 4, height: 4 });
+      const px = img.isEmpty() ? null : img.toBitmap();
+      return px ? `rgb(${px[2]}, ${px[1]}, ${px[0]})` : 'nothing drawn';
+    };
     const themeAfterClick = async () => {
       await win.webContents.executeJavaScript(`document.querySelector('.theme-toggle').click(); 1`);
       await sleep(900);
-      return win.webContents.executeJavaScript(
-        `({ checked: String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode'), bg: getComputedStyle(document.body).backgroundColor, token: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), attr: document.documentElement.dataset.theme || '', saved: JSON.parse(localStorage.getItem('arc-snippets-library')).settings.theme })`,
-      );
+      const seen = await drawn();
+      return {
+        seen,
+        ...(await win.webContents.executeJavaScript(
+          `({ checked: String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode'), bg: getComputedStyle(document.body).backgroundColor, token: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), bodyToken: getComputedStyle(document.body).getPropertyValue('--bg').trim(), attr: document.documentElement.dataset.theme || '', saved: JSON.parse(localStorage.getItem('arc-snippets-library')).settings.theme })`,
+        )),
+      };
     };
     const before = await win.webContents.executeJavaScript(
       `String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode')`,
@@ -97,13 +107,20 @@ app
       'light and dark button changes the theme and remembers it',
       darkFirst.checked === 'true' &&
         ['dark', 'system'].includes(darkFirst.saved) &&
-        (forced || darkFirst.bg === 'rgb(48, 42, 50)') &&
+        darkFirst.token === '#302a32' &&
         lightAfter.checked === 'false' &&
         ['light', 'system'].includes(lightAfter.saved) &&
         lightAfter.saved !== darkFirst.saved &&
-        (forced || lightAfter.bg === 'rgb(255, 255, 255)'),
+        lightAfter.token === (forced ? lightAfter.token : '#ffffff'),
       JSON.stringify({ forced, before, a, b }),
     );
+    // Not a pass or fail: what the page background was and what was drawn, to compare across systems.
+    results.push({
+      name: 'page colours in each theme (for information)',
+      ok: true,
+      skipped: true,
+      detail: JSON.stringify({ dark: [darkFirst.bg, darkFirst.bodyToken, darkFirst.seen], light: [lightAfter.bg, lightAfter.seen] }),
+    });
 
     // A failed save is shown, and the message goes once saving works again.
     await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/settings/general');

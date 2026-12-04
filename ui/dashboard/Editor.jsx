@@ -9,7 +9,7 @@ import { buildEnv } from '../env.js';
 import { saveSnippet } from '../../core/library.js';
 import { freeShortcut } from '../../core/matcher.js';
 import { ask, askText, tell } from './dialogs.jsx';
-import { Modal } from './ui.jsx';
+import { Modal, Resizer, useStoredNumber } from './ui.jsx';
 import { aiSystemPrompt } from './ai.js';
 
 const MAX_IMAGE = 1.5e6; // bytes; pictures are stored inside the snippet
@@ -453,6 +453,8 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
   const [draft, setDraft] = useState(snippet);
   const [dialog, setDialog] = useState(null);
   const [previewKey, setPreviewKey] = useState(0);
+  const splitRef = useRef(null);
+  const [split, setSplit] = useStoredNumber('arc-editor-split', 50);
   const stateRef = useRef(newState());
   const taRef = useRef(null);
   const richRef = useRef(null);
@@ -739,7 +741,21 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
           )}
         </div>
       )}
-      <div class="split">
+      <div class="split resizable" ref={splitRef} style={{ '--split-left': `${split}%` }}>
+        <Resizer
+          label="Width of the snippet and preview"
+          value={split}
+          min={25}
+          max={75}
+          step={5}
+          unit=" percent for the snippet"
+          fromPointer={(x) => {
+            const r = splitRef.current.getBoundingClientRect();
+            return ((x - r.left) / r.width) * 100;
+          }}
+          onChange={setSplit}
+          onReset={() => setSplit(50)}
+        />
         <div class="pane">
           <div class="pane-head">Snippet</div>
           <div class="pane-body">
