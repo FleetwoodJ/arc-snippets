@@ -38,6 +38,12 @@ contextBridge.exposeInMainWorld('arcPlatform', {
     requestAccessibility: () => ipcRenderer.invoke('desktop:requestAccessibility'),
     pickSharedLibrary: (mode, opts) => ipcRenderer.invoke('desktop:pickShared', mode, opts),
     expanders: () => ipcRenderer.invoke('desktop:expanders'),
+    backup: {
+      status: () => ipcRenderer.invoke('backup:status'),
+      choose: () => ipcRenderer.invoke('backup:choose'),
+      off: () => ipcRenderer.invoke('backup:off'),
+      onChange: (cb) => listen('backup:changed', cb),
+    },
     pairing: () => ipcRenderer.invoke('desktop:pairing'),
     resetPairing: () => ipcRenderer.invoke('desktop:resetPairing'),
   },

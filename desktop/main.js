@@ -48,6 +48,7 @@ import { startSyncServer } from './syncserver.js';
 import { findExpanders } from './expanders.js';
 import { storeAiKey, readAiKey } from './aikey.js';
 import { fetchUrl } from './network.js';
+import { backupToFolder } from './backup.js';
 import { initSharedLibraries, syncAllShared, writeSharedLibraries, watchSharedLibraries, pickSharedLibrary } from './shared.js';
 import { checkForUpdates, installUpdate, openReleasePage, updateState, onUpdateChange, startUpdateChecks } from './updater.js';
 
@@ -510,6 +511,28 @@ async function saveSelection() {
   if (made) showDashboard(`snippets/${made.folderId}/${made.id}`);
 }
 
+/* ---------------- daily backup to a chosen folder ---------------- */
+let backupStatus = { at: 0, error: '' };
+let backupWarnedOn = '';
+function runBackup(force = false) {
+  const folder = lib.settings.backupFolder;
+  if (!folder) return backupStatus;
+  try {
+    const r = backupToFolder(folder, withoutDeviceSecrets(lib), { force });
+    if (r.file && !r.skipped) backupStatus = { at: Date.now(), error: '' };
+    else if (!backupStatus.at) backupStatus = { at: Date.now(), error: '' };
+  } catch (e) {
+    backupStatus = { ...backupStatus, error: e.message };
+    const today = new Date().toDateString();
+    if (backupWarnedOn !== today) {
+      backupWarnedOn = today;
+      notify(`Could not back up your snippets to ${folder}. ${e.message}`);
+    }
+  }
+  if (dashboard && !dashboard.isDestroyed()) dashboard.webContents.send('backup:changed', backupStatus);
+  return backupStatus;
+}
+
 function ourWindowFocused() {
   const w = BrowserWindow.getFocusedWindow();
   return !!w && !w.isDestroyed();
@@ -787,6 +810,25 @@ function registerIpc() {
   ipcMain.handle('desktop:requestAccessibility', () => requestAccessibility());
   ipcMain.handle('desktop:pickShared', (e, mode, opts) => pickSharedLibrary(mode, opts));
   ipcMain.handle('desktop:expanders', () => findExpanders());
+  ipcMain.handle('backup:status', () => backupStatus);
+  ipcMain.handle('backup:choose', async () => {
+    const r = await dialog.showOpenDialog(dashboard, {
+      title: 'Choose a folder for daily backups',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    mutate((l) => {
+      l.settings.backupFolder = r.filePaths[0];
+    });
+    return runBackup(true);
+  });
+  ipcMain.handle('backup:off', () => {
+    mutate((l) => {
+      l.settings.backupFolder = '';
+    });
+    backupStatus = { at: 0, error: '' };
+    return backupStatus;
+  });
   ipcMain.handle('desktop:pairing', () => ({ token: pairing.token, connected: extensionConnected() }));
   ipcMain.handle('desktop:resetPairing', () => {
     pairing = { token: newToken() };
@@ -885,6 +927,8 @@ app.whenReady().then(() => {
   ensurePopup();
   watchSharedLibraries();
   syncAllShared();
+  runBackup();
+  setInterval(() => runBackup(), 60 * 60_000);
   setInterval(() => {
     if (lib.subscriptions.some((s) => s.url)) syncAllShared();
   }, 15 * 60_000);
@@ -939,6 +983,12 @@ app.whenReady().then(() => {
       extensionConnected,
       shortcuts: () => lib.snippets.map((s) => s.shortcut),
       focusApp,
+      backupTo: (folder) => {
+        mutate((l) => {
+          l.settings.backupFolder = folder;
+        });
+        return runBackup(true);
+      },
     });
 });
 
@@ -953,8 +1003,10 @@ function pickDesktopSettings(s) {
     ignoreBrowsersWhenExtensionConnected,
     checkUpdates,
     ai,
+    backupFolder,
   } = s;
   return {
+    backupFolder,
     assistantHotkey,
     keyboardLayout,
     launchAtLogin,

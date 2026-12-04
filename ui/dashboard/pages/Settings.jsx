@@ -328,6 +328,50 @@ function UpdatesRows({ lib, set }) {
   );
 }
 
+// Desktop: a copy of the library every day in a folder you choose, such as one in OneDrive. Off by default.
+function FolderBackupRow({ lib, toast }) {
+  const api = getPlatform().desktop.backup;
+  const [status, setStatus] = useState({ at: 0, error: '' });
+  useEffect(() => {
+    api.status().then(setStatus, () => {});
+    return api.onChange(setStatus);
+  }, []);
+  const folder = lib.settings.backupFolder;
+  const choose = async () => {
+    const r = await api.choose();
+    if (r) {
+      setStatus(r);
+      if (!r.error) toast('Backed up to the folder');
+    }
+  };
+  const hint = !folder ? (
+    'Off. A copy a day, the last 14 kept. A OneDrive folder keeps them off this computer.'
+  ) : status.error ? (
+    <span class="warn">{status.error}</span>
+  ) : (
+    <>
+      <span class="mono break-all">{folder}</span>
+      {status.at
+        ? ` · last copy ${new Date(status.at).toLocaleString(lib.settings.locale, { dateStyle: 'medium', timeStyle: 'short' })}`
+        : ''}
+    </>
+  );
+  return (
+    <Setting id="set-folder-backup" title="Back up every day to a folder" hint={hint}>
+      <span class="row">
+        <button class="ab-btn ghost" onClick={choose} {...named('set-folder-backup')}>
+          {folder ? 'Change' : 'Choose folder'}
+        </button>
+        {folder && (
+          <button class="ab-btn ghost" onClick={() => api.off().then(setStatus)}>
+            Turn off
+          </button>
+        )}
+      </span>
+    </Setting>
+  );
+}
+
 function DataSettings({ lib, update, toast }) {
   const p = getPlatform();
   const [copies, setCopies] = useState(null);
@@ -422,6 +466,7 @@ function DataSettings({ lib, update, toast }) {
             Download
           </button>
         </Setting>
+        {p.kind === 'desktop' && <FolderBackupRow lib={lib} toast={toast} />}
         <Setting id="set-restore" title="Restore a backup" hint="Replaces your library. A copy of the current one is kept first.">
           <button class="ab-btn ghost" onClick={restoreFile} {...named('set-restore')}>
             Restore

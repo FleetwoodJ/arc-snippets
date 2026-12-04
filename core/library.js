@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS = {
   allowedHosts: [], // web hosts that {urlload} and {urlsend} may contact, approved by the user
   notifications: 'all', // 'all', 'problems' (only things that went wrong or need you) or 'off'
   checkUpdates: true, // desktop: look for new versions on the public releases page
+  backupFolder: '', // desktop: a folder to keep a copy of the library in every day; off until one is chosen
   settingsVersion: 2, // raised when a stored setting needs a one-off change on update
 };
 

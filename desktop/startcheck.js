@@ -5,7 +5,7 @@
 // scripts/checks/pairing-check.mjs runs in a browser at the same time.
 import { app, clipboard } from 'electron';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { uIOhook, UiohookKey as K } from 'uiohook-napi';
 import { saveClipboard, restoreClipboard, writeSnippet } from './inserter.js';
@@ -54,6 +54,7 @@ export function runStartCheck({
   addSharedLibrary,
   syncShared,
   library,
+  backupTo,
 }) {
   const fail = (e) => report([{ name: 'the app runs without an uncaught error', ok: false, detail: String(e?.stack || e).slice(0, 400) }]);
   process.on('uncaughtException', fail);
@@ -214,6 +215,16 @@ export function runStartCheck({
         seen.push(systemTheme());
       }
       return seen.join() === 'system,system,system' || seen.join();
+    });
+    await check('a daily backup is written to the chosen folder', async () => {
+      const folder = join(data, 'check-backups');
+      mkdirSync(folder, { recursive: true });
+      const status = backupTo(folder);
+      const files = readdirSync(folder).filter((n) => /^Arc Snippets backup \d{4}-\d{2}-\d{2}\.json$/.test(n));
+      const copy = files[0] ? JSON.parse(readFileSync(join(folder, files[0]), 'utf8')) : null;
+      return (
+        (files.length === 1 && !status.error && copy?.snippets?.length === library().snippets.length) || JSON.stringify({ files, status })
+      );
     });
     await check('a shared library file is read, and a change to it arrives', async () => {
       const file = join(data, 'check-team.arcsnippets.json');
