@@ -65,6 +65,28 @@ export async function extensionCheck(root, name) {
 
     await type('#t', '/ty');
     check('plain text snippet expands', (await value('#t')) === 'Thank you for getting in touch.', await value('#t'));
+    const backspace = () =>
+      page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+    await backspace();
+    await sleep(600);
+    check('Backspace straight after a snippet puts the shortcut back', (await value('#t')) === '/ty', await value('#t'));
+    await clear();
+    await type('#t', 'Hi /ty');
+    await type('#t', 'x');
+    await backspace();
+    await sleep(600);
+    check(
+      'Backspace after typing more only deletes one character',
+      (await value('#t')) === 'Hi Thank you for getting in touch.',
+      await value('#t'),
+    );
+    await clear();
+    // rich text boxes, as in web apps such as ticketing systems
+    await type('#ce', '/ty');
+    await backspace();
+    await sleep(600);
+    const ce = await page.ev(`document.querySelector('#ce').textContent`);
+    check('Backspace undo works in a rich text box too', ce === '/ty', ce);
     await clear();
     await type('#t', '/dt');
     check('working-day date expands', /^Due \d{1,2} [A-Z][a-z]+ \d{4}$/.test(await value('#t')), await value('#t'));

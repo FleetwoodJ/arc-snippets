@@ -648,6 +648,13 @@ function DesktopSettings({ lib, set, toast }) {
         >
           <Switch on={s.restoreClipboard} onChange={(v) => set({ restoreClipboard: v })} {...named('set-clip')} />
         </Setting>
+        <Setting
+          id="set-undo"
+          title="Backspace puts the shortcut back"
+          hint="Straight after a snippet goes in, Backspace takes it out and leaves the shortcut you typed."
+        >
+          <Switch on={s.backspaceUndo !== false} onChange={(v) => set({ backspaceUndo: v })} {...named('set-undo')} />
+        </Setting>
         <Setting id="set-apps" title="Apps where shortcuts are off" hint="One app per line." stack>
           <LinesBox
             value={s.excludedApps}
@@ -736,6 +743,13 @@ function ExtensionSettings({ lib, set, toast }) {
           }
         >
           <kbd class="set-kbd">{modKey()} + Shift + Space</kbd>
+        </Setting>
+        <Setting
+          id="set-undo"
+          title="Backspace puts the shortcut back"
+          hint="Straight after a snippet goes in, Backspace takes it out and leaves the shortcut you typed."
+        >
+          <Switch on={s.backspaceUndo !== false} onChange={(v) => set({ backspaceUndo: v })} {...named('set-undo')} />
         </Setting>
         <Setting id="set-sites" title="Websites where shortcuts are off" hint="One website per line." stack>
           <LinesBox

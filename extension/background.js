@@ -4,6 +4,7 @@ import {
   emptyLibrary,
   normaliseLibrary,
   recordUsage,
+  unrecordUsage,
   saveSnippet,
   applySharedUpdate,
   uid,
@@ -182,6 +183,13 @@ const handlers = {
     await mutate((lib) => {
       const s = lib.snippets.find((x) => x.id === m.snippetId);
       if (s) recordUsage(lib, s, m.chars || 0);
+    });
+    return true;
+  },
+  'unrecord-usage': async (m) => {
+    await mutate((lib) => {
+      const s = lib.snippets.find((x) => x.id === m.snippetId);
+      if (s) unrecordUsage(lib, s, m.chars || 0);
     });
     return true;
   },

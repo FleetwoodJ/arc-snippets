@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderSnippet, buildInsertion, newState, clickButton, canInsert } from '../render.js';
+import { renderSnippet, buildInsertion, newState, clickButton, canInsert, undoLength } from '../render.js';
 import { parseTemplate } from '../template.js';
 import { formatDate, shiftDate, parseDate } from '../timefmt.js';
 import { formatNumber } from '../numfmt.js';
@@ -331,4 +331,17 @@ test('B shifts by working days', () => {
   assert.equal(shiftDate(fri, '+1B').getDate(), 7);
   assert.equal(shiftDate(fri, '+3B').getDate(), 9);
   assert.equal(shiftDate(new Date(2026, 11, 7), '-1B').getDate(), 4);
+});
+
+test('Backspace undo: only insertions that editors count one character at a time can be taken back', () => {
+  const plain = [{ type: 'insert', text: 'Thank you.\nSam', html: null, cursorBack: 0, hasCursor: false }];
+  assert.equal(undoLength(plain), 14);
+  const withSpace = [...plain, { type: 'insert', text: ' ', html: null, cursorBack: 0, hasCursor: false }];
+  assert.equal(undoLength(withSpace), 15, 'the space that triggered it is counted too');
+  assert.equal(undoLength([{ ...plain[0], hasCursor: true, cursorBack: 3 }]), 0, 'the caret was moved inside it');
+  assert.equal(undoLength([...plain, { type: 'key', combo: 'tab' }]), 0, 'keys were pressed');
+  assert.equal(undoLength([{ ...plain[0], html: '<b>Thank</b> you' }]), 14, 'bold and italic are fine');
+  assert.equal(undoLength([{ ...plain[0], html: '<p>Thank you</p><p>Sam</p>' }]), 0, 'paragraphs are not');
+  assert.equal(undoLength([{ ...plain[0], html: '<ul><li>a</li></ul>' }]), 0, 'lists are not');
+  assert.equal(undoLength([{ ...plain[0], html: 'x<img src="a.png">' }]), 0, 'pictures are not');
 });

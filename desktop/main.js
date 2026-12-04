@@ -33,9 +33,10 @@ import {
   withoutDeviceSecrets,
   notifyAllowed,
   saveSnippet,
+  unrecordUsage,
 } from '../core/library.js';
 import { buildIndex, matchShortcut } from '../core/matcher.js';
-import { renderSnippet, buildInsertion, canInsert, newState } from '../core/render.js';
+import { renderSnippet, buildInsertion, canInsert, newState, undoLength } from '../core/render.js';
 import { draftWithClaude } from '../shared/ai-client.js';
 import { makeCharMap, LETTER_CODES, MODIFIER_CODES, RESET_CODES, K } from './keymap.js';
 import { foregroundApp, focusApp, isBrowser, isExcluded, windowTitle, isGoogleCanvasEditor, warmUp, shutdown } from './foreground.js';
@@ -73,6 +74,9 @@ let hookRunning = false;
 let typed = '';
 let capsLock = false;
 let busy = false;
+// The snippet that just went in, so Backspace straight after it can put the shortcut back.
+/** @type {{ remove: number, put: string, snippetId: string, chars: number, at: number } | null} */
+let lastInsert = null;
 let charMap = makeCharMap('uk');
 let pairing = null;
 let extensionSeenAt = 0;
@@ -359,6 +363,7 @@ async function onMatch(m) {
       if (m.delimiter) steps.push({ type: 'insert', text: m.delimiter, html: null, cursorBack: 0, hasCursor: false });
       const chars = await runSteps(steps, { restoreClipboard: settings.restoreClipboard, notify, checkUrl });
       mutate((l) => recordUsage(l, m.snippet, chars));
+      rememberInsert(steps, m.trigger, m.snippet.id, chars);
     } else {
       // the shortcut stays typed until the form is inserted, so cancelling leaves the text as it was
       popupContext = {
@@ -367,6 +372,7 @@ async function onMatch(m) {
         delimiter: m.delimiter,
         snippetId: m.snippet.id,
         deleteCount: m.deleteCount,
+        trigger: m.trigger,
       };
       await showPopup({ mode: 'form', snippetId: m.snippet.id, trigger: m.trigger, clipboard: clip }, [600, 540]);
     }
@@ -415,6 +421,31 @@ async function insertFromPopup(steps, meta) {
     const chars = await runSteps(steps, { restoreClipboard: lib.settings.restoreClipboard, notify, checkUrl });
     const snippet = lib.snippets.find((s) => s.id === meta?.snippetId);
     if (snippet) mutate((l) => recordUsage(l, snippet, chars));
+    // a form opened by a shortcut can be undone too; a snippet picked in search has no shortcut to put back
+    if (snippet && ctx?.deleteCount) rememberInsert(steps, ctx.trigger || snippet.shortcut, snippet.id, chars);
+  } finally {
+    setTimeout(() => {
+      busy = false;
+      typed = '';
+    }, 120);
+  }
+}
+
+function rememberInsert(steps, trigger, snippetId, chars) {
+  const remove = undoLength(steps);
+  lastInsert = remove && trigger ? { remove, put: trigger, snippetId, chars, at: Date.now() } : null;
+}
+
+// The person's Backspace has already taken out one character; take out the rest and type the shortcut back.
+async function undoInsert(u) {
+  busy = true;
+  try {
+    await deleteChars(u.remove - 1);
+    await runSteps([{ type: 'insert', text: u.put, html: null, cursorBack: 0, hasCursor: false }], {
+      restoreClipboard: lib.settings.restoreClipboard,
+    });
+    const snippet = lib.snippets.find((s) => s.id === u.snippetId);
+    if (snippet) mutate((l) => unrecordUsage(l, snippet, u.chars));
   } finally {
     setTimeout(() => {
       busy = false;
@@ -436,6 +467,22 @@ function onKeyDown(e) {
     return;
   }
   if (MODIFIER_CODES.has(code)) return;
+  // Backspace straight after a snippet went in: any other key, or a click, keeps the snippet
+  const undo = lastInsert;
+  lastInsert = null;
+  if (
+    undo &&
+    code === K.Backspace &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.shiftKey &&
+    lib.settings.backspaceUndo !== false &&
+    Date.now() - undo.at < 60000
+  ) {
+    undoInsert(undo).catch((err) => console.error(err));
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) {
     typed = '';
     return;
@@ -485,6 +532,7 @@ function startHook() {
     uIOhook.on('keydown', onKeyDown);
     uIOhook.on('mousedown', () => {
       typed = '';
+      lastInsert = null;
     });
     uIOhook.start();
     hookRunning = true;

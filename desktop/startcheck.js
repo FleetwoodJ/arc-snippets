@@ -132,6 +132,8 @@ export function runStartCheck({
       ];
       const original = await saveClipboard();
       let outcome = null;
+      /** @type {{ ok: boolean, detail: string } | null} */
+      let undone = null;
       const missed = [];
       try {
         for (const editor of editors) {
@@ -163,6 +165,19 @@ export function runStartCheck({
             await sleep(2500);
             const got = await editor.read();
             outcome = { editor: editor.name, ok: got === text, detail: `${editor.name} holds ${JSON.stringify(got)}` };
+            // Backspace straight after puts the shortcut back. In Notepad the text is still selected after
+            // reading it, so the first key typed replaces it.
+            if (outcome.ok) {
+              for (const key of [K.Slash, K.A, K.R, K.C, K.Z]) {
+                uIOhook.keyTap(key);
+                await sleep(60);
+              }
+              await sleep(2500);
+              uIOhook.keyTap(K.Backspace);
+              await sleep(1500);
+              const back = await editor.read();
+              undone = { ok: back.endsWith('/arcz') && !back.endsWith(text), detail: `${editor.name} holds ${JSON.stringify(back)}` };
+            }
             break;
           } finally {
             proc.kill();
@@ -185,6 +200,12 @@ export function runStartCheck({
             ? ''
             : outcome?.detail || missed.join('; '),
       });
+      if (outcome?.ok)
+        results.push({
+          name: `Backspace straight after puts the shortcut back in ${outcome.editor}`,
+          ok: !!undone?.ok,
+          detail: undone?.ok ? '' : undone?.detail || 'not tried',
+        });
     }
     await check('Light and Dark change only the app, not what macOS or Windows draw', async () => {
       const seen = [];

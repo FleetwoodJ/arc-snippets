@@ -1,6 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyLibrary, saveSnippet, deleteSnippet, deleteFolder, restoreDeleted, mergeLibraries, resetUsage, uid } from '../library.js';
+import {
+  emptyLibrary,
+  recordUsage,
+  unrecordUsage,
+  lastUsedAt,
+  saveSnippet,
+  deleteSnippet,
+  deleteFolder,
+  restoreDeleted,
+  mergeLibraries,
+  resetUsage,
+  uid,
+} from '../library.js';
 
 function demo() {
   const lib = emptyLibrary();
@@ -121,8 +133,33 @@ test('undoing a reset brings the figures back on both sides', () => {
 
 test('a fresh install has every command pack off and the theme matching the system', () => {
   for (const lib of [emptyLibrary(), normaliseLibrary({ snippets: [], folders: [] })]) {
-    assert.deepEqual(Object.values(lib.settings.packs), Object.values(lib.settings.packs).map(() => false));
+    assert.deepEqual(
+      Object.values(lib.settings.packs),
+      Object.values(lib.settings.packs).map(() => false),
+    );
     assert.ok(Object.keys(lib.settings.packs).length >= 4);
     assert.equal(lib.settings.theme, 'system');
   }
+});
+
+test('a use taken back by Backspace comes off the figures, and last used survives a reset and a sync', () => {
+  const { lib } = demo();
+  const s = lib.snippets.find((x) => x.id === 's_b');
+  recordUsage(lib, s, 30);
+  const day = new Date().toISOString().slice(0, 10);
+  const before = { ...lib.usage.daily[day] };
+  recordUsage(lib, s, 12);
+  unrecordUsage(lib, s, 12);
+  assert.deepEqual(lib.usage.daily[day], before);
+  assert.equal(lib.usage.perSnippet.s_b.count, 1);
+  const when = lastUsedAt(lib, 's_b');
+  assert.ok(when > 0);
+  resetUsage(lib);
+  assert.equal(lastUsedAt(lib, 's_b'), when, 'resetting time saved keeps when each snippet was last used');
+  const other = structuredClone(lib);
+  other.lastUsed.s_b = when + 5000;
+  other.lastUsed.s_a = 1234;
+  const merged = mergeLibraries(lib, other);
+  assert.equal(merged.lastUsed.s_b, when + 5000);
+  assert.equal(merged.lastUsed.s_a, 1234);
 });

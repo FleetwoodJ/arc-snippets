@@ -123,6 +123,20 @@ export function buildInsertion(result) {
   return steps;
 }
 
+// How many characters Backspace has to take out to remove an insertion again, or 0 when that is not safe:
+// the caret was moved inside it, keys were pressed, or it has paragraphs, lists, tables or pictures,
+// which editors do not count one character at a time.
+export function undoLength(steps) {
+  let n = 0;
+  for (const s of steps) {
+    if (s.type !== 'insert') return 0;
+    if (s.hasCursor && s.cursorBack > 0) return 0;
+    if (s.html && /<(p|div|h[1-6]|blockquote|pre|ul|ol|li|table|img|hr)\b/i.test(s.html)) return 0;
+    n += (s.text || '').length;
+  }
+  return n;
+}
+
 // For the preview: everything is fine to insert?
 export function canInsert(result) {
   if (result.pending) return false;

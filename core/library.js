@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS = {
   expansionEnabled: true,
   assistantHotkey: 'CommandOrControl+Shift+/',
   restoreClipboard: true,
+  backspaceUndo: true, // Backspace straight after a snippet goes in puts the shortcut back
   excludedApps: [], // desktop: process names where expansion is off
   ignoreBrowsersWhenExtensionConnected: true,
   launchAtLogin: true,
@@ -51,6 +52,7 @@ export function emptyLibrary() {
     profile: { name: '', email: '', props: {} },
     usage: { daily: {}, perSnippet: {} },
     counters: {},
+    lastUsed: {}, // snippet id -> when it was last used; kept when time saved is reset
     subscriptions: [], // shared libraries: { id, url|path, folderIds, role, lastSync, etag }
     notifications: [],
     onboarded: false,
@@ -71,6 +73,7 @@ export function normaliseLibrary(lib) {
   out.subscriptions = Array.isArray(lib.subscriptions) ? lib.subscriptions : [];
   out.notifications = Array.isArray(lib.notifications) ? lib.notifications : [];
   out.counters = lib.counters || {};
+  out.lastUsed = lib.lastUsed && typeof lib.lastUsed === 'object' ? lib.lastUsed : {};
   out.settings.allowedHosts = Array.isArray(out.settings.allowedHosts)
     ? out.settings.allowedHosts.filter((h) => typeof h === 'string')
     : [];
@@ -179,6 +182,8 @@ export function recordUsage(lib, snippet, chars) {
   p.chars += chars;
   p.last = Date.now();
   lib.usage.perSnippet[snippet.id] = p;
+  // kept apart from the figures, so resetting time saved does not make every snippet look unused
+  lib.lastUsed = { ...(lib.lastUsed || {}), [snippet.id]: p.last };
   // keep a year of daily rows
   const keys = Object.keys(lib.usage.daily).sort();
   while (keys.length > 400) delete lib.usage.daily[keys.shift()];
@@ -190,6 +195,22 @@ export function recordUsage(lib, snippet, chars) {
     lib.counters[name] = lib.counters[name] !== undefined ? lib.counters[name] + 1 : start;
   }
   return lib;
+}
+
+/** Takes one use back off the figures, when Backspace undoes a snippet straight after it went in. */
+export function unrecordUsage(lib, snippet, chars) {
+  const day = new Date().toISOString().slice(0, 10);
+  for (const row of [lib.usage.daily[day], lib.usage.perSnippet[snippet.id]]) {
+    if (!row) continue;
+    row.count = Math.max(0, row.count - 1);
+    row.chars = Math.max(0, row.chars - chars);
+  }
+  return lib;
+}
+
+/** When a snippet was last used: kept across resets of time saved, with older libraries' usage as a fallback. */
+export function lastUsedAt(lib, id) {
+  return lib.lastUsed?.[id] || lib.usage?.perSnippet?.[id]?.last || 0;
 }
 
 export function usageSummary(lib, days = 30) {
@@ -407,6 +428,8 @@ export function mergeLibraries(a, b) {
   const per = { ...ua.perSnippet };
   for (const [k, v] of Object.entries(ub.perSnippet)) per[k] = !per[k] || v.count > per[k].count ? v : per[k];
   out.usage = { daily, perSnippet: per, ...(resetAt ? { resetAt } : {}) };
+  out.lastUsed = { ...(a.lastUsed || {}) };
+  for (const [k, v] of Object.entries(b.lastUsed || {})) if (!(out.lastUsed[k] >= v)) out.lastUsed[k] = v;
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return out;
 }

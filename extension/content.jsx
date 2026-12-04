@@ -4,7 +4,7 @@ import { render } from 'preact';
 import { FormView, Assistant } from '../ui/components/FormView.jsx';
 import { normaliseLibrary, unapprovedHosts } from '../core/library.js';
 import { buildIndex, matchShortcut, searchSnippets } from '../core/matcher.js';
-import { renderSnippet, buildInsertion, canInsert, newState } from '../core/render.js';
+import { renderSnippet, buildInsertion, canInsert, newState, undoLength } from '../core/render.js';
 import { sanitizeSteps } from '../ui/sanitize.js';
 import tokensCss from '../ui/tokens.css';
 import formCss from '../ui/form.css';
@@ -20,6 +20,9 @@ function main() {
   let lib = null;
   let index = [];
   let inserting = false;
+  // The snippet that just went in, so Backspace straight after it can put the shortcut back.
+  /** @type {{ el: Element, remove: number, text: string, put: string, snippetId: string, chars: number } | null} */
+  let lastInsert = null;
 
   const ask = (msg) =>
     new Promise((resolve, reject) => {
@@ -390,8 +393,13 @@ function main() {
       restoreCaret(caret);
       if (match) deleteBefore(caret.el, match.deleteCount);
       if (match?.delimiter) steps = [...steps, { type: 'insert', text: match.delimiter, html: null, cursorBack: 0, hasCursor: false }];
-      const chars = await runSteps(caret.el, sanitizeSteps(steps));
+      const clean = sanitizeSteps(steps);
+      const chars = await runSteps(caret.el, clean);
       ask({ type: 'record-usage', snippetId: snippet.id, chars }).catch(() => {});
+      const remove = match && caret.el ? undoLength(clean) : 0;
+      lastInsert = remove
+        ? { el: caret.el, remove, text: clean.map((x) => x.text || '').join(''), put: match.trigger, snippetId: snippet.id, chars }
+        : null;
     } finally {
       setTimeout(() => {
         inserting = false;
@@ -475,6 +483,44 @@ function main() {
       </div>,
     );
   }
+
+  /* ---------- Backspace straight after a snippet puts the shortcut back ---------- */
+  const flat = (t) => t.replace(/\n/g, '');
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      const u = lastInsert;
+      if (!u || ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
+      lastInsert = null; // any other key, or a click, keeps the snippet
+      if (!e.isTrusted || e.key !== 'Backspace' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+      if (!lib || lib.settings.backspaceUndo === false) return;
+      const el = editableOf(e.composedPath()[0]);
+      if (el !== u.el) return;
+      // only when the text just before the caret is still the snippet, so nothing else is ever removed
+      const before = textBeforeCaret(el);
+      if (before == null || !flat(before).endsWith(flat(u.text).slice(-60))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      inserting = true;
+      try {
+        deleteBefore(el, u.remove);
+        insertText(el, u.put, null);
+        ask({ type: 'unrecord-usage', snippetId: u.snippetId, chars: u.chars }).catch(() => {});
+      } finally {
+        setTimeout(() => {
+          inserting = false;
+        }, 50);
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    'mousedown',
+    () => {
+      lastInsert = null;
+    },
+    true,
+  );
 
   /* ---------- typing ---------- */
   document.addEventListener(

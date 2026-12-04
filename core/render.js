@@ -24,7 +24,7 @@ import { stripHtml, escapeHtml, segmentsToText } from './insertion.js';
 
 // The insertion helpers live in insertion.js; they are re-exported so callers keep one import.
 export { stripHtml, escapeHtml };
-export { segmentsToText, buildInsertion, canInsert } from './insertion.js';
+export { segmentsToText, buildInsertion, canInsert, undoLength } from './insertion.js';
 
 export function newState() {
   return { values: new Map(), ran: new Set(), cache: new Map(), touched: new Set() };
