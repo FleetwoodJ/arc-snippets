@@ -84,13 +84,19 @@ export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregr
     await check('the dashboard opens and draws', async () => {
       showDashboard();
       const wc = getDashboard().webContents;
+      // Page errors are kept, so a failure says why.
+      const errors = [];
+      wc.on('console-message', (e) => {
+        if (e.level === 'error') errors.push(String(e.message).slice(0, 200));
+      });
       if (wc.isLoading()) await new Promise((r) => wc.once('did-finish-load', r));
       for (let i = 0; i < 40; i++) {
         const h1 = await wc.executeJavaScript(`document.querySelector('h1')?.textContent || ''`);
         if (h1) return true;
         await new Promise((r) => setTimeout(r, 250));
       }
-      return 'no heading drawn';
+      const shown = await wc.executeJavaScript(`location.hash + ' ' + document.body.innerText.slice(0, 120)`).catch(() => '');
+      return `no heading drawn (page: ${JSON.stringify(shown)}; errors: ${JSON.stringify(errors.slice(0, 3))})`;
     });
     report(results);
   }, 4000);

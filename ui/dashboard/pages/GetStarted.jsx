@@ -1,4 +1,5 @@
-// Help, Get started: the three steps, the Mac permission and a box to try shortcuts in.
+// Help, Get started: the Mac permission, the three steps and where to go next. The box to try
+// shortcuts in (TryIt) is on Home.
 import { useState, useEffect } from 'preact/hooks';
 import { go } from '../store.js';
 import { FormView } from '../../components/FormView.jsx';
@@ -8,6 +9,7 @@ import { getPlatform } from '../../platform.js';
 import { importFromFile } from '../importer.js';
 import { buildEnv } from '../../env.js';
 import { modKey } from './common.jsx';
+import { Icon } from '../ui.jsx';
 
 export function GetStarted({ lib, update, toast }) {
   const p = getPlatform();
@@ -52,13 +54,30 @@ export function GetStarted({ lib, update, toast }) {
           Import from a file
         </button>
       </div>
-      <h2>Try it here</h2>
-      <p class="muted">Type a shortcut in the box to see what happens in other apps.</p>
-      <TryIt lib={lib} />
-      <p class="muted small gap-top-l">
-        Next: add form fields and dates with the <a href="#/help/guide">Guide</a>, or share folders with your team on the{' '}
-        <a href="#/sharing">Sharing</a> page.
-      </p>
+      <h2>Next steps</h2>
+      <div class="grid cols-3">
+        <a class="card help-card link-card" href="#/home">
+          <span class="help-icon">
+            <Icon name="keyboard" />
+          </span>
+          <h3>Try a shortcut</h3>
+          <p class="muted small">Home has a box to try your shortcuts in, and shows the time they save you.</p>
+        </a>
+        <a class="card help-card link-card" href="#/help/guide">
+          <span class="help-icon">
+            <Icon name="snippets" />
+          </span>
+          <h3>Add fields and dates</h3>
+          <p class="muted small">The Guide shows every command, from form fields to dates that fill themselves in.</p>
+        </a>
+        <a class="card help-card link-card" href="#/sharing">
+          <span class="help-icon">
+            <Icon name="sharing" />
+          </span>
+          <h3>Share with your team</h3>
+          <p class="muted small">Share folders of snippets so everyone types the same, up-to-date text.</p>
+        </a>
+      </div>
       {!lib.onboarded && (
         <div class="row gap-top-l">
           <button
@@ -78,7 +97,7 @@ export function GetStarted({ lib, update, toast }) {
   );
 }
 
-function AccessibilityCard() {
+export function AccessibilityCard() {
   const [status, setStatus] = useState(null);
   const d = getPlatform().desktop;
   useEffect(() => {
@@ -118,7 +137,7 @@ const DEMO = {
   content: 'Hello, thanks for getting in touch. I will come back to you shortly.',
 };
 
-function TryIt({ lib }) {
+export function TryIt({ lib }) {
   const [text, setText] = useState('');
   const [form, setForm] = useState(null);
   const own = lib.snippets.filter((s) => s.shortcut && !s.disabled);

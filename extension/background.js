@@ -276,7 +276,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await getLib();
   chrome.alarms?.create('sync', { periodInMinutes: 1 });
   chrome.alarms?.create('shared', { periodInMinutes: 15 });
-  if (reason === 'install') handlers['open-dashboard']({ route: 'help/start' });
+  if (reason === 'install') handlers['open-dashboard']({ route: 'home' });
 });
 chrome.runtime.onStartup.addListener(() => {
   setupMenus();

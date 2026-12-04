@@ -126,7 +126,7 @@ function GeneralSettings({ lib, set, toast }) {
       </section>
       <section class="panel">
         <h3>Time saved</h3>
-        <p class="muted small">Used to work out the hours and money on the Time saved page.</p>
+        <p class="muted small">Used to work out the hours and money saved, shown on Home.</p>
         <div class="form-grid">
           <label class="lbl">
             Typing speed (characters a minute)

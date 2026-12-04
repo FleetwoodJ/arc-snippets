@@ -952,7 +952,7 @@ app.whenReady().then(() => {
     },
   });
   const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin;
-  if (!hidden) showDashboard(lib.onboarded ? '' : 'help/start');
+  if (!hidden) showDashboard('home');
   else if (isMac) app.dock?.hide();
   if (isMac && !accessibilityOk() && hidden)
     notify('Allow Arc Snippets under Privacy and Security, Accessibility, so your shortcuts work.');

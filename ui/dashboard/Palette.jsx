@@ -12,7 +12,7 @@ function pages(kind) {
   return [
     ['Snippets', 'snippets'],
     ['Sharing', 'sharing'],
-    ['Time saved', 'analytics'],
+    ['Home: try a shortcut and time saved', 'home'],
     ['Settings: General', 'settings/general'],
     ...(kind === 'desktop'
       ? [['Settings: Desktop app', 'settings/app']]

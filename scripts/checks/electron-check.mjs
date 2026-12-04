@@ -28,7 +28,7 @@ const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail }
 const ROUTES = [
   'snippets',
   'sharing',
-  'analytics',
+  'home',
   'settings/general',
   'settings/profile',
   'settings/packs',
@@ -171,8 +171,21 @@ app
       restored === 'Old text' && undone.saved === first0.content && undone.shown,
       JSON.stringify({ restored, undone }),
     );
-    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/analytics');
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/home');
     await sleep(600);
+    // Home: typing a shortcut in the Try a shortcut box gives the snippet, and the brand links back to Home.
+    const tried = await win.webContents.executeJavaScript(`(async () => {
+      const box = document.querySelector('textarea.tryit');
+      box.value = 'Hello /ty';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 300));
+      return { text: box.value, brand: document.querySelector('.nav a.brand')?.getAttribute('href') };
+    })()`);
+    check(
+      'Home: a shortcut typed in Try a shortcut becomes the snippet, and the name at the top goes to Home',
+      tried.text === 'Hello Thank you for getting in touch.' && tried.brand === '#/home',
+      JSON.stringify(tried),
+    );
     await win.webContents.executeJavaScript(
       `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Clear statistics')).click(); 1`,
     );
@@ -260,7 +273,7 @@ app
     );
 
     // Search: Ctrl+K opens it, typing a shortcut finds the snippet, Enter opens it.
-    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/analytics');
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/home');
     await sleep(600);
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] });
     await sleep(300);

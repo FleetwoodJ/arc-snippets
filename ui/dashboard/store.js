@@ -67,7 +67,7 @@ export function useLibrary() {
 }
 
 export function useHashRoute() {
-  const parse = () => (location.hash.replace(/^#\/?/, '') || 'snippets').split('/').map(decodeURIComponent);
+  const parse = () => (location.hash.replace(/^#\/?/, '') || 'home').split('/').map(decodeURIComponent);
   const [route, setRoute] = useState(parse);
   useEffect(() => {
     const on = () => setRoute(parse());

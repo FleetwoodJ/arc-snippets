@@ -1,8 +1,9 @@
 // Help: Get started, the Guide to every command, and Get the apps.
 import { useState, useEffect } from 'preact/hooks';
-import { H1 } from '../ui.jsx';
+import { H1, Icon } from '../ui.jsx';
 import { COMMANDS, COMMAND_GROUPS, FORMULA_FUNCTIONS } from '../../commandDefs.js';
 import { PRODUCT_NAME } from '../../../core/library.js';
+import { UPDATE_REPO } from '../../../core/updates.js';
 import { getPlatform } from '../../platform.js';
 import { Tabs, modKey } from './common.jsx';
 import { GetStarted } from './GetStarted.jsx';
@@ -66,11 +67,10 @@ function Guide() {
   const list = COMMANDS.filter((c) => group === 'all' || c.group === group).filter(
     (c) => !q || [c.label, c.id, c.desc].some((t) => (t || '').toLowerCase().includes(q)),
   );
+  const mod = modKey();
   return (
     <>
-      <p class="lede">
-        Everything a snippet can do. Insert any command from the editor's toolbar, which builds it for you, or type it yourself.
-      </p>
+      <p class="lede">Everything a snippet can do. The editor's toolbar builds each command for you, so you rarely need to type one.</p>
       <nav class="guide-toc" aria-label="On this page">
         {GUIDE_SECTIONS.map(([id, label]) => (
           <button class="ab-linkbtn" onClick={() => jump(id)}>
@@ -79,32 +79,58 @@ function Guide() {
         ))}
       </nav>
       <Section id="insert">Ways to insert a snippet</Section>
-      <ul class="arrows">
-        <li>Type its shortcut in any text box. The shortcut is replaced by the snippet.</li>
-        <li>
-          Search: <span class="ab-kbd">{modKey()}</span> + <span class="ab-kbd">Shift</span> + <span class="ab-kbd">/</span> in the desktop
-          app, <span class="ab-kbd">{modKey()}</span> + <span class="ab-kbd">Shift</span> + <span class="ab-kbd">Space</span> in the
-          browser.
-        </li>
-        <li>
+      <div class="grid cols-3">
+        <HelpCard icon="keyboard" title="Type the shortcut">
+          In any text box, in any app. The shortcut is replaced by the snippet.
+        </HelpCard>
+        <HelpCard icon="search" title="Search for it">
+          <span class="key-line">
+            Desktop app: <Keys keys={[mod, 'Shift', '/']} />
+          </span>
+          <span class="key-line">
+            Browser: <Keys keys={[mod, 'Shift', 'Space']} />
+          </span>
+        </HelpCard>
+        <HelpCard icon="pointer" title="Right-click">
           In Chrome or Edge, right-click a text box and choose {PRODUCT_NAME}, or type <code>as</code> and a space in the address bar.
-        </li>
-      </ul>
+        </HelpCard>
+      </div>
       <Section id="writing">Writing commands</Section>
-      <ul class="arrows">
-        <li>
-          Commands sit in braces: <code>{'{formtext: name=first name; default=there}'}</code>. Settings are separated by semicolons.
-        </li>
-        <li>
-          Fields with the same name share one value, and the name works in formulas: <code>{'{=upper(`first name`)}'}</code>.
-        </li>
-        <li>
-          To type a literal brace, semicolon or equals sign inside a command, put a backslash before it: <code>\;</code>
-        </li>
-        <li>
-          Every command accepts <code>trim=yes</code>, <code>left</code> or <code>right</code> to remove the spaces and new lines around it.
-        </li>
-      </ul>
+      <p class="muted">Commands sit in braces. Each one has a name, then settings separated by semicolons.</p>
+      <div class="anatomy" role="list">
+        <div class="part" role="listitem">
+          <code>{'{formtext:'}</code>
+          <span>The command</span>
+        </div>
+        <div class="part" role="listitem">
+          <code>name=first name;</code>
+          <span>A setting, ended by a semicolon</span>
+        </div>
+        <div class="part" role="listitem">
+          <code>{'default=there}'}</code>
+          <span>Another setting</span>
+        </div>
+      </div>
+      <div class="grid cols-3 gap-top">
+        <div class="card pale">
+          <h3>Shared names</h3>
+          <p class="muted small">
+            Fields with the same name share one value, and the name works in formulas: <code>{'{=upper(`first name`)}'}</code>
+          </p>
+        </div>
+        <div class="card pale">
+          <h3>Braces and semicolons as text</h3>
+          <p class="muted small">
+            Put a backslash before a brace, semicolon or equals sign inside a command: <code>\;</code>
+          </p>
+        </div>
+        <div class="card pale">
+          <h3>Spaces around a command</h3>
+          <p class="muted small">
+            Add <code>trim=yes</code>, <code>left</code> or <code>right</code> to remove the spaces and new lines around it.
+          </p>
+        </div>
+      </div>
       <Section id="commands">Commands</Section>
       <div class="guide-filter">
         <input
@@ -162,15 +188,42 @@ function Guide() {
         </tbody>
       </table>
       <Section id="dates">Dates</Section>
-      <p class="muted">
-        Formats: <code>D</code> 3, <code>Do</code> 3rd, <code>DD</code> 03, <code>ddd</code> Thu, <code>dddd</code> Thursday, <code>M</code>{' '}
-        12, <code>MMM</code> Dec, <code>MMMM</code> December, <code>YY</code> 26, <code>YYYY</code> 2026, <code>HH:mm</code> 14:05,{' '}
-        <code>h:mm a</code> 2:05 pm, <code>LL</code> 3 December 2026. Put plain words in square brackets: <code>[at]</code>.
-      </p>
-      <p class="muted">
-        Shifts: <code>+7D</code>, <code>-1M</code>, <code>+2W</code>, <code>+1Y</code>, <code>&lt;M</code> start of month,{' '}
-        <code>&gt;M</code> end of month, <code>&gt;MON</code> next Monday, <code>+3D(skip=SAT, SUN)</code> three working days.
-      </p>
+      <div class="grid cols-2">
+        <div class="card">
+          <h3>Formats</h3>
+          <Tokens
+            rows={[
+              ['D', '3'],
+              ['Do', '3rd'],
+              ['DD', '03'],
+              ['ddd', 'Thu'],
+              ['dddd', 'Thursday'],
+              ['MMM', 'Dec'],
+              ['MMMM', 'December'],
+              ['YYYY', '2026'],
+              ['HH:mm', '14:05'],
+              ['h:mm a', '2:05 pm'],
+              ['LL', '3 December 2026'],
+              ['[at]', 'Plain words, in square brackets'],
+            ]}
+          />
+        </div>
+        <div class="card">
+          <h3>Shifts</h3>
+          <Tokens
+            rows={[
+              ['+7D', '7 days later'],
+              ['-1M', 'A month earlier'],
+              ['+2W', '2 weeks later'],
+              ['+1Y', 'A year later'],
+              ['<M', 'Start of the month'],
+              ['>M', 'End of the month'],
+              ['>MON', 'Next Monday'],
+              ['+3D(skip=SAT, SUN)', '3 working days later'],
+            ]}
+          />
+        </div>
+      </div>
       <Section id="formulas">Formula functions</Section>
       <table class="tbl">
         <tbody>
@@ -184,86 +237,198 @@ function Guide() {
           ))}
         </tbody>
       </table>
-      <p class="muted gap-top">
-        Number formats for <code>{'{=...; format=...}'}</code>: <code>$,.2f</code> £1,234.50 · <code>,.0f</code> 1,235 · <code>.1%</code>{' '}
-        12.5% · <code>05d</code> 00042.
-      </p>
+      <div class="card gap-top">
+        <h3>Number formats</h3>
+        <p class="muted small">
+          For <code>{'{=...; format=...}'}</code>
+        </p>
+        <Tokens
+          rows={[
+            ['$,.2f', '£1,234.50'],
+            [',.0f', '1,235'],
+            ['.1%', '12.5%'],
+            ['05d', '00042'],
+          ]}
+        />
+      </div>
       <Section id="autopilot">Autopilot</Section>
-      <p class="muted">
-        <code>{'{key}'}</code> and <code>{'{wait}'}</code> work everywhere. <code>{'{click}'}</code> and <code>{'{site}'}</code> work in
-        Chrome and Edge with the extension. Use them to fill several fields in one go, for example{' '}
-        <code>{'Subject{key: tab}Body{key: tab}{key: enter}'}</code>.
-      </p>
+      <div class="card pale">
+        <p>
+          Fill several fields in one go. <code>{'{key}'}</code> and <code>{'{wait}'}</code> work everywhere; <code>{'{click}'}</code> and{' '}
+          <code>{'{site}'}</code> work in Chrome and Edge with the extension.
+        </p>
+        <code class="pre-wrap">{'Subject{key: tab}Body{key: tab}{key: enter}'}</code>
+      </div>
       <Section id="trouble">Troubleshooting</Section>
-      <ul class="arrows">
-        <li>Shortcut does nothing on a Mac: allow {PRODUCT_NAME} under System Settings, Privacy and Security, Accessibility.</li>
-        <li>
-          Snippet appears twice in the browser: connect the extension to the desktop app in Settings, so the extension handles the browser.
-        </li>
-        <li>
-          Shortcut fires too early: another shortcut starts with the same letters. Rename one, or set the folder to "Started and ended by a
-          word break".
-        </li>
-        <li>Web page not responding to snippets after installing the extension: reload the page once.</li>
-        <li>
-          Google Docs and Slides: these draw text in a way browser extensions cannot type into, so the desktop app handles them, even when
-          the extension is connected. Install the desktop app to use snippets there.
-        </li>
-      </ul>
+      <div class="grid cols-2">
+        {TROUBLE.map(([title, fix]) => (
+          <div class="card">
+            <h3>{title}</h3>
+            <p class="muted small">{fix}</p>
+          </div>
+        ))}
+      </div>
+      <p class="muted small gap-top">
+        Still stuck? Use Copy diagnostics at the bottom of <a href="#/settings">Settings</a> and paste it into your message. It leaves out
+        names, email addresses and snippet text.
+      </p>
     </>
   );
 }
 
+const TROUBLE = [
+  ['Shortcuts do nothing on a Mac', `Allow ${PRODUCT_NAME} under System Settings, Privacy and Security, Accessibility, then try again.`],
+  [
+    'Shortcuts do nothing anywhere',
+    'Check that Shortcuts on, at the bottom of the menu, is switched on, and that the snippet itself is not switched off.',
+  ],
+  [
+    'Another text expander is installed',
+    'Text Blaze and similar tools watch the same keys, so two can react to one shortcut, or one can stop the other. Pause or uninstall the other tool.',
+  ],
+  [
+    'A snippet appears twice in the browser',
+    'Connect the extension to the desktop app in Settings, so the extension handles the browser and the desktop app handles everything else.',
+  ],
+  [
+    'A shortcut fires too early',
+    'Another shortcut starts with the same letters. Rename one, or set the folder to "Started and ended by a word break".',
+  ],
+  ['A web page ignores snippets after installing the extension', 'Reload the page once.'],
+  [
+    'Google Docs and Slides',
+    'These draw text in a way browser extensions cannot type into, so the desktop app handles them, even when the extension is connected.',
+  ],
+];
+
+// An icon, a short heading and one or two sentences.
+const HelpCard = ({ icon, title, children }) => (
+  <div class="card help-card">
+    <span class="help-icon">
+      <Icon name={icon} />
+    </span>
+    <h3>{title}</h3>
+    <p class="muted small">{children}</p>
+  </div>
+);
+
+const Keys = ({ keys }) =>
+  keys.map((k, i) => (
+    <>
+      {i > 0 && ' + '}
+      <span class="ab-kbd">{k}</span>
+    </>
+  ));
+
+// Code on the left, what it gives on the right.
+const Tokens = ({ rows }) => (
+  <dl class="tokens">
+    {rows.map(([code, out]) => (
+      <>
+        <dt>
+          <code>{code}</code>
+        </dt>
+        <dd>{out}</dd>
+      </>
+    ))}
+  </dl>
+);
+
 /* ---------- Get the apps ---------- */
+const RELEASES = `https://github.com/${UPDATE_REPO}/releases/latest`;
+
 function GetApps() {
   const p = getPlatform();
+  const apps = [
+    {
+      icon: 'window',
+      kicker: 'Windows 10 and 11',
+      title: 'Windows app',
+      works: 'Outlook, Word, Teams, Excel and every other app. Lives in the system tray.',
+      steps: [
+        'Download the Setup file: x64 for most PCs, arm64 for Surface Pro X and Copilot+ PCs. The portable file needs no install.',
+        'If Windows SmartScreen warns you, choose More info, then Run anyway.',
+      ],
+      here: p.kind === 'desktop' && p.os === 'win',
+    },
+    {
+      icon: 'laptop',
+      kicker: 'macOS 12 or later',
+      title: 'Mac app',
+      works: 'Mail, Pages, Slack and every other app. Lives in the menu bar.',
+      steps: [
+        'Download the .dmg for Apple silicon or Intel, open it and drag the app to Applications.',
+        'The first time, right-click it and choose Open.',
+        'Allow it under System Settings, Privacy and Security, Accessibility.',
+      ],
+      here: p.kind === 'desktop' && p.os === 'mac',
+    },
+    {
+      icon: 'globe',
+      kicker: 'Chrome and Edge',
+      title: 'Browser extension',
+      works: 'Adds a right-click menu, address bar search, and page data with {site} and {click}.',
+      steps: [
+        'Download the extension .zip and unzip it.',
+        'Open chrome://extensions or edge://extensions and switch on Developer mode.',
+        'Choose Load unpacked and select the unzipped folder.',
+      ],
+      here: p.kind === 'extension',
+    },
+  ];
   return (
     <>
       <p class="lede">
-        Use {PRODUCT_NAME} everywhere you type. The desktop apps work in every program; the browser extension adds website features. Install
-        both and connect them to share one library.
+        The desktop apps work in every program. The browser extension adds website features. Use both to share one library.
       </p>
       <div class="grid cols-3">
-        <div class="card">
-          <span class="kicker">Windows 10 and 11</span>
-          <h3>Windows app</h3>
-          <ul class="arrows small">
-            <li>Works in Outlook, Word, Teams, Excel and every other app</li>
-            <li>Search with Ctrl + Shift + /</li>
-            <li>Runs in the system tray</li>
-          </ul>
-          <p class="small muted">
-            Run the installer for your PC (x64, or ARM for Surface Pro X and Copilot+ PCs), or the portable version with no install.
-          </p>
-        </div>
-        <div class="card">
-          <span class="kicker">macOS 12 or later</span>
-          <h3>Mac app</h3>
-          <ul class="arrows small">
-            <li>Works in Mail, Pages, Slack and every other app</li>
-            <li>Search with Cmd + Shift + /</li>
-            <li>Runs in the menu bar</li>
-          </ul>
-          <p class="small muted">Open the .dmg and drag {PRODUCT_NAME} to Applications. The first time, right-click it and choose Open.</p>
-        </div>
-        <div class="card">
-          <span class="kicker">Chrome and Edge</span>
-          <h3>Browser extension</h3>
-          <ul class="arrows small">
-            <li>
-              Reads page data with {'{site}'} and clicks buttons with {'{click}'}
-            </li>
-            <li>Right-click menu and address bar search</li>
-            <li>Search with {modKey()} + Shift + Space</li>
-          </ul>
-          <p class="small muted">
-            Open chrome://extensions or edge://extensions, switch on Developer mode, choose Load unpacked and select the extension folder.
-          </p>
-        </div>
+        {apps.map((a) => (
+          <section class={'card help-card app-card' + (a.here ? ' here' : '')} aria-label={a.title}>
+            <div class="row">
+              <span class="help-icon">
+                <Icon name={a.icon} />
+              </span>
+              <span class="kicker">{a.kicker}</span>
+            </div>
+            <h3>{a.title}</h3>
+            <p class="muted small">{a.works}</p>
+            <ol class="mini-steps">
+              {a.steps.map((t) => (
+                <li>{t}</li>
+              ))}
+            </ol>
+            <div class="foot">
+              {a.here ? (
+                <span class="pill">
+                  <span class="led" />
+                  You are using this
+                </span>
+              ) : (
+                <a class="ab-btn small ghost" href={RELEASES} target="_blank" rel="noopener">
+                  Download
+                </a>
+              )}
+            </div>
+          </section>
+        ))}
       </div>
-      <p class="small muted gap-top">
-        You are using the {p.kind === 'desktop' ? 'desktop app' : p.kind === 'extension' ? 'browser extension' : 'web preview'}.
-      </p>
+      <div class="card pale connect-card gap-top-l">
+        <span class="help-icon">
+          <Icon name="link" />
+        </span>
+        <div>
+          <h3>Connect the desktop app and the extension</h3>
+          <p class="muted small">
+            Copy the connection code from the desktop app's Settings into the extension's Settings. The extension then handles Chrome and
+            Edge, the desktop app handles everything else, and snippets never appear twice.
+          </p>
+        </div>
+        {p.kind !== 'web' && (
+          <a class="ab-btn small ghost" href="#/settings/app">
+            Open connection settings
+          </a>
+        )}
+      </div>
     </>
   );
 }

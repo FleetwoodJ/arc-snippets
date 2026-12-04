@@ -6,20 +6,20 @@ import { Palette } from './Palette.jsx';
 import { keepDailyCopy } from './safety.js';
 import { getPlatform } from '../platform.js';
 import { SnippetsPage } from './Snippets.jsx';
-import { AnalyticsPage } from './pages/Analytics.jsx';
+import { HomePage } from './pages/Home.jsx';
 import { SharingPage, PrintPage } from './pages/Sharing.jsx';
 import { SettingsPage } from './pages/Settings.jsx';
 import { HelpPage } from './pages/Help.jsx';
 
 const NAV = [
+  ['home', 'Home'],
   ['snippets', 'Snippets'],
   ['sharing', 'Sharing'],
-  ['analytics', 'Time saved'],
   ['settings', 'Settings'],
   ['help', 'Help'],
 ];
 
-const PAGES = { analytics: AnalyticsPage, sharing: SharingPage, print: PrintPage, settings: SettingsPage, help: HelpPage };
+const PAGES = { home: HomePage, sharing: SharingPage, print: PrintPage, settings: SettingsPage, help: HelpPage };
 
 // Older addresses, from before Settings and Help had tabs.
 // True when the system asks for dark, kept up to date if the user changes it while the app is open.
@@ -62,7 +62,8 @@ function useShortcutHealth() {
   return health;
 }
 
-const MOVED = { templates: 'snippets', home: 'help/start', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/packs' };
+// Time saved is part of Home now.
+const MOVED = { analytics: 'home', templates: 'snippets', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/packs' };
 
 export function App() {
   const [lib, update, saveError] = useLibrary();
@@ -92,7 +93,6 @@ export function App() {
   }, [lib?.settings.theme]);
 
   useEffect(() => {
-    if (lib && !lib.onboarded && !location.hash) go('help', 'start');
     if (lib) keepDailyCopy(lib);
   }, [!!lib]);
   useEffect(() => {
@@ -112,7 +112,7 @@ export function App() {
       </div>
     );
 
-  const page = route[0] || 'snippets';
+  const page = route[0] || 'home';
   const Page = PAGES[page];
   const unread = lib.notifications.filter((n) => !n.read).length;
   const broken = lib.subscriptions.filter((s) => s.error).length;
@@ -131,10 +131,10 @@ export function App() {
     <div class="app">
       <nav class="nav" aria-label="Main">
         <div class="brand-row">
-          <div class="brand" aria-label="Arc Snippets">
-            <img src="logos/arc-logo-light.svg" alt="Arc" />
-            <span>Snippets</span>
-          </div>
+          <a class="brand" href="#/home" aria-label="Arc Snippets, Home">
+            <img src="logos/arc-logo-light.svg" alt="" />
+            <span aria-hidden="true">Snippets</span>
+          </a>
           <button
             class="theme-toggle"
             type="button"
@@ -199,8 +199,10 @@ export function App() {
         </p>
       )}
       <main class="main" id="main">
-        {page === 'snippets' || !Page ? (
-          <SnippetsPage lib={lib} update={update} route={page === 'snippets' ? route : ['snippets']} toast={toast} />
+        {page === 'snippets' ? (
+          <SnippetsPage lib={lib} update={update} route={route} toast={toast} />
+        ) : !Page ? (
+          <HomePage lib={lib} update={update} toast={toast} />
         ) : (
           <Page lib={lib} update={update} route={route} toast={toast} />
         )}

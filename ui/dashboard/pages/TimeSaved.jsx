@@ -1,6 +1,5 @@
-// Time saved: totals, a chart of snippets per day and the most used snippets.
+// Time saved, on Home: totals, a chart of snippets per day and the most used snippets.
 import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
-import { H1 } from '../ui.jsx';
 import { usageSummary } from '../../../core/library.js';
 import { getPlatform } from '../../platform.js';
 import { fmtMoney, fmtInt } from './common.jsx';
@@ -93,7 +92,7 @@ function BarChart({ series, label }) {
   );
 }
 
-export function AnalyticsPage({ lib, update, toast }) {
+export function TimeSaved({ lib, update, toast }) {
   const [days, setDays] = useState(30);
   const [asTable, setAsTable] = useState(false);
   const s = useMemo(() => usageSummary(lib, days), [lib.usage, days, lib.settings]);
@@ -107,9 +106,8 @@ export function AnalyticsPage({ lib, update, toast }) {
     getPlatform().saveFile('arc-snippets-usage.csv', rows.map((r) => r.join(',')).join('\n'), 'text/csv');
   };
   return (
-    <div class="page">
-      <H1>Time saved</H1>
-      <p class="lede">How much typing your snippets have done for you.</p>
+    <section aria-labelledby="time-saved">
+      <h2 id="time-saved">Time saved</h2>
       <div class="grid cols-4">
         <div class="tile">
           <div class="v">{fmtInt(s.count)}</div>
@@ -132,105 +130,111 @@ export function AnalyticsPage({ lib, update, toast }) {
         Worked out at {lib.settings.typingSpeed} characters a minute and {fmtMoney(lib.settings.hourlyRate, lib.settings.currency)} an hour.{' '}
         <a href="#/settings/general">Change these</a>. These figures stay on this device.
       </p>
-      <div class="row gap-top-l">
-        <h2 class="spacer flush">Snippets inserted per day</h2>
-        {[30, 90].map((d) => (
-          <button class={'chip-btn' + (days === d ? ' on' : '')} onClick={() => setDays(d)}>
-            Last {d} days
-          </button>
-        ))}
-        <button class="ab-btn small ghost" onClick={() => setAsTable(!asTable)}>
-          {asTable ? 'Show chart' : 'Show as table'}
-        </button>
-      </div>
-      {asTable ? (
-        <table class="tbl gap-top">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th class="num">Inserted</th>
-              <th class="num">Characters</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...s.series]
-              .reverse()
-              .filter((d) => d.count)
-              .map((d) => (
-                <tr>
-                  <td>{d.date}</td>
-                  <td class="num">{d.count}</td>
-                  <td class="num">{fmtInt(d.chars)}</td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
+      {s.count === 0 ? (
+        <p class="empty-note gap-top">Use a shortcut in any app and the chart and your top snippets show up here.</p>
       ) : (
-        <BarChart series={s.series} label={`Snippets inserted per day over the last ${days} days`} />
-      )}
-      <h2>Top snippets</h2>
-      {s.top.length === 0 ? (
-        <p class="empty-note">Use a few snippets and they will show up here.</p>
-      ) : (
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>Snippet</th>
-              <th>Shortcut</th>
-              <th class="num">Uses</th>
-              <th class="num">Characters</th>
-              <th class="num">Time saved</th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.top.map((t) => (
-              <tr>
-                <td>
-                  <a href={`#/snippets/${t.snippet.folderId}/${t.snippet.id}`}>{t.snippet.name}</a>
-                </td>
-                <td class="mono">{t.snippet.shortcut}</td>
-                <td class="num">{t.count}</td>
-                <td class="num">{fmtInt(t.chars)}</td>
-                <td class="num">{(t.chars / lib.settings.typingSpeed).toFixed(0)} min</td>
-              </tr>
+        <>
+          <div class="row gap-top-l">
+            <h3 class="spacer flush">Snippets inserted per day</h3>
+            {[30, 90].map((d) => (
+              <button class={'chip-btn' + (days === d ? ' on' : '')} onClick={() => setDays(d)}>
+                Last {d} days
+              </button>
             ))}
-            <tr class="total">
-              <td>Total</td>
-              <td />
-              <td class="num">{fmtInt(s.top.reduce((a, t) => a + t.count, 0))}</td>
-              <td class="num">{fmtInt(s.top.reduce((a, t) => a + t.chars, 0))}</td>
-              <td class="num">{(s.top.reduce((a, t) => a + t.chars, 0) / lib.settings.typingSpeed).toFixed(0)} min</td>
-            </tr>
-          </tbody>
-        </table>
+            <button class="ab-btn small ghost" onClick={() => setAsTable(!asTable)}>
+              {asTable ? 'Show chart' : 'Show as table'}
+            </button>
+          </div>
+          {asTable ? (
+            <table class="tbl gap-top">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th class="num">Inserted</th>
+                  <th class="num">Characters</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...s.series]
+                  .reverse()
+                  .filter((d) => d.count)
+                  .map((d) => (
+                    <tr>
+                      <td>{d.date}</td>
+                      <td class="num">{d.count}</td>
+                      <td class="num">{fmtInt(d.chars)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          ) : (
+            <BarChart series={s.series} label={`Snippets inserted per day over the last ${days} days`} />
+          )}
+          <h3 class="gap-top-l">Top snippets</h3>
+          {s.top.length === 0 ? (
+            <p class="empty-note">Use a few snippets and they will show up here.</p>
+          ) : (
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Snippet</th>
+                  <th>Shortcut</th>
+                  <th class="num">Uses</th>
+                  <th class="num">Characters</th>
+                  <th class="num">Time saved</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.top.map((t) => (
+                  <tr>
+                    <td>
+                      <a href={`#/snippets/${t.snippet.folderId}/${t.snippet.id}`}>{t.snippet.name}</a>
+                    </td>
+                    <td class="mono">{t.snippet.shortcut}</td>
+                    <td class="num">{t.count}</td>
+                    <td class="num">{fmtInt(t.chars)}</td>
+                    <td class="num">{(t.chars / lib.settings.typingSpeed).toFixed(0)} min</td>
+                  </tr>
+                ))}
+                <tr class="total">
+                  <td>Total</td>
+                  <td />
+                  <td class="num">{fmtInt(s.top.reduce((a, t) => a + t.count, 0))}</td>
+                  <td class="num">{fmtInt(s.top.reduce((a, t) => a + t.chars, 0))}</td>
+                  <td class="num">{(s.top.reduce((a, t) => a + t.chars, 0) / lib.settings.typingSpeed).toFixed(0)} min</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
+          <div class="row gap-top-l">
+            <button class="ab-btn ghost small" onClick={exportCsv}>
+              Export usage as CSV
+            </button>
+            <button
+              class="ab-btn ghost small"
+              onClick={() => {
+                // No "are you sure": the toast offers Undo instead.
+                const kept = JSON.parse(JSON.stringify(lib.usage));
+                update((l) => {
+                  l.usage = { daily: {}, perSnippet: {} };
+                });
+                toast({
+                  text: 'Statistics cleared',
+                  action: {
+                    label: 'Undo',
+                    run: () =>
+                      update((l) => {
+                        l.usage = kept;
+                      }),
+                  },
+                });
+              }}
+            >
+              Clear statistics
+            </button>
+          </div>
+        </>
       )}
-      <div class="row gap-top-l">
-        <button class="ab-btn ghost small" onClick={exportCsv}>
-          Export usage as CSV
-        </button>
-        <button
-          class="ab-btn ghost small"
-          onClick={() => {
-            // No "are you sure": the toast offers Undo instead.
-            const kept = JSON.parse(JSON.stringify(lib.usage));
-            update((l) => {
-              l.usage = { daily: {}, perSnippet: {} };
-            });
-            toast({
-              text: 'Statistics cleared',
-              action: {
-                label: 'Undo',
-                run: () =>
-                  update((l) => {
-                    l.usage = kept;
-                  }),
-              },
-            });
-          }}
-        >
-          Clear statistics
-        </button>
-      </div>
-    </div>
+    </section>
   );
 }

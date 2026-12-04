@@ -86,6 +86,12 @@ const ICONS = {
   power: 'M12 3v8M6.4 6.6a8 8 0 1 0 11.2 0',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
+  keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
+  pointer: 'M5 3l6 16 2.2-6.8L20 10z',
+  window: 'M3 4h18v16H3zM3 9h18M7 6.5h.01',
+  laptop: 'M5 5h14v10H5zM2 19h20',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 };
 export const Icon = ({ name }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">

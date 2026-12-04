@@ -177,6 +177,17 @@ ul.arrows li::before {
   background: rgba(255, 255, 255, 0.07);
   color: var(--white);
 }
+/* The logo goes to Home: it keeps its stacked layout and has no hover fill */
+.nav a.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 10px 26px;
+}
+.nav a.brand:hover {
+  background: none;
+}
 .nav a.active {
   background: rgba(255, 255, 255, 0.1);
   color: var(--white);
@@ -1992,4 +2003,172 @@ dialog.palette::backdrop {
   .folder-row.drop {
     outline-color: Highlight;
   }
+}
+
+/* Home: a box to try shortcuts beside the library at a glance, then Time saved */
+.home-top {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: 16px;
+  margin-bottom: 36px;
+}
+.home-top .card {
+  gap: 10px;
+}
+.home-library .row {
+  margin-top: auto;
+}
+.home-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+.home-count .v {
+  font: 900 30px/1.1 var(--font);
+  letter-spacing: -0.02em;
+}
+@media (max-width: 1000px) {
+  .home-top {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Help: icon cards, the parts of a command, code and result lists, and the apps */
+.help-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--arc-dark);
+  flex: none;
+}
+.help-icon svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--arc-green);
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.help-card .help-icon {
+  margin-bottom: 4px;
+}
+.help-card p {
+  margin: 0;
+}
+a.link-card {
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+a.link-card:hover {
+  border-color: var(--arc-green);
+}
+a.link-card h3 {
+  text-decoration: underline;
+  text-decoration-color: var(--arc-green);
+  text-underline-offset: 4px;
+}
+.anatomy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0 4px;
+}
+.anatomy .part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 3px solid var(--arc-green);
+}
+.anatomy .part code {
+  font-size: 15px;
+  padding: 6px 10px;
+}
+.anatomy .part span {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.tokens {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  align-items: baseline;
+}
+.tokens dt,
+.tokens dd {
+  margin: 0;
+}
+.tokens dd {
+  color: var(--muted);
+  font-size: 13px;
+}
+.mini-steps {
+  counter-reset: m;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.mini-steps li {
+  counter-increment: m;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+}
+.mini-steps li::before {
+  content: counter(m);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-alt);
+  font-size: 11px;
+  font-weight: 700;
+}
+.app-card.here {
+  border-color: var(--arc-green);
+}
+.connect-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.connect-card > div {
+  flex: 1 1 320px;
+}
+.connect-card h3 {
+  margin: 0 0 4px;
+}
+.connect-card p {
+  margin: 0;
+}
+@media (forced-colors: active) {
+  .help-icon {
+    border: 1px solid CanvasText;
+  }
+  .help-icon svg {
+    stroke: CanvasText;
+  }
+  .anatomy .part {
+    border-top-color: CanvasText;
+  }
+}
+.key-line {
+  display: block;
+  margin-bottom: 4px;
+}
+a.ab-btn {
+  text-decoration: none;
 }
