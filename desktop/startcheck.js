@@ -90,8 +90,11 @@ export function runStartCheck({
             await sleep(500);
             front = await foregroundApp();
             if (/notepad/i.test(front?.name || '')) break;
+            if (i < 4) continue;
             // A Windows panel (Search, Start, a sign-in prompt) in front keeps Notepad behind it: close it.
+            // If the desktop is left in front, Alt+Tab goes to the newest window, which is Notepad.
             if (SHELL_PANELS.test(front?.name || '')) uIOhook.keyTap(K.Escape);
+            else if (/^explorer$/i.test(front?.name || '')) uIOhook.keyTap(K.Tab, [K.Alt]);
           }
           if (!/notepad/i.test(front?.name || '')) return `Notepad did not come to the front (front: ${JSON.stringify(front)})`;
           for (const key of [K.Slash, K.A, K.R, K.C, K.Z]) {
