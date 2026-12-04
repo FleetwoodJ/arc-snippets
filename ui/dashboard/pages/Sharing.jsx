@@ -12,6 +12,7 @@ export function SharingPage({ lib, update, toast }) {
   const p = getPlatform();
   const [sel, setSel] = useState(() => new Set());
   const [creating, setCreating] = useState(false);
+  const [accessFor, setAccessFor] = useState(/** @type {string | null} */ (null));
   const own = lib.folders.filter((f) => !f.subscriptionId);
   const toggle = (id) => {
     const n = new Set(sel);
@@ -69,7 +70,7 @@ export function SharingPage({ lib, update, toast }) {
               <tr>
                 <th>Library</th>
                 <th>Location</th>
-                <th>Your role</th>
+                <th>Your access</th>
                 <th>Last updated</th>
                 <th />
               </tr>
@@ -88,27 +89,21 @@ export function SharingPage({ lib, update, toast }) {
                   </td>
                   <td class="small mono break-all">{s.path || s.url}</td>
                   <td>
-                    <select
-                      class="select"
-                      value={s.role}
-                      disabled={!!s.url}
-                      onChange={(e) => {
-                        const role = e.currentTarget.value;
-                        update((l) => {
-                          const x = l.subscriptions.find((y) => y.id === s.id);
-                          x.role = role;
-                          l.folders
-                            .filter((f) => f.subscriptionId === s.id)
-                            .forEach((f) => {
-                              f.readOnly = role === 'viewer';
-                            });
-                        });
-                      }}
-                    >
-                      <option value="owner">Owner</option>
-                      <option value="editor">Editor</option>
-                      <option value="viewer">Viewer</option>
-                    </select>
+                    {s.role === 'owner' ? (
+                      <>
+                        Owner
+                        <div>
+                          <button class="ab-btn small ghost" onClick={() => setAccessFor(s.id)}>
+                            Who can edit
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        {s.role === 'editor' ? 'Can edit' : 'View only'}
+                        <div class="small muted">{s.url ? 'Web links are view only' : 'Set by the owner'}</div>
+                      </>
+                    )}
                   </td>
                   <td class="small">
                     {s.error ? <span class="warn">{s.error}</span> : s.lastSync ? new Date(s.lastSync).toLocaleString() : 'Waiting'}
@@ -234,6 +229,14 @@ export function SharingPage({ lib, update, toast }) {
         </>
       )}
       {creating && <CreateSharedDialog lib={lib} onClose={() => setCreating(false)} toast={toast} />}
+      {accessFor && (
+        <AccessDialog
+          sub={lib.subscriptions.find((x) => x.id === accessFor)}
+          update={update}
+          toast={toast}
+          onClose={() => setAccessFor(null)}
+        />
+      )}
     </div>
   );
 }
@@ -242,8 +245,9 @@ function CreateSharedDialog({ lib, onClose, toast }) {
   const own = lib.folders.filter((f) => !f.subscriptionId);
   const [sel, setSel] = useState(() => new Set(own.slice(0, 1).map((f) => f.id)));
   const [name, setName] = useState('Team snippets');
+  const [others, setOthers] = useState('view');
   const go2 = async () => {
-    const r = await getPlatform().desktop.pickSharedLibrary('create', { name, folderIds: [...sel] });
+    const r = await getPlatform().desktop.pickSharedLibrary('create', { name, others, folderIds: [...sel] });
     if (r) {
       toast(`Shared library saved to ${r.name}`);
       onClose();
@@ -288,10 +292,94 @@ function CreateSharedDialog({ lib, onClose, toast }) {
           <span>{f.name}</span>
         </label>
       ))}
+      <OthersChoice value={others} onChange={setOthers} />
       <p class="small muted">
         Teammates then choose Connect to a library file and pick the same file. Their copy updates whenever the file changes, and{' '}
-        <code>{'{user: name}'}</code> fills in from each person's own Profile. To stop someone editing, give them read-only access to the
-        folder in SharePoint or Windows.
+        <code>{'{user: name}'}</code> fills in from each person's own Profile. You can change who can edit later.
+      </p>
+    </Modal>
+  );
+}
+
+function OthersChoice({ value, onChange }) {
+  return (
+    <fieldset class="choice-set">
+      <legend>People who connect can</legend>
+      <label class="check">
+        <input type="radio" name="others" checked={value === 'view'} onChange={() => onChange('view')} />
+        <span>View only</span>
+      </label>
+      <label class="check">
+        <input type="radio" name="others" checked={value === 'edit'} onChange={() => onChange('edit')} />
+        <span>View and edit</span>
+      </label>
+    </fieldset>
+  );
+}
+
+// The owner decides who can change a shared library. The choice is saved in the shared file, and each
+// person's access follows it the next time their copy updates.
+function AccessDialog({ sub, update, toast, onClose }) {
+  const [others, setOthers] = useState(sub?.access?.others || 'edit');
+  const [editors, setEditors] = useState((sub?.access?.editors || []).join('\n'));
+  if (!sub) return null;
+  const save = () => {
+    const names = [
+      ...new Set(
+        editors
+          .split('\n')
+          .map((n) => n.trim())
+          .filter(Boolean),
+      ),
+    ];
+    update(
+      (l) => {
+        const x = l.subscriptions.find((y) => y.id === sub.id);
+        if (x) x.access = { others, editors: others === 'view' ? names : [], owner: l.profile?.name || '', at: Date.now() };
+      },
+      { immediate: true },
+    );
+    toast('Saved. Everyone gets the change the next time their copy updates.');
+    onClose();
+  };
+  return (
+    <Modal
+      title={`Who can edit ${sub.name}`}
+      onClose={onClose}
+      foot={
+        <>
+          <span class="spacer" />
+          <button class="ab-btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button class="ab-btn" onClick={save}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <OthersChoice value={others} onChange={setOthers} />
+      {others === 'view' && (
+        <>
+          <label class="lbl">
+            These people can edit too
+            <textarea
+              class="input"
+              rows={3}
+              placeholder="Sam Patel"
+              aria-describedby="editors-hint"
+              value={editors}
+              onInput={(e) => setEditors(e.currentTarget.value)}
+            />
+          </label>
+          <p id="editors-hint" class="small muted">
+            One name per line, as each person entered it in Settings, Profile.
+          </p>
+        </>
+      )}
+      <p class="small muted">
+        {PRODUCT_NAME} follows this choice. To be certain nobody changes the file some other way, also give view-only people read-only
+        access to its folder in SharePoint, OneDrive or Windows.
       </p>
     </Modal>
   );

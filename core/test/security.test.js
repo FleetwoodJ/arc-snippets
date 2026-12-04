@@ -9,6 +9,8 @@ import {
   withoutDeviceSecrets,
   HOST_NOT_ALLOWED,
   applySharedUpdate,
+  accessRole,
+  sharedPayload,
   EXPORT_KIND,
 } from '../library.js';
 import { renderSnippet, newState } from '../render.js';
@@ -64,6 +66,55 @@ test('a shared library still updates its own snippets', () => {
   };
   assert.deepEqual(applySharedUpdate(lib, sub, v2), ['Updated "Hi"']);
   assert.equal(lib.snippets.find((s) => s.id === 's_hi').content, 'Hello there');
+});
+
+test('who can edit a shared library follows what its owner saved in the file', () => {
+  /** @type {import('../library.js').SharedAccess} */
+  const view = { others: 'view', editors: ['Sam Patel'], owner: 'Alex Morgan', at: 10 };
+  assert.equal(accessRole(view, 'Jo Smith'), 'viewer');
+  assert.equal(accessRole(view, ' sam patel '), 'editor', 'named editors match whatever the case and spaces');
+  assert.equal(accessRole(view, 'Sam Patel', false), 'viewer', 'nobody can edit a file they cannot write to');
+  assert.equal(accessRole(view, 'Alex Morgan'), 'owner', "the owner's other computers are recognised");
+  assert.equal(accessRole(view, ''), 'viewer', 'an empty name is never the owner or an editor');
+  assert.equal(accessRole({ others: 'edit' }, 'Jo Smith'), 'editor');
+
+  const lib = normaliseLibrary(null);
+  lib.profile.name = 'Jo Smith';
+  const sub = { id: 'sub_team', path: '/shared/team.arcsnippets.json', role: 'editor', lastSync: 0 };
+  lib.subscriptions.push(sub);
+  const file = (access) => ({
+    kind: EXPORT_KIND,
+    access,
+    folders: [{ id: 'f_team', name: 'Team', snippets: [{ id: 's_hi', name: 'Hi', content: 'Hello', updated: 1 }] }],
+  });
+  // connecting to a view-only library: no message about it, the folder arrives read-only
+  assert.deepEqual(applySharedUpdate(lib, sub, file(view)), ['New shared folder "Team"', 'Added "Hi"']);
+  assert.equal(sub.role, 'viewer');
+  assert.ok(lib.folders.find((f) => f.id === 'f_team').readOnly);
+  // the owner later lets everyone edit: the folder opens up and the person is told
+  assert.deepEqual(applySharedUpdate(lib, sub, file({ ...view, others: 'edit', at: 20 })), ['You can now edit these snippets']);
+  assert.equal(sub.role, 'editor');
+  assert.ok(!lib.folders.find((f) => f.id === 'f_team').readOnly);
+  // an older copy of the access never wins over a newer one
+  applySharedUpdate(lib, sub, file(view));
+  assert.equal(sub.role, 'editor');
+  // an editor writes the owner's access back unchanged
+  assert.deepEqual(sharedPayload(lib, sub).access, { ...view, others: 'edit', at: 20 });
+});
+
+test('the owner keeps control, and a web link is always view only', () => {
+  const lib = normaliseLibrary(null);
+  const access = { others: 'view', editors: [], owner: 'Alex Morgan', at: 30 };
+  const own = { id: 'sub_own', path: '/shared/team.arcsnippets.json', role: 'owner', access, lastSync: 1 };
+  lib.subscriptions.push(own);
+  applySharedUpdate(lib, own, { kind: EXPORT_KIND, access: { others: 'edit', at: 5 }, folders: [] });
+  assert.equal(own.role, 'owner');
+  assert.equal(own.access.others, 'view', "an older file does not undo the owner's choice");
+
+  const link = { id: 'sub_link', url: 'https://example.com/team.json', role: 'editor', lastSync: 1 };
+  lib.subscriptions.push(link);
+  applySharedUpdate(lib, link, { kind: EXPORT_KIND, access: { others: 'edit', at: 40 }, folders: [] });
+  assert.equal(link.role, 'viewer');
 });
 
 test('links and pictures in rich snippets cannot point at another computer through a backslash', () => {

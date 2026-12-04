@@ -7,7 +7,8 @@ import { applySharedUpdate, sharedPayload, uid, EXPORT_KIND, PRODUCT_NAME } from
 import { writeFileAtomic } from './storage.js';
 import { fetchUrl } from './network.js';
 
-const sharedWritten = new Map(); // subscription id -> last payload json written
+const sharedWritten = new Map(); // subscription id -> what was last written: folders and access
+const writtenKey = (data) => JSON.stringify([data.folders, data.access || null]);
 const watched = new Set();
 
 // What this module needs from the app: the library, a way to save it, notifications and the dashboard window.
@@ -34,7 +35,7 @@ function canWrite(path) {
 
 function pullShared(sub, data) {
   const lib = ctx.lib();
-  const changes = applySharedUpdate(lib, sub, data);
+  const changes = applySharedUpdate(lib, sub, data, { writable: canWrite(sub.path) });
   sub.error = '';
   if (changes.length) {
     const at = Date.now();
@@ -45,7 +46,7 @@ function pullShared(sub, data) {
     if (changes.length)
       ctx.notify(`${sub.name}: ${changes.slice(0, 3).join('; ')}${changes.length > 3 ? ` and ${changes.length - 3} more` : ''}`, 'info');
   }
-  sharedWritten.set(sub.id, JSON.stringify(sharedPayload(lib, sub).folders));
+  sharedWritten.set(sub.id, writtenKey(sharedPayload(lib, sub)));
   return changes;
 }
 
@@ -85,14 +86,14 @@ export function writeSharedLibraries() {
   for (const sub of lib.subscriptions) {
     if (!sub.path || sub.role === 'viewer') continue;
     const payload = sharedPayload(lib, sub);
-    const key = JSON.stringify(payload.folders);
+    const key = writtenKey(payload);
     if (sharedWritten.get(sub.id) === key) continue;
     try {
       // take in anyone else's changes first, newest edit wins per snippet
       if (existsSync(sub.path)) applySharedUpdate(lib, sub, readSharedFile(sub.path));
       const merged = sharedPayload(lib, sub);
       writeFileAtomic(sub.path, JSON.stringify(merged, null, 2));
-      sharedWritten.set(sub.id, JSON.stringify(merged.folders));
+      sharedWritten.set(sub.id, writtenKey(merged));
       sub.lastSync = Date.now();
       sub.error = '';
     } catch (e) {
@@ -124,7 +125,7 @@ export function watchSharedLibraries() {
       } catch {
         return;
       }
-      if (JSON.stringify(data.folders) === sharedWritten.get(sub.id)) return; // our own write
+      if (writtenKey(data) === sharedWritten.get(sub.id)) return; // our own write
       pullShared(sub, data);
       lib.updatedAt = Date.now();
       ctx.setLib(lib);
@@ -143,7 +144,8 @@ export async function pickSharedLibrary(mode, opts = {}) {
       filters: [{ name: 'Arc Snippets library', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return null;
-    const sub = { id: uid('sub_'), name: opts.name || 'Team snippets', path: r.filePath, role: 'owner', lastSync: Date.now() };
+    const access = { others: opts.others === 'edit' ? 'edit' : 'view', editors: [], owner: lib.profile?.name || '', at: Date.now() };
+    const sub = { id: uid('sub_'), name: opts.name || 'Team snippets', path: r.filePath, role: 'owner', access, lastSync: Date.now() };
     lib.subscriptions.push(sub);
     for (const f of lib.folders)
       if ((opts.folderIds || []).includes(f.id)) {
@@ -152,7 +154,7 @@ export async function pickSharedLibrary(mode, opts = {}) {
       }
     const payload = sharedPayload(lib, sub);
     writeFileAtomic(sub.path, JSON.stringify(payload, null, 2));
-    sharedWritten.set(sub.id, JSON.stringify(payload.folders));
+    sharedWritten.set(sub.id, writtenKey(payload));
     lib.updatedAt = Date.now();
     ctx.setLib(lib);
     return { name: r.filePath.split(/[\\/]/).pop() };

@@ -340,3 +340,16 @@ textarea.tryit {
   gap: 6px;
   flex-wrap: wrap;
 }
+
+/* Who can edit a shared library */
+.choice-set {
+  border: 0;
+  padding: 0;
+  margin: 8px 0 12px;
+}
+.choice-set legend {
+  font-weight: 600;
+  font-size: 13px;
+  padding: 0;
+  margin-bottom: 6px;
+}

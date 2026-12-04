@@ -54,7 +54,7 @@ export function emptyLibrary() {
     usage: { daily: {}, perSnippet: {} },
     counters: {},
     lastUsed: {}, // snippet id -> when it was last used; kept when time saved is reset
-    subscriptions: [], // shared libraries: { id, url|path, folderIds, role, lastSync, etag }
+    subscriptions: [], // shared libraries: { id, url|path, folderIds, role, access, lastSync, etag }
     notifications: [],
     onboarded: false,
   };
@@ -370,11 +370,49 @@ export function importFolders(lib, data, { asNew = true, subscriptionId = null, 
   return created;
 }
 
+const sameName = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Who may change a shared library, as its owner set it. Saved in the shared file.
+ * others: what everyone who connects may do. editors: names that may edit even when others only view,
+ * as each person entered their name in Settings, Profile. owner: the owner's name. at: when it was set.
+ * @typedef {{ others: 'view' | 'edit', editors?: string[], owner?: string, at?: number }} SharedAccess
+ */
+
+/**
+ * The role a person has in a shared library with this access.
+ * @param {SharedAccess} access
+ * @param {string} [name] the person's own name from their Profile
+ * @param {boolean} [writable] false when the person cannot write to the file itself
+ * @returns {'owner' | 'editor' | 'viewer'}
+ */
+export function accessRole(access, name, writable = true) {
+  if (sameName(access.owner, name)) return 'owner';
+  if (!writable) return 'viewer';
+  if (access.others === 'edit' || (access.editors || []).some((e) => sameName(e, name))) return 'editor';
+  return 'viewer';
+}
+
+const ROLE_CHANGED = {
+  owner: 'You are an owner of this library',
+  editor: 'You can now edit these snippets',
+  viewer: 'You can now view these snippets but not change them',
+};
+
 // Apply a shared library (subscription) update. Returns a list of change descriptions.
 // A shared library only ever changes its own folders and the snippets in them: a folder or snippet id
 // that already belongs to the person, or to another shared library, is left alone.
-export function applySharedUpdate(lib, sub, data) {
+// The person's role follows the access the owner saved in the file. Web links are always view only.
+export function applySharedUpdate(lib, sub, data, { writable = true } = {}) {
   const changes = [];
+  if (data.access && (data.access.at || 0) > (sub.access?.at || 0)) sub.access = data.access;
+  let role = sub.role;
+  if (sub.url) role = 'viewer';
+  else if (sub.access && sub.role !== 'owner') role = accessRole(sub.access, lib.profile?.name, writable);
+  if (role !== sub.role) {
+    if (sub.lastSync) changes.push(ROLE_CHANGED[role]);
+    sub.role = role;
+  }
   const incoming = data.folders || [];
   const keepIds = new Set();
   const ownedBySub = (folderId) => lib.folders.some((x) => x.id === folderId && x.subscriptionId === sub.id);
@@ -444,6 +482,7 @@ export function sharedPayload(lib, sub) {
   const ids = lib.folders.filter((f) => f.subscriptionId === sub.id).map((f) => f.id);
   const data = exportFolders(lib, ids);
   data.name = sub.name || 'Shared library';
+  if (sub.access) data.access = sub.access;
   data.updatedAt = Date.now();
   return data;
 }
