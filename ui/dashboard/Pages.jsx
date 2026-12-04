@@ -549,7 +549,7 @@ function UpdatesPanel({ lib, set }) {
           : <button class="ab-btn ghost" disabled={busy} onClick={() => u.check()}>Check for updates</button>}
       </div>
       {st.status === 'downloading' && <div class="progress" role="progressbar" aria-valuenow={st.progress} aria-valuemin={0} aria-valuemax={100}><span style={`width:${st.progress}%`} /></div>}
-      <label class="check" style="margin-top:8px"><input type="checkbox" checked={auto} onChange={(e) => set({ checkUpdates: e.currentTarget.checked })} /><span>Check automatically and tell me when a new version is ready<br /><span class="muted small">Only asks the public releases page which version is newest. Nothing about you is sent.</span></span></label>
+      <label class="check" style="margin-top:8px"><input type="checkbox" checked={auto} onChange={(e) => set({ checkUpdates: e.currentTarget.checked })} /><span>Check when Arc Snippets opens, and once a day, and tell me when a new version is ready<br /><span class="muted small">Only asks the public releases page which version is newest. Nothing about you is sent.</span></span></label>
     </section>
   );
 }

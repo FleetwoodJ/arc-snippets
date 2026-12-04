@@ -14,8 +14,8 @@ import { LATEST_RELEASE_API, readRelease } from '../core/updates.js';
 import { readJson, writeJson } from './storage.js';
 import { PRODUCT_NAME } from '../core/library.js';
 
-const FIRST_CHECK_MS = 20_000;
-const CHECK_EVERY_MS = 6 * 60 * 60_000;
+const FIRST_CHECK_MS = 10_000;            // shortly after launch, once the app has settled
+const CHECK_EVERY_MS = 24 * 60 * 60_000;  // then once a day, as the app usually stays open for days
 const HEADERS = { Accept: 'application/vnd.github+json', 'User-Agent': 'Arc-Snippets-updater' };
 
 const isMac = process.platform === 'darwin';
@@ -143,7 +143,7 @@ export async function installUpdate() {
   return updateState();
 }
 
-/** Checks shortly after start and then every few hours, and tells the user once about each new version. */
+/** Checks shortly after launch and then once a day, and tells the user once about each new version. */
 export function startUpdateChecks({ enabled, onOpen }) {
   const run = async () => {
     if (!enabled()) return;
