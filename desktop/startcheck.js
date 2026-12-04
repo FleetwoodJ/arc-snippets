@@ -11,6 +11,7 @@ import { uIOhook, UiohookKey as K } from 'uiohook-napi';
 import { saveClipboard, restoreClipboard, writeSnippet } from './inserter.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const SHELL_PANELS = /^(SearchHost|SearchApp|WWAHost|ShellExperienceHost|StartMenuExperienceHost)$/i;
 
 const report = (r) => {
   console.log('ARC_START_CHECK ' + JSON.stringify(r));
@@ -89,6 +90,8 @@ export function runStartCheck({
             await sleep(500);
             front = await foregroundApp();
             if (/notepad/i.test(front?.name || '')) break;
+            // A Windows panel (Search, Start, a sign-in prompt) in front keeps Notepad behind it: close it.
+            if (SHELL_PANELS.test(front?.name || '')) uIOhook.keyTap(K.Escape);
           }
           if (!/notepad/i.test(front?.name || '')) return `Notepad did not come to the front (front: ${JSON.stringify(front)})`;
           for (const key of [K.Slash, K.A, K.R, K.C, K.Z]) {

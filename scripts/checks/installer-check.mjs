@@ -7,6 +7,7 @@
 //   4. Runs the start check against the installed copy (scripts/checks/start-check.mjs --app).
 //   5. Uninstalls silently and checks the program and shortcut are gone, and the data folder is kept.
 // Run after: npm run build && node scripts/fetch-koffi.mjs && npx electron-builder --win nsis --x64 --publish never
+// Then: node scripts/checks/installer-check.mjs [--built <folder the installer was built into>]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -79,13 +80,15 @@ if (previous) {
 mkdirSync(dataDir, { recursive: true });
 writeFileSync(marker, 'Made-up data for the installer check.');
 
-// 2. This build, over the top.
-const built = readdirSync(join(root, 'release')).find((f) => f === `Arc Snippets Setup ${version}-x64.exe`);
-if (!built) {
-  check('this build has an installer', false, `no "Arc Snippets Setup ${version}-x64.exe" in release/`);
+// 2. This build, over the top. --built names the folder the installer was built into (release/ if not given).
+const at = process.argv.indexOf('--built');
+const releaseDir = at > 0 ? process.argv[at + 1] : join(root, 'release');
+const built = join(releaseDir, `Arc Snippets Setup ${version}-x64.exe`);
+if (!existsSync(built)) {
+  check('this build has an installer', false, `${built} is missing`);
   process.exit(1);
 }
-const install = run(join(root, 'release', built), ['/S']);
+const install = run(built, ['/S']);
 await stopApp();
 check('this build installs silently over the earlier release', install.status === 0 && existsSync(exe), `exit ${install.status}`);
 
