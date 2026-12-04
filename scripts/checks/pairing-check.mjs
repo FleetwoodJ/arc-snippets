@@ -53,9 +53,7 @@ export async function pairWithDesktop({ root, data, browser: { name, program }, 
     cpSync(join(root, 'build', 'extension'), join(work, 'ext'), { recursive: true });
     b = launchBrowser(program, work);
     const ext = await b.loadExtension(join(work, 'ext'));
-    await sleep(1200);
-    const dash = await b.open(`chrome-extension://${ext}/dashboard.html`);
-    await sleep(1500);
+    const dash = await b.openExtensionPage(ext, 'dashboard.html');
 
     // A snippet made in the extension before pairing, as someone who used the extension first would have.
     const added = await dash.ev(`chrome.storage.local.get('library').then(async ({ library }) => {

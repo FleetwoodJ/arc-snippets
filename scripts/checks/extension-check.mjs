@@ -27,9 +27,7 @@ export async function extensionCheck(root, name) {
 
   try {
     const ext = await browser.loadExtension(join(work, 'ext'));
-    await sleep(1200);
-    const dash = await open(`chrome-extension://${ext}/dashboard.html#/settings/ai`);
-    await sleep(1500);
+    const dash = await browser.openExtensionPage(ext, 'dashboard.html#/settings/ai');
     const fresh = await dash.ev(
       `chrome.storage.local.get('library').then((r) => r.library && { snippets: r.library.snippets.length, packs: Object.values(r.library.settings.packs).some(Boolean) })`,
     );

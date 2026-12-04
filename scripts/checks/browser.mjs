@@ -25,6 +25,15 @@ export const findBrowser = (name) => (PATHS[name][process.platform] || []).find(
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Asks test() every quarter second until it gives a true value, for up to ms. Returns that value, or false. */
+export async function until(test, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) {
+    const v = await test();
+    if (v) return v;
+  }
+  return false;
+}
+
 /** Starts the browser. Returns { send, open, loadExtension, close }. */
 export function launchBrowser(program, work) {
   const browser = spawn(
@@ -80,13 +89,40 @@ export function launchBrowser(program, work) {
     } = await send('Target.attachToTarget', { targetId, flatten: true });
     const ev = async (expression) =>
       (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId)).result?.result?.value;
-    return { ev, send: (m, p) => send(m, p, sessionId) };
+    return { ev, targetId, send: (m, p) => send(m, p, sessionId) };
   };
+  // Loads an unpacked extension once the browser is up, and waits for its background service worker.
   const loadExtension = async (dir) => {
+    await send('Browser.getVersion');
     const loaded = await send('Extensions.loadUnpacked', { path: dir });
     if (!loaded.result) throw new Error('the browser would not load the extension: ' + JSON.stringify(loaded.error));
-    return loaded.result.id;
+    const id = loaded.result.id;
+    const worker = await until(async () => {
+      const { result } = await send('Target.getTargets');
+      return result?.targetInfos?.some((t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${id}/`));
+    }, 20_000);
+    if (!worker) throw new Error('the extension loaded, but its background worker did not start');
+    return id;
+  };
+  // Opens an extension page and waits until it has drawn its heading and the extension has made its
+  // library (on a fresh install, the background worker makes it). Tries a second time if not.
+  const openExtensionPage = async (id, path) => {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const page = await open(`chrome-extension://${id}/${path}`);
+      const drawn = await until(
+        () =>
+          page
+            .ev(
+              `document.readyState === 'complete' && !!document.querySelector('h1') && chrome.storage.local.get('library').then((r) => !!r.library)`,
+            )
+            .catch(() => false),
+        15_000,
+      );
+      if (drawn) return page;
+      await send('Target.closeTarget', { targetId: page.targetId });
+    }
+    throw new Error(`the extension page ${path} did not finish loading`);
   };
   const close = () => browser.kill();
-  return { send, open, loadExtension, close };
+  return { send, open, loadExtension, openExtensionPage, close };
 }
