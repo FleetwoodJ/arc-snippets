@@ -79,7 +79,9 @@ app
     await sleep(600);
     // What the window really drew, from a picture of the main area (a hidden window may not repaint on Windows).
     const drawn = async () => {
-      const img = await win.webContents.capturePage({ x: 1200, y: 760, width: 4, height: 4 });
+      // Windows does not allow a picture of a hidden window.
+      const img = await win.webContents.capturePage({ x: 1200, y: 760, width: 4, height: 4 }).catch(() => null);
+      if (!img) return 'no picture of a hidden window on this system';
       const px = img.isEmpty() ? null : img.toBitmap();
       return px ? `rgb(${px[2]}, ${px[1]}, ${px[0]})` : 'nothing drawn';
     };
