@@ -17,7 +17,8 @@ import {
   safeStorage,
   nativeTheme,
 } from 'electron';
-import { join } from 'node:path';
+import { join, relative, isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, existsSync, watchFile, unwatchFile, accessSync, constants as fsc } from 'node:fs';
 import { uIOhook } from 'uiohook-napi';
 import {
@@ -195,11 +196,22 @@ function lockDown(win) {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('file://')) {
-      e.preventDefault();
-      if (/^https?:\/\//.test(url)) shell.openExternal(url);
-    }
+    if (isAppPage(url)) return;
+    e.preventDefault();
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
   });
+}
+
+// Our windows may only show the app's own pages: not other files on the computer, and not
+// file://host/... addresses, which Windows treats as network paths and signs in to.
+function isAppPage(url) {
+  try {
+    if (new URL(url).protocol !== 'file:' || new URL(url).host) return false;
+    const rel = relative(UI, fileURLToPath(url));
+    return !!rel && !rel.startsWith('..') && !isAbsolute(rel);
+  } catch {
+    return false;
+  }
 }
 
 function showDashboard(route) {

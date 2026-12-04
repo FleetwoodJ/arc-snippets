@@ -302,13 +302,18 @@ export function importFolders(lib, data, { asNew = true, subscriptionId = null, 
 }
 
 // Apply a shared library (subscription) update. Returns a list of change descriptions.
+// A shared library only ever changes its own folders and the snippets in them: a folder or snippet id
+// that already belongs to the person, or to another shared library, is left alone.
 export function applySharedUpdate(lib, sub, data) {
   const changes = [];
   const incoming = data.folders || [];
   const keepIds = new Set();
+  const ownedBySub = (folderId) => lib.folders.some((x) => x.id === folderId && x.subscriptionId === sub.id);
   for (const f of incoming) {
-    keepIds.add(f.id);
     let folder = lib.folders.find((x) => x.id === f.id);
+    // Not reported as a change: it would come back on every sync.
+    if (folder && folder.subscriptionId !== sub.id) continue;
+    keepIds.add(f.id);
     if (!folder) {
       folder = {
         trigger: 'start',
@@ -334,6 +339,7 @@ export function applySharedUpdate(lib, sub, data) {
         changes.push(`Added "${s.name}"`);
       } else {
         const cur = lib.snippets[i];
+        if (!ownedBySub(cur.folderId)) continue; // someone else's snippet with the same id
         if ((s.updated || 0) > (cur.updated || 0) && (cur.content !== s.content || cur.name !== s.name || cur.shortcut !== s.shortcut)) {
           const history = [
             { at: cur.updated, name: cur.name, shortcut: cur.shortcut, content: cur.content, rich: cur.rich, author: cur.author || '' },

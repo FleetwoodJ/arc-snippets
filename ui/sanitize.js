@@ -92,8 +92,12 @@ const ATTRS = new Set([
 const SAFE_URL = /^(https?:|mailto:|tel:|#|\/(?!\/))/i;
 const SAFE_IMAGE = /^data:image\/(png|gif|jpe?g|webp);base64,[a-z0-9+/=\s]+$/i;
 
-function cleanUrl(name, value) {
+// Exported for the unit tests.
+export function cleanUrl(name, value) {
   const v = value.trim().replace(/[\u0000-\u001F\u007F\s]+/g, '');
+  // Browsers read a backslash as a slash, so "/\host/x" would reach another computer: in the desktop app
+  // that is a Windows network path (file://host/x), which can hand over the person's Windows sign-in.
+  if (v.includes('\\')) return null;
   if (SAFE_URL.test(v)) return value.trim();
   if (name === 'src' && SAFE_IMAGE.test(value.trim())) return value.trim();
   return null;
