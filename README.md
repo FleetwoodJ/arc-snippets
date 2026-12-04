@@ -66,7 +66,7 @@ Download the files from the [latest release](../../releases/latest). The desktop
 
 → `ui/` is the dashboard and the snippet form, written with Preact.
 
-→ `desktop/` is the Electron app. A global keyboard hook (uiohook-napi) watches for shortcuts; snippets are pasted through the clipboard so formatting is kept, and the clipboard is put back afterwards. The library lives in the user's profile folder.
+→ `desktop/` is the desktop app. A global keyboard hook (uiohook-napi) watches for shortcuts; snippets are pasted through the clipboard so formatting is kept, and the clipboard is put back afterwards. The library lives in the user's profile folder.
 
 → `extension/` is the Manifest V3 extension. A content script watches text boxes and shows forms in a shadow root; the service worker stores the library and syncs with the desktop app over `127.0.0.1` using the pairing code.
 
@@ -79,7 +79,7 @@ npm install
 ```
 
 ```bash
-node node_modules/electron/install.js
+npm run get-runtime
 ```
 
 ```bash
@@ -98,7 +98,7 @@ npm run dist:all
 
 To try a build on this Mac, `npm run install:mac` quits Arc Snippets, installs the new build over it and opens it again. Your snippets and settings are kept.
 
-`npm run check` runs the unit tests and a full type check, opens every dashboard page and the snippet popup in Electron, and loads the browser extension into a throwaway Google Chrome profile to type real shortcuts into a test page. It uses made-up data only.
+`npm run check` runs the unit tests and a full type check, opens every dashboard page and the snippet popup in the desktop app, and loads the browser extension into a throwaway Google Chrome profile to type real shortcuts into a test page. It uses made-up data only.
 
 New versions are published as releases of this repository. The desktop app checks for them when it opens and once a day, and you can check any time under Settings, Desktop app, Updates. `npm run release` publishes the current build.
 
@@ -114,7 +114,7 @@ Everything stays on your device. Arc Snippets has no account and no server. Data
 
 → **The extension connection is local and paired.** The desktop app listens on `127.0.0.1` only, accepts only browser extension pages, and needs the connection code from its Settings.
 
-→ **Locked-down desktop app.** Pages run sandboxed with no Node.js access, and the app is built with Electron's security fuses set, so it cannot be run as a plain Node.js process or debugged from the command line.
+→ **Locked-down desktop app.** Pages run sandboxed with no Node.js access, and the app is built with its runtime's security fuses set, so it cannot be run as a plain Node.js process or debugged from the command line.
 
 ## Licence
 

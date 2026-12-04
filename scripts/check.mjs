@@ -40,9 +40,9 @@ step('the type check finds no problems', () => {
 });
 step('the app builds', () => execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs')], { cwd: root, stdio: 'pipe' }));
 
-// A script that does not parse makes Electron show an error box and wait, so check it first.
-step('the Electron check script parses', () =>
-  execFileSync(process.execPath, ['--check', join(root, 'scripts', 'checks', 'electron-check.mjs')], { stdio: 'pipe' }),
+// A script that does not parse makes the runtime show an error box and wait, so check it first.
+step('the desktop check script parses', () =>
+  execFileSync(process.execPath, ['--check', join(root, 'scripts', 'checks', 'desktop-check.mjs')], { stdio: 'pipe' }),
 );
 // The runtime program itself, not the electron.cmd wrapper, which Windows will not start without a shell.
 // On a Mac, a copy named Arc Snippets (see checks/runtime.mjs).
@@ -50,7 +50,7 @@ const electron = runtimePath(root);
 const parses = results.at(-1).ok;
 const run = !parses
   ? { stdout: '', stderr: 'skipped: the script does not parse' }
-  : spawnSync(electron, [join(root, 'scripts', 'checks', 'electron-check.mjs')], {
+  : spawnSync(electron, [join(root, 'scripts', 'checks', 'desktop-check.mjs')], {
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, ARC_ROOT: root },
@@ -58,7 +58,7 @@ const run = !parses
     });
 const line = (run.stdout || '').split('\n').find((l) => l.startsWith('['));
 if (line) results.push(...JSON.parse(line));
-else results.push({ name: 'dashboard and popup in Electron', ok: false, detail: (run.stderr || 'no result').slice(0, 300) });
+else results.push({ name: 'dashboard and popup in the desktop app', ok: false, detail: (run.stderr || 'no result').slice(0, 300) });
 
 results.push(...(await chromeCheck(root)));
 

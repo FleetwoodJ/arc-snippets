@@ -15,6 +15,7 @@
     "icons": "node scripts/icons.mjs",
     "dist:mac": "npm run build && electron-builder --mac --publish never && node scripts/tidy-release.mjs",
     "dist:win": "npm run build && node scripts/fetch-koffi.mjs && electron-builder --win --publish never && node scripts/tidy-release.mjs",
+    "get-runtime": "node node_modules/electron/install.js",
     "dist:ext": "npm run build && node scripts/zip-extension.mjs",
     "dist:all": "npm run build && node scripts/fetch-koffi.mjs && electron-builder --mac --win --publish never && node scripts/zip-extension.mjs && node scripts/tidy-release.mjs",
     "install:mac": "node scripts/install-mac.mjs",

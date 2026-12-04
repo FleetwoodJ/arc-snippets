@@ -1,4 +1,4 @@
-// Runs inside Electron (see scripts/check.mjs). Opens every dashboard page with a made-up library and
+// Runs inside the desktop runtime (see scripts/check.mjs). Opens every dashboard page with a made-up library and
 // fails on any console error, then checks the desktop form popup sizes itself to its contents.
 import { app, BrowserWindow } from 'electron';
 import { writeFileSync, rmSync } from 'node:fs';
