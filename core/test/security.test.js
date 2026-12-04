@@ -118,3 +118,12 @@ test('the AI key never stays in the library and never syncs', () => {
   const out = withoutDeviceSecrets({ ...lib, settings: { ...lib.settings, ai: { apiKey: 'x', hasKey: true, model: 'm' } } });
   assert.deepEqual(out.settings.ai, { model: 'm' });
 });
+
+test('formulas cannot reach the built-in parts of objects', () => {
+  for (const name of ['constructor', '__proto__']) {
+    const r = renderSnippet({ id: 's', content: `{=${name}}` }, { state: newState(), env: {}, library: normaliseLibrary(null) });
+    assert.match(String(r.segments[0].msg), /Unknown name/, name);
+  }
+  const ok = renderSnippet({ id: 's', content: '{=round(2.5)}' }, { state: newState(), env: {}, library: normaliseLibrary(null) });
+  assert.equal(ok.segments[0].v, '3');
+});

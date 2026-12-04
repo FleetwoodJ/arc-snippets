@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { compareVersions, readRelease, UPDATE_REPO } from '../updates.js';
 
 const base = `https://github.com/${UPDATE_REPO}/releases`;
-const asset = (name, extra = {}) => ({ name, size: 10, browser_download_url: `${base}/download/v1.3.0/${name}`, ...extra });
+const asset = (name, extra = {}) => ({
+  name,
+  size: 10,
+  digest: 'sha256:' + 'b'.repeat(64),
+  browser_download_url: `${base}/download/v1.3.0/${name}`,
+  ...extra,
+});
 const release = {
   tag_name: 'v1.3.0',
   html_url: `${base}/tag/v1.3.0`,
@@ -50,4 +56,11 @@ test('downloads must come from the Arc Snippets repository', () => {
   assert.equal(r.download, null);
   assert.equal(r.page, `${base}/latest`);
   assert.throws(() => readRelease({ tag_name: 'nightly' }, '1.2.0', { os: 'mac', arch: 'arm64' }));
+});
+
+test('a download without a published SHA-256 is not installed by the app', () => {
+  const unhashed = { ...release, assets: [{ ...release.assets[0], digest: undefined }] };
+  const r = readRelease(unhashed, '1.2.0', { os: 'mac', arch: 'arm64' });
+  assert.equal(r.available, true);
+  assert.equal(r.download, null);
 });

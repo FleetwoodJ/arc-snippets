@@ -121,7 +121,7 @@ async function download(dir) {
     await new Promise((resolve) => out.end(resolve));
   }
   if (size && got !== size) throw new Error('the download was incomplete');
-  if (sha256 && hash.digest('hex') !== sha256) throw new Error('the file did not match the published version');
+  if (!sha256 || hash.digest('hex') !== sha256) throw new Error('the file did not match the published version');
   return file;
 }
 

@@ -8,6 +8,11 @@ import { normaliseLibrary } from '../core/library.js';
 import { renderSnippet, buildInsertion, canInsert, newState } from '../core/render.js';
 import { searchSnippets } from '../core/matcher.js';
 import { buildEnv, modLabel } from './env.js';
+import { sanitizeSteps } from './sanitize.js';
+
+// The main process has no page of its own, so it cleans rich snippets typed by their shortcut here,
+// with the same cleaner as every other way of inserting.
+/** @type {any} */ (window).arcSanitizeSteps = sanitizeSteps;
 
 const popup = window.arcPopup;
 const platform = getPlatform();

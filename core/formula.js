@@ -610,7 +610,8 @@ export function evaluate(node, scope, ctx) {
       return node.v;
     case 'var': {
       if (scope.has(node.name)) return scope.get(node.name);
-      if (ctx.functions[node.name]) return ctx.functions[node.name];
+      // own names only: "constructor" or "__proto__" must not reach the object's built-in parts
+      if (Object.hasOwn(ctx.functions, node.name)) return ctx.functions[node.name];
       if (ctx.lookupVar) {
         const v = ctx.lookupVar(node.name);
         if (v !== undefined) return v;

@@ -53,7 +53,10 @@ export function readRelease(release, current, device) {
     latest,
     available: compareVersions(latest, current) > 0,
     page: page.startsWith(DOWNLOAD_PREFIX) ? page : `${DOWNLOAD_PREFIX}latest`,
+    // Without GitHub's SHA-256 the download cannot be checked, so the app offers the release page instead.
     download:
-      url && url.startsWith(DOWNLOAD_PREFIX) ? { url, name: String(asset.name), size: Number(asset.size) || 0, sha256: digest } : null,
+      url && url.startsWith(DOWNLOAD_PREFIX) && digest
+        ? { url, name: String(asset.name), size: Number(asset.size) || 0, sha256: digest }
+        : null,
   };
 }

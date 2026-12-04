@@ -327,6 +327,26 @@ async function cancelPopup() {
 }
 
 /* ---------------- expansion ---------------- */
+// Rich snippets can come from shared libraries and imported files, so their HTML is cleaned before it is
+// typed, as it is everywhere else. The main process has no page to do that in, so the popup window (loaded
+// at start-up and reused) does it. If it cannot, only the plain text is typed.
+async function cleanSteps(steps) {
+  if (!steps.some((s) => s.type === 'insert' && s.html)) return steps;
+  try {
+    const wc = ensurePopup().webContents;
+    if (wc.isLoading())
+      await new Promise((resolve) => {
+        wc.once('did-finish-load', resolve);
+        setTimeout(resolve, 3000);
+      });
+    const clean = await wc.executeJavaScript(`window.arcSanitizeSteps(${JSON.stringify(steps)})`);
+    if (Array.isArray(clean) && clean.length === steps.length) return clean;
+  } catch {
+    /* fall through to plain text */
+  }
+  return steps.map((s) => (s.type === 'insert' && s.html ? { ...s, html: null } : s));
+}
+
 async function onMatch(m) {
   const settings = lib.settings;
   const front = settings.excludedApps.length || extensionConnected() ? await foregroundApp() : null;
@@ -347,8 +367,8 @@ async function onMatch(m) {
       result = null;
     }
     if (result && !result.hasForm && canInsert(result) && !unapprovedHosts(result, settings).length) {
+      const steps = await cleanSteps(buildInsertion(result));
       await deleteChars(m.deleteCount);
-      const steps = buildInsertion(result);
       if (m.delimiter) steps.push({ type: 'insert', text: m.delimiter, html: null, cursorBack: 0, hasCursor: false });
       const chars = await runSteps(steps, { restoreClipboard: settings.restoreClipboard, notify, checkUrl });
       mutate((l) => recordUsage(l, m.snippet, chars));
