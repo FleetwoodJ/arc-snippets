@@ -103,18 +103,6 @@
       ],
       "extraResources": [
         {
-          "from": "LICENSE",
-          "to": "LICENSE.txt"
-        },
-        {
-          "from": "THIRD_PARTY_NOTICES.md",
-          "to": "THIRD_PARTY_NOTICES.md"
-        },
-        {
-          "from": "licenses",
-          "to": "licenses"
-        },
-        {
           "from": "build/koffi/win32_${arch}",
           "to": "koffi/win32_${arch}"
         }
