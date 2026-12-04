@@ -5,12 +5,26 @@
 // scripts/checks/pairing-check.mjs runs in a browser at the same time.
 import { app, clipboard } from 'electron';
 import { spawn } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { uIOhook, UiohookKey as K } from 'uiohook-napi';
 import { saveClipboard, restoreClipboard, writeSnippet } from './inserter.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// A plain text window, for systems without Notepad. Saves its text to ARC_TEXT_WINDOW_FILE on every change.
+const TEXT_WINDOW = [
+  'Add-Type -AssemblyName System.Windows.Forms',
+  '$f = New-Object System.Windows.Forms.Form',
+  "$f.Text = 'Arc Snippets check'",
+  '$f.TopMost = $true',
+  '$t = New-Object System.Windows.Forms.TextBox',
+  '$t.Multiline = $true',
+  "$t.Dock = 'Fill'",
+  '$t.Add_TextChanged({ [IO.File]::WriteAllText($env:ARC_TEXT_WINDOW_FILE, $t.Text) })',
+  '$f.Controls.Add($t)',
+  '$f.Add_Shown({ $f.Activate(); [void]$t.Focus() })',
+  '[void][System.Windows.Forms.Application]::Run($f)',
+].join('; ');
 const SHELL_PANELS = /^(SearchHost|SearchApp|WWAHost|ShellExperienceHost|StartMenuExperienceHost)$/i;
 
 const report = (r) => {
@@ -77,42 +91,76 @@ export function runStartCheck({
         await restoreClipboard(original);
       }
     });
-    // The whole path on Windows: a shortcut typed into Notepad is replaced with the snippet.
+    // The whole path on Windows: a shortcut typed into another app is replaced with the snippet.
+    // The app is Notepad, or, where this Windows has no Notepad (the Windows on ARM runner), a plain
+    // text window made by Windows PowerShell, which saves what it holds to the check's data folder.
     if (process.platform === 'win32') {
-      await check('a shortcut typed in Notepad is replaced with the snippet', async () => {
-        const text = 'Hello from Arc Snippets';
-        addSnippet({ shortcut: '/arcz', content: text });
-        const original = await saveClipboard();
-        const notepad = spawn('notepad.exe', [], { stdio: 'ignore' });
-        try {
-          let front = null;
-          for (let i = 0; i < 20; i++) {
+      const text = 'Hello from Arc Snippets';
+      addSnippet({ shortcut: '/arcz', content: text });
+      const saved = join(process.env.ARC_START_CHECK, 'text-window.txt');
+      const editors = [
+        {
+          name: 'Notepad',
+          front: /^notepad$/i,
+          start: () => spawn('notepad.exe', [], { stdio: 'ignore' }),
+          // Select all and copy, then read the clipboard.
+          read: async () => {
+            await writeSnippet('nothing copied', '');
+            uIOhook.keyTap(K.A, [K.Ctrl]);
+            await sleep(150);
+            uIOhook.keyTap(K.C, [K.Ctrl]);
             await sleep(500);
-            front = await foregroundApp();
-            if (/notepad/i.test(front?.name || '')) break;
-            if (i < 4) continue;
-            // A Windows panel (Search, Start, a sign-in prompt) in front keeps Notepad behind it: close it.
-            // If the desktop is left in front, Alt+Tab goes to the newest window, which is Notepad.
-            if (SHELL_PANELS.test(front?.name || '')) uIOhook.keyTap(K.Escape);
-            else if (/^explorer$/i.test(front?.name || '')) uIOhook.keyTap(K.Tab, [K.Alt]);
+            return clipboard.readText();
+          },
+        },
+        {
+          name: 'a plain text window',
+          front: /^powershell$/i,
+          start: () =>
+            spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', TEXT_WINDOW], {
+              stdio: 'ignore',
+              env: { ...process.env, ARC_TEXT_WINDOW_FILE: saved },
+            }),
+          read: async () => (existsSync(saved) ? readFileSync(saved, 'utf8') : ''),
+        },
+      ];
+      const original = await saveClipboard();
+      let outcome = null;
+      const missed = [];
+      try {
+        for (const editor of editors) {
+          const proc = editor.start();
+          try {
+            let front = null;
+            for (let i = 0; i < 20 && !editor.front.test(front?.name || ''); i++) {
+              await sleep(500);
+              front = await foregroundApp();
+              // A Windows panel (Search, Start, a sign-in prompt) in front keeps the app behind it: close it.
+              if (i >= 4 && SHELL_PANELS.test(front?.name || '')) uIOhook.keyTap(K.Escape);
+            }
+            if (!editor.front.test(front?.name || '')) {
+              missed.push(`${editor.name} did not come to the front (front: ${JSON.stringify(front)})`);
+              continue;
+            }
+            for (const key of [K.Slash, K.A, K.R, K.C, K.Z]) {
+              uIOhook.keyTap(key);
+              await sleep(60);
+            }
+            await sleep(2500);
+            const got = await editor.read();
+            outcome = { editor: editor.name, ok: got === text, detail: `${editor.name} holds ${JSON.stringify(got)}` };
+            break;
+          } finally {
+            proc.kill();
           }
-          if (!/notepad/i.test(front?.name || '')) return `Notepad did not come to the front (front: ${JSON.stringify(front)})`;
-          for (const key of [K.Slash, K.A, K.R, K.C, K.Z]) {
-            uIOhook.keyTap(key);
-            await sleep(60);
-          }
-          await sleep(2500);
-          await writeSnippet('nothing copied', '');
-          uIOhook.keyTap(K.A, [K.Ctrl]);
-          await sleep(150);
-          uIOhook.keyTap(K.C, [K.Ctrl]);
-          await sleep(500);
-          const got = await clipboard.readText();
-          return got === text || `Notepad holds ${JSON.stringify(got)}`;
-        } finally {
-          notepad.kill();
-          await restoreClipboard(original);
         }
+      } finally {
+        await restoreClipboard(original);
+      }
+      results.push({
+        name: `a shortcut typed in ${outcome?.editor || 'Notepad'} is replaced with the snippet`,
+        ok: !!outcome?.ok,
+        detail: outcome?.ok ? '' : outcome?.detail || missed.join('; '),
       });
     }
     await check('the window frame follows the Light and Dark setting', async () => {
