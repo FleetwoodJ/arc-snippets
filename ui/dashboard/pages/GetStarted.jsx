@@ -99,6 +99,7 @@ export function GetStarted({ lib, update, toast }) {
 
 export function AccessibilityCard() {
   const [status, setStatus] = useState(null);
+  const [askedAt, setAskedAt] = useState(0);
   const d = getPlatform().desktop;
   useEffect(() => {
     d.status().then(setStatus);
@@ -118,13 +119,25 @@ export function AccessibilityCard() {
       <h3 id="mac-permission">One step left: allow {PRODUCT_NAME} on this Mac</h3>
       <p>
         macOS needs you to allow {PRODUCT_NAME} under Privacy and Security, Accessibility, so it can see your shortcuts and type snippets.
+        After an update, macOS asks again.
       </p>
       <div class="row">
-        <button class="ab-btn" onClick={() => d.requestAccessibility()}>
-          Open Accessibility settings
+        <button
+          class="ab-btn"
+          onClick={() => {
+            setAskedAt(Date.now());
+            d.requestAccessibility();
+          }}
+        >
+          Allow access
         </button>
-        <span class="muted small">Switch {PRODUCT_NAME} on, then come back here.</span>
+        <span class="muted small">Switch {PRODUCT_NAME} on in the list. This page notices by itself.</span>
       </div>
+      {askedAt > 0 && Date.now() - askedAt > 20000 && (
+        <p class="small gap-top-s">
+          Still not working? In the list, select {PRODUCT_NAME}, remove it with the minus button, then choose Allow access again.
+        </p>
+      )}
     </section>
   );
 }

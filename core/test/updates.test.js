@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compareVersions, readRelease, UPDATE_REPO } from '../updates.js';
+import { compareVersions, readRelease, UPDATE_REPO, permissionStep } from '../updates.js';
 
 const base = `https://github.com/${UPDATE_REPO}/releases`;
 const asset = (name, extra = {}) => ({
@@ -63,4 +63,22 @@ test('a download without a published SHA-256 is not installed by the app', () =>
   const r = readRelease(unhashed, '1.2.0', { os: 'mac', arch: 'arm64' });
   assert.equal(r.available, true);
   assert.equal(r.download, null);
+});
+
+test('after an update loses the macOS permission, the app asks again once for that version', () => {
+  // allowed: remember the version, ask nothing
+  assert.deepEqual(permissionStep({}, { version: '1.3.2', ok: true }), { save: { allowed: '1.3.2' }, ask: false });
+  assert.deepEqual(permissionStep({ allowed: '1.3.2' }, { version: '1.3.2', ok: true }), { save: null, ask: false });
+  // an update lost it: ask once
+  const lost = permissionStep({ allowed: '1.3.1' }, { version: '1.3.2', ok: false });
+  assert.equal(lost.ask, true);
+  assert.deepEqual(
+    permissionStep(lost.save, { version: '1.3.2', ok: false }),
+    { save: null, ask: false },
+    'not again for the same version',
+  );
+  // someone who has used the app before, from a version that did not remember: ask once
+  assert.equal(permissionStep({}, { version: '1.3.2', ok: false, usedBefore: true }).ask, true);
+  // a first run is left to Get started, which explains the permission first
+  assert.equal(permissionStep({}, { version: '1.3.2', ok: false }).ask, false);
 });

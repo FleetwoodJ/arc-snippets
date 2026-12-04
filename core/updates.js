@@ -60,3 +60,17 @@ export function readRelease(release, current, device) {
         : null,
   };
 }
+
+// macOS ties the Accessibility permission of an unsigned app to one exact build, so an update can lose it.
+/**
+ * What to remember about the permission, and whether to ask again now: once per version, when this
+ * version does not have it but an earlier one did (or the person has used the app before), as after an update.
+ * @param {{ allowed?: string, askedFor?: string }} st what was remembered
+ * @param {{ version: string, ok: boolean, usedBefore?: boolean }} now
+ * @returns {{ save: { allowed?: string, askedFor?: string } | null, ask: boolean }}
+ */
+export function permissionStep(st, { version, ok, usedBefore = false }) {
+  if (ok) return { save: st.allowed === version ? null : { allowed: version }, ask: false };
+  if (!(st.allowed || usedBefore) || st.askedFor === version) return { save: null, ask: false };
+  return { save: { ...st, askedFor: version }, ask: true };
+}

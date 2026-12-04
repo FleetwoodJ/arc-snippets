@@ -12,7 +12,6 @@ import {
   dialog,
   shell,
   screen,
-  systemPreferences,
   Notification,
   nativeTheme,
 } from 'electron';
@@ -50,6 +49,7 @@ import { findExpanders } from './expanders.js';
 import { storeAiKey, readAiKey } from './aikey.js';
 import { fetchUrl } from './network.js';
 import { initDailyBackups, startDailyBackups, backupTo } from './daily-backup.js';
+import { accessibilityOk, requestAccessibility, permissionLostInUpdate } from './mac-permission.js';
 import { initSharedLibraries, syncAllShared, writeSharedLibraries, watchSharedLibraries, pickSharedLibrary } from './shared.js';
 import { checkForUpdates, installUpdate, openReleasePage, updateState, onUpdateChange, startUpdateChecks } from './updater.js';
 
@@ -536,13 +536,13 @@ function onKeyDown(e) {
   }
 }
 
-function accessibilityOk() {
-  return !isMac || systemPreferences.isTrustedAccessibilityClient(false);
-}
-
+// Waits for the macOS permission (checked every 2.5 seconds), then starts listening, and says so when
+// shortcuts start working after a wait.
+let waitedForPermission = false;
 function startHook() {
   if (hookRunning) return;
   if (!accessibilityOk()) {
+    waitedForPermission = true;
     setTimeout(startHook, 2500);
     return;
   }
@@ -555,6 +555,9 @@ function startHook() {
     uIOhook.start();
     hookRunning = true;
     updateTray();
+    permissionLostInUpdate(); // records the version macOS allowed
+    if (waitedForPermission) notify(`${PRODUCT_NAME} is allowed now, so your shortcuts work.`, 'info');
+    waitedForPermission = false;
   } catch (e) {
     console.error('keyboard hook failed', e);
     setTimeout(startHook, 5000);
@@ -642,7 +645,7 @@ function updateTray() {
             l.settings = { ...l.settings, expansionEnabled: !on };
           }),
       },
-      ...(isMac && !accessibilityOk() ? [{ label: 'Allow Accessibility access...', click: requestAccessibility }] : []),
+      ...(isMac && !accessibilityOk() ? [{ label: 'Allow Accessibility access...', click: () => requestAccessibility() }] : []),
       ...(!hookRunning && accessibilityOk() ? [{ label: 'Keyboard listener not running', enabled: false }] : []),
       { type: 'separator' },
       {
@@ -654,11 +657,6 @@ function updateTray() {
       },
     ]),
   );
-}
-
-function requestAccessibility() {
-  systemPreferences.isTrustedAccessibilityClient(true);
-  shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
 }
 
 // kind: 'problem' for things that went wrong or need the person, 'info' for news such as shared changes.
@@ -878,7 +876,10 @@ app.whenReady().then(() => {
   const hidden = process.argv.includes('--hidden') || app.getLoginItemSettings().wasOpenedAtLogin;
   if (!hidden) showDashboard('home');
   else if (isMac) app.dock?.hide();
-  if (isMac && !accessibilityOk() && hidden)
+  if (!process.env.ARC_START_CHECK && permissionLostInUpdate({ usedBefore: !!lib.onboarded })) {
+    notify(`After the update, macOS needs you to allow ${PRODUCT_NAME} again. Switch it on under Privacy and Security, Accessibility.`);
+    requestAccessibility({ openSettings: false });
+  } else if (isMac && !accessibilityOk() && hidden)
     notify('Allow Arc Snippets under Privacy and Security, Accessibility, so your shortcuts work.');
   if (process.env.ARC_START_CHECK)
     runStartCheck({
