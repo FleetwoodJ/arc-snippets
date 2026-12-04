@@ -100,13 +100,14 @@ function loadLib() {
   charMap = makeCharMap(lib.settings.keyboardLayout);
 }
 
-// The window frame (the title bar on Windows and macOS) follows the theme chosen in Settings.
-function applyTheme() {
+// Light and Dark in Settings change only the app's own pages. What macOS and Windows draw for the app
+// (title bars, menus, the menu bar and the taskbar) always follows the computer, so nativeTheme is never set.
+// The window's first colour matches the page it is about to show, so it does not flash the other colour.
+const windowBackground = () => {
   const t = lib.settings.theme;
-  const source = t === 'light' || t === 'dark' ? t : 'system';
-  if (nativeTheme.themeSource !== source) nativeTheme.themeSource = source;
-}
-const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#302A32' : '#FFFFFF');
+  const dark = t === 'dark' || (t !== 'light' && nativeTheme.shouldUseDarkColors);
+  return dark ? '#302A32' : '#FFFFFF';
+};
 
 let saveTimer = null;
 let saveError = ''; // why the last save failed, or '' when saving works
@@ -166,7 +167,7 @@ function setLib(next, { from = null, broadcast = true } = {}) {
   if (prev.settings.keyboardLayout !== lib.settings.keyboardLayout) charMap = makeCharMap(lib.settings.keyboardLayout);
   if (prev.settings.assistantHotkey !== lib.settings.assistantHotkey) registerHotkey();
   if (prev.settings.launchAtLogin !== lib.settings.launchAtLogin) applyLoginItem();
-  applyTheme();
+  if (prev.settings.theme !== lib.settings.theme && dashboard && !dashboard.isDestroyed()) dashboard.setBackgroundColor(windowBackground());
   updateTray();
   writeSharedLibraries();
   watchSharedLibraries();
@@ -953,7 +954,6 @@ app.on('will-quit', () => {
 
 app.whenReady().then(() => {
   loadLib();
-  applyTheme();
   loadPairing();
   registerIpc();
   tray = new Tray(trayImage());
@@ -1012,7 +1012,7 @@ app.whenReady().then(() => {
         mutate((l) => {
           l.settings.theme = theme;
         }),
-      frameTheme: () => nativeTheme.themeSource,
+      systemTheme: () => nativeTheme.themeSource,
       extensionConnected,
       shortcuts: () => lib.snippets.map((s) => s.shortcut),
       focusApp,

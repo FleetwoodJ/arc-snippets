@@ -47,7 +47,7 @@ export function runStartCheck({
   foregroundApp,
   addSnippet,
   setTheme,
-  frameTheme,
+  systemTheme,
   extensionConnected,
   shortcuts,
   focusApp,
@@ -183,13 +183,13 @@ export function runStartCheck({
             : outcome?.detail || missed.join('; '),
       });
     }
-    await check('the window frame follows the Light and Dark setting', async () => {
+    await check('Light and Dark change only the app, not what macOS or Windows draw', async () => {
       const seen = [];
       for (const theme of ['dark', 'light', 'system']) {
         setTheme(theme);
-        seen.push(frameTheme());
+        seen.push(systemTheme());
       }
-      return seen.join() === 'dark,light,system' || seen.join();
+      return seen.join() === 'system,system,system' || seen.join();
     });
     await check('the dashboard opens and draws', async () => {
       showDashboard();
