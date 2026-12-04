@@ -18,7 +18,7 @@ It runs as a desktop app on Windows and macOS, and as an extension for Google Ch
 
 → **Autopilot.** Press Tab and Enter, wait, and (in the browser) click buttons, to fill several fields in one go.
 
-→ **Starts clean.** A fresh install has no snippets and every optional command pack switched off, so there is nothing to clear out. Switch packs on under Settings, Command packs when you need them.
+→ **Starts clean.** A fresh install has no snippets and every optional command pack switched off, so there is nothing to clear out. Switch packs on under Settings, Commands when you need them.
 
 → **Import.** Bring in snippets from a JSON file: an Arc Snippets export, or any file of folders containing plain text or HTML snippets with shortcuts. Formatting copied from Word and Outlook is tidied up on the way in.
 
@@ -27,6 +27,8 @@ It runs as a desktop app on Windows and macOS, and as an extension for Google Ch
 → **Updates built in.** The desktop app tells you when a new version is ready and installs it for you, keeping your snippets and settings.
 
 → **Home.** The dashboard opens on Home: a box to try your shortcuts in, your library at a glance, and the time saved: snippets inserted, characters typed for you, and hours and money saved. Select Arc Snippets at the top of the menu to come back to it.
+
+→ **Gets on with other expanders.** When it opens, the desktop app looks for other text expanders, such as Text Blaze, running on the computer or installed in Chrome and Edge, and says so on Home, as both would replace the same shortcuts. It reads only names, on your computer, and sends nothing.
 
 → **Light and dark.** Switch with the moon button next to the logo, or let it follow your computer under Settings, General.
 
@@ -52,13 +54,13 @@ Screenshots use made-up demo data.
 
 Download the files from the [latest release](../../releases/latest). The desktop app checks the same page when it opens and once a day, and offers each new version itself. You can also check any time under Settings, General, Updates.
 
-**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.9-windows-x64.exe` (or `-windows-arm64.exe` on ARM PCs such as Surface Pro X and Copilot+ PCs), or use `Arc-Snippets-1.2.9-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
+**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.10-windows-x64.exe` (or `-windows-arm64.exe` on ARM PCs such as Surface Pro X and Copilot+ PCs), or use `Arc-Snippets-1.2.10-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
 
-**macOS 12 or later.** Open `Arc-Snippets-1.2.9-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.9-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
+**macOS 12 or later.** Open `Arc-Snippets-1.2.10-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.10-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
 
-**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.9.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
+**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.10.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
 
-**Connect the two.** In the desktop app, open Settings and copy the connection code. Paste it into the extension's Settings. The extension then handles Chrome and Edge, and the desktop app handles everything else, so snippets never expand twice. Google Docs and Slides are the exception: they draw text on a canvas that browser extensions cannot type into, so the desktop app handles them, recognising them from the window title.
+**Connect the two.** In the desktop app, open Settings, Typing and copy the connection code. Paste it into the extension's Settings. The extension then handles Chrome and Edge, and the desktop app handles everything else, so snippets never expand twice. Google Docs and Slides are the exception: they draw text on a canvas that browser extensions cannot type into, so the desktop app handles them, recognising them from the window title.
 
 ## How it works
 
@@ -100,15 +102,15 @@ To try a build on this Mac, `npm run install:mac` quits Arc Snippets, installs t
 
 `npm run check` runs the unit tests and a full type check, opens every dashboard page and the snippet popup in the desktop app, and loads the browser extension into a throwaway Google Chrome profile to type real shortcuts into a test page. It uses made-up data only.
 
-New versions are published as releases of this repository. The desktop app checks for them when it opens and once a day, and you can check any time under Settings, Desktop app, Updates. `npm run release` publishes the current build.
+New versions are published as releases of this repository. The desktop app checks for them when it opens and once a day, and you can check any time under Settings, General, Updates. `npm run release` publishes the current build.
 
 ## Privacy and security
 
-Everything stays on your device. Arc Snippets has no account and no server. Data leaves your device only when you choose to: a shared library file you set up, a web address a snippet loads, or AI drafting, which sends your description to Anthropic using your own key. The desktop app also asks the public releases page which version is newest; that check sends nothing about you, and you can turn it off under Settings, Desktop app, Updates.
+Everything stays on your device. Arc Snippets has no account and no server. Data leaves your device only when you choose to: a shared library file you set up, a web address a snippet loads, or AI drafting, which sends your description to Anthropic using your own key. The desktop app also asks the public releases page which version is newest; that check sends nothing about you, and you can turn it off under Settings, General, Updates.
 
 → **Updates are checked before they install.** The app only downloads from the Arc Snippets releases page, and checks each download against the size and SHA-256 fingerprint GitHub publishes for it before installing.
 
-→ **Web addresses need your approval.** A snippet that loads from or sends to a web address (`{urlload}`, `{urlsend}`) asks you to allow that address the first time, so a snippet from a shared library or an imported file cannot send your text anywhere you have not approved. Manage the list under Settings, AI and web (Web addresses in the browser extension).
+→ **Web addresses need your approval.** A snippet that loads from or sends to a web address (`{urlload}`, `{urlsend}`) asks you to allow that address the first time, so a snippet from a shared library or an imported file cannot send your text anywhere you have not approved. Manage the list under Settings, Commands.
 
 → **Rich text is cleaned.** Formatted snippets keep their formatting, but scripts, frames, forms and unsafe links are removed before they are shown or inserted. Imported files go through the same cleaning.
 

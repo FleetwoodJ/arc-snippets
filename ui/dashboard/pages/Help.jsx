@@ -292,8 +292,12 @@ const TROUBLE = [
     'Check that Shortcuts on, at the bottom of the menu, is switched on, and that the snippet itself is not switched off.',
   ],
   [
+    'Nothing happens in one Windows app',
+    'If that app was started as administrator, Windows does not let other apps type into it. Start it normally, or start Arc Snippets as administrator too.',
+  ],
+  [
     'Another text expander is installed',
-    'Text Blaze and similar tools watch the same keys, so two can react to one shortcut, or one can stop the other. Pause or uninstall the other tool.',
+    'Text Blaze and similar tools watch the same keys, so two can react to one shortcut, or one can stop the other. Pause or uninstall the other tool. The desktop app points out any it finds, on Home.',
   ],
   [
     'A snippet appears twice in the browser',
@@ -428,12 +432,12 @@ function GetApps() {
         <div>
           <h3>Connect the desktop app and the extension</h3>
           <p class="muted small">
-            Copy the connection code from the desktop app's Settings into the extension's Settings. The extension then handles Chrome and
-            Edge, the desktop app handles everything else, and snippets never appear twice.
+            Copy the connection code from the desktop app's Settings, under Typing, into the extension's Settings. The extension then
+            handles Chrome and Edge, the desktop app handles everything else, and snippets never appear twice.
           </p>
         </div>
         {p.kind !== 'web' && (
-          <a class="ab-btn small ghost" href="#/settings/app">
+          <a class="ab-btn small ghost" href="#/settings/typing">
             Open connection settings
           </a>
         )}

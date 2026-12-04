@@ -63,7 +63,7 @@ function useShortcutHealth() {
 }
 
 // Time saved is part of Home now.
-const MOVED = { analytics: 'home', templates: 'snippets', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/packs' };
+const MOVED = { analytics: 'home', templates: 'snippets', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/commands' };
 
 export function App() {
   const [lib, update, saveError] = useLibrary();

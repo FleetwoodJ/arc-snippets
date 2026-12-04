@@ -1,4 +1,5 @@
-// Settings: general, profile, command packs, AI and web addresses, and your data.
+// Settings: five tabs of short lists. Each setting is one row: its name and a short hint on the left,
+// its control on the right. Groups are headed, and a group's note says what the whole group is for.
 import { useState, useEffect } from 'preact/hooks';
 import { H1 } from '../ui.jsx';
 import { PACKS } from '../../../core/packs.js';
@@ -9,47 +10,211 @@ import { ask, tell } from '../dialogs.jsx';
 import { keepCopy, listCopies, getCopy } from '../safety.js';
 import { buildDiagnostics } from '../diagnostics.js';
 
-// AI drafting is in the desktop app only, so elsewhere that tab is just about web addresses.
-// The desktop app and the extension each get a tab of their own settings; the web preview has none.
+// Typing is the desktop app's or the extension's own settings; the web preview has none.
+// AI drafting is in the desktop app only.
 const settingsTabs = (kind) => [
   ['general', 'General'],
-  ...(kind === 'desktop' ? [['app', 'Desktop app']] : kind === 'extension' ? [['app', 'Browser extension']] : []),
+  ...(kind === 'desktop' || kind === 'extension' ? [['typing', 'Typing']] : []),
   ['profile', 'Profile'],
-  ['packs', 'Command packs'],
-  ['ai', kind === 'desktop' ? 'AI and web' : 'Web addresses'],
+  ['commands', kind === 'desktop' ? 'Commands and AI' : 'Commands'],
   ['data', 'Your data'],
 ];
+// Addresses from before the tabs were combined still open the right tab.
+const OLD_TABS = { app: 'typing', packs: 'commands', ai: 'commands' };
 
 export function SettingsPage({ lib, update, route, toast }) {
   const p = getPlatform();
   const tabs = settingsTabs(p.kind);
-  const tab = tabs.some(([id]) => id === route[1]) ? route[1] : 'general';
+  const asked = OLD_TABS[route[1]] || route[1];
+  const tab = tabs.some(([id]) => id === asked) ? asked : 'general';
   const set = (patch) =>
     update((l) => {
       l.settings = { ...l.settings, ...patch };
     });
   return (
-    <div class="page">
+    <div class="page settings-page">
       <H1>Settings</H1>
       <Tabs base="settings" tabs={tabs} current={tab} />
       {tab === 'general' && <GeneralSettings lib={lib} set={set} toast={toast} />}
-      {tab === 'app' && p.kind === 'desktop' && (
-        <>
-          {p.updates && <UpdatesPanel lib={lib} set={set} />}
-          <DesktopSettings lib={lib} set={set} toast={toast} />
-        </>
-      )}
-      {tab === 'app' && p.kind === 'extension' && <ExtensionSettings lib={lib} set={set} toast={toast} />}
+      {tab === 'typing' && p.kind === 'desktop' && <DesktopSettings lib={lib} set={set} toast={toast} />}
+      {tab === 'typing' && p.kind === 'extension' && <ExtensionSettings lib={lib} set={set} toast={toast} />}
       {tab === 'profile' && <ProfileSettings lib={lib} update={update} />}
-      {tab === 'packs' && <PacksSettings lib={lib} update={update} />}
-      {tab === 'ai' && (
+      {tab === 'commands' && (
         <>
+          <PacksSettings lib={lib} update={update} />
           <AiSettings lib={lib} set={set} toast={toast} />
           <AllowedHosts lib={lib} set={set} />
         </>
       )}
       {tab === 'data' && <DataSettings lib={lib} update={update} toast={toast} />}
-      <p class="small muted gap-top-xl settings-foot">
+    </div>
+  );
+}
+
+/* ---------- building blocks ---------- */
+
+/** @param {{ title: any, note?: any, children?: any, listClass?: string }} props */
+function Group({ title, note, children, listClass = '' }) {
+  return (
+    <section class="set-group">
+      <h2 class="set-group-title">{title}</h2>
+      {note && <p class="set-note">{note}</p>}
+      <div class={'set-list ' + listClass}>{children}</div>
+    </section>
+  );
+}
+
+// stack puts the control under the text, for wide controls such as a list of apps.
+/** @param {{ id: string, title: any, hint?: any, children?: any, stack?: boolean, below?: any }} props */
+function Setting({ id, title, hint, children, stack, below }) {
+  return (
+    <div class={'set-row' + (stack ? ' stack' : '')}>
+      <div class="set-text">
+        <span class="set-title" id={id}>
+          {title}
+        </span>
+        {hint && (
+          <span class="set-hint" id={id + '-hint'}>
+            {hint}
+          </span>
+        )}
+      </div>
+      {children && <div class="set-control">{children}</div>}
+      {below && <div class="set-below">{below}</div>}
+    </div>
+  );
+}
+
+// Names a control after its row, and points to the row's hint when there is one.
+const named = (id, hint = true) => ({ 'aria-labelledby': id, ...(hint ? { 'aria-describedby': id + '-hint' } : {}) });
+
+/** @param {{ on: boolean, onChange: (on: boolean) => void, [aria: string]: any }} props */
+function Switch({ on, onChange, ...aria }) {
+  return (
+    <label class={'ab-toggle' + (on ? ' on' : '')}>
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.currentTarget.checked)} {...aria} />
+      <span class="ab-switch" aria-hidden="true" />
+      {on ? 'On' : 'Off'}
+    </label>
+  );
+}
+
+// A list typed one item per line, saved when the box is left.
+/** @param {{ value: string[], onSave: (lines: string[]) => void, placeholder?: string, [aria: string]: any }} props */
+function LinesBox({ value, onSave, placeholder, ...aria }) {
+  const [text, setText] = useState(value.join('\n'));
+  return (
+    <textarea
+      class="input mono set-lines"
+      rows={3}
+      value={text}
+      placeholder={placeholder}
+      onInput={(e) => setText(e.currentTarget.value)}
+      onBlur={() =>
+        onSave(
+          text
+            .split('\n')
+            .map((x) => x.trim())
+            .filter(Boolean),
+        )
+      }
+      {...aria}
+    />
+  );
+}
+
+/* ---------- General ---------- */
+
+const LOCALES = [
+  ['en-GB', 'English (UK)'],
+  ['en-US', 'English (US)'],
+  ['en-IE', 'English (Ireland)'],
+  ['fr', 'French'],
+  ['de', 'German'],
+  ['es', 'Spanish'],
+  ['it', 'Italian'],
+  ['nl', 'Dutch'],
+  ['pl', 'Polish'],
+  ['pt', 'Portuguese'],
+];
+
+function GeneralSettings({ lib, set, toast }) {
+  const p = getPlatform();
+  const s = lib.settings;
+  return (
+    <>
+      <Group title="Look and language">
+        <Setting id="set-theme" title="Appearance">
+          <select class="select" value={s.theme} onChange={(e) => set({ theme: e.currentTarget.value })} {...named('set-theme', false)}>
+            <option value="system">Match my system</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </Setting>
+        <Setting id="set-locale" title="Date and number language" hint="How dates and numbers are written in your snippets.">
+          <select class="select" value={s.locale} onChange={(e) => set({ locale: e.currentTarget.value })} {...named('set-locale')}>
+            {LOCALES.map(([v, l]) => (
+              <option value={v}>{l}</option>
+            ))}
+          </select>
+        </Setting>
+      </Group>
+
+      {p.kind !== 'web' && (
+        <Group title={p.kind === 'desktop' ? 'App and updates' : 'Notifications'}>
+          {p.kind === 'desktop' && (
+            <Setting id="set-login" title="Start when I sign in">
+              <Switch on={s.launchAtLogin} onChange={(v) => set({ launchAtLogin: v })} {...named('set-login', false)} />
+            </Setting>
+          )}
+          <Setting id="set-notify" title="Notifications" hint="Problems are things that need you, such as a shortcut that clashes.">
+            <select
+              class="select"
+              value={s.notifications}
+              onChange={(e) => set({ notifications: e.currentTarget.value })}
+              {...named('set-notify')}
+            >
+              <option value="all">Show all</option>
+              <option value="problems">Problems only</option>
+              <option value="off">Off</option>
+            </select>
+          </Setting>
+          {p.kind === 'desktop' && p.updates && <UpdatesRows lib={lib} set={set} />}
+        </Group>
+      )}
+
+      <Group title="Time saved" note="Used to work out the time and money saved, shown on Home.">
+        <Setting id="set-speed" title="Typing speed" hint="Characters a minute. Most people type 150 to 250.">
+          <input
+            class="input set-num"
+            type="number"
+            min="50"
+            max="800"
+            value={s.typingSpeed}
+            onInput={(e) => set({ typingSpeed: Number(e.currentTarget.value) || 200 })}
+            {...named('set-speed')}
+          />
+        </Setting>
+        <Setting id="set-rate" title="Value of an hour">
+          <div class="set-pair">
+            <select class="select" value={s.currency} aria-label="Currency" onChange={(e) => set({ currency: e.currentTarget.value })}>
+              {['GBP', 'EUR', 'USD'].map((c) => (
+                <option>{c}</option>
+              ))}
+            </select>
+            <input
+              class="input set-num"
+              type="number"
+              min="0"
+              value={s.hourlyRate}
+              onInput={(e) => set({ hourlyRate: Number(e.currentTarget.value) || 0 })}
+              {...named('set-rate', false)}
+            />
+          </div>
+        </Setting>
+      </Group>
+
+      <p class="small muted settings-foot">
         <span>
           {PRODUCT_NAME} {p.version} · Arc (U.K.) Systems Ltd
         </span>
@@ -68,121 +233,81 @@ export function SettingsPage({ lib, update, route, toast }) {
           Copy diagnostics
         </button>
       </p>
-    </div>
+    </>
   );
 }
 
-function GeneralSettings({ lib, set, toast }) {
-  const p = getPlatform();
-  const s = lib.settings;
+function UpdatesRows({ lib, set }) {
+  const u = getPlatform().updates;
+  const [st, setSt] = useState(null);
+  useEffect(() => {
+    u.status().then(setSt);
+    return u.onChange(setSt);
+  }, []);
+  if (!st) return null;
+  const auto = lib.settings.checkUpdates !== false;
+  const busy = ['checking', 'downloading', 'installing'].includes(st.status);
+  let line;
+  switch (st.status) {
+    case 'checking':
+      line = 'Checking for updates...';
+      break;
+    case 'current':
+      line = `You have the latest version, ${st.current}.`;
+      break;
+    case 'available':
+      line = `Version ${st.latest} is ready. You have ${st.current}.`;
+      break;
+    case 'downloading':
+      line = `Downloading version ${st.latest}... ${st.progress}%`;
+      break;
+    case 'installing':
+      line = `Installing version ${st.latest}. Arc Snippets will close and open again.`;
+      break;
+    case 'saved':
+      line = st.message;
+      break;
+    default:
+      line = `You have version ${st.current}.`;
+  }
   return (
     <>
-      <section class="panel">
-        <div class="panel-row">
-          <div>
-            <h3>Expand shortcuts</h3>
-            <p class="muted small">
-              Turn off to pause every snippet. You can also pause from the {p.kind === 'extension' ? 'toolbar button' : 'tray icon'}.
-            </p>
-          </div>
-          <label class={'ab-toggle big' + (s.expansionEnabled ? ' on' : '')}>
-            <input type="checkbox" checked={s.expansionEnabled} onChange={(e) => set({ expansionEnabled: e.currentTarget.checked })} />
-            <span class="ab-switch" aria-hidden="true" />
-            {s.expansionEnabled ? 'On' : 'Paused'}
-          </label>
-        </div>
-      </section>
-      <section class="panel">
-        <h3>Language and appearance</h3>
-        <div class="form-grid">
-          <label class="lbl">
-            Date and number language
-            <select class="select" value={s.locale} onChange={(e) => set({ locale: e.currentTarget.value })}>
-              {[
-                ['en-GB', 'English (UK)'],
-                ['en-US', 'English (US)'],
-                ['en-IE', 'English (Ireland)'],
-                ['fr', 'French'],
-                ['de', 'German'],
-                ['es', 'Spanish'],
-                ['it', 'Italian'],
-                ['nl', 'Dutch'],
-                ['pl', 'Polish'],
-                ['pt', 'Portuguese'],
-              ].map(([v, l]) => (
-                <option value={v}>{l}</option>
-              ))}
-            </select>
-          </label>
-          <label class="lbl">
-            Appearance
-            <select class="select" value={s.theme} onChange={(e) => set({ theme: e.currentTarget.value })}>
-              <option value="system">Match my system</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </label>
-        </div>
-      </section>
-      <section class="panel">
-        <h3>Time saved</h3>
-        <p class="muted small">Used to work out the hours and money saved, shown on Home.</p>
-        <div class="form-grid">
-          <label class="lbl">
-            Typing speed (characters a minute)
-            <input
-              class="input"
-              type="number"
-              min="50"
-              max="800"
-              value={s.typingSpeed}
-              onInput={(e) => set({ typingSpeed: Number(e.currentTarget.value) || 200 })}
-            />
-          </label>
-          <label class="lbl">
-            Value of an hour
-            <input
-              class="input"
-              type="number"
-              min="0"
-              value={s.hourlyRate}
-              onInput={(e) => set({ hourlyRate: Number(e.currentTarget.value) || 0 })}
-            />
-          </label>
-          <label class="lbl">
-            Currency
-            <select class="select" value={s.currency} onChange={(e) => set({ currency: e.currentTarget.value })}>
-              {['GBP', 'EUR', 'USD'].map((c) => (
-                <option>{c}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </section>
-
-      {p.kind !== 'web' && (
-        <section class="panel">
-          <div class="panel-row">
-            <div>
-              <h3 id="notify-label">Notifications</h3>
-              <p class="muted small">
-                Problems are things that went wrong or need you, such as a shortcut that clashes. Other notifications are updates and
-                changes to shared libraries.
+      <Setting
+        id="set-updates"
+        title="Updates"
+        hint={<span aria-live="polite">{line}</span>}
+        below={
+          <>
+            {st.error && (
+              <p class="small warn" role="alert">
+                {st.error}
               </p>
-            </div>
-            <select
-              class="select narrow"
-              aria-labelledby="notify-label"
-              value={s.notifications}
-              onChange={(e) => set({ notifications: e.currentTarget.value })}
-            >
-              <option value="all">Show all</option>
-              <option value="problems">Problems only</option>
-              <option value="off">Off</option>
-            </select>
-          </div>
-        </section>
-      )}
+            )}
+            {st.status === 'downloading' && (
+              <div class="progress" role="progressbar" aria-valuenow={st.progress} aria-valuemin={0} aria-valuemax={100}>
+                <span style={`width:${st.progress}%`} />
+              </div>
+            )}
+          </>
+        }
+      >
+        {st.status === 'available' ? (
+          <button class="ab-btn" onClick={() => (st.canInstall ? u.install() : u.openPage())}>
+            {st.canInstall ? 'Update now' : 'Download'}
+          </button>
+        ) : (
+          <button class="ab-btn ghost" disabled={busy} onClick={() => u.check()}>
+            Check now
+          </button>
+        )}
+      </Setting>
+      <Setting
+        id="set-autoupdate"
+        title="Check for updates automatically"
+        hint="When the app opens and once a day. Nothing about you is sent."
+      >
+        <Switch on={auto} onChange={(v) => set({ checkUpdates: v })} {...named('set-autoupdate')} />
+      </Setting>
     </>
   );
 }
@@ -190,6 +315,7 @@ function GeneralSettings({ lib, set, toast }) {
 function DataSettings({ lib, update, toast }) {
   const p = getPlatform();
   const [copies, setCopies] = useState(null);
+  const [showAll, setShowAll] = useState(false);
   const refresh = () => listCopies().then(setCopies);
   useEffect(() => {
     refresh();
@@ -263,64 +389,67 @@ function DataSettings({ lib, update, toast }) {
     refresh();
   };
 
+  const shown = copies && (showAll ? copies : copies.slice(0, 4));
   return (
     <>
-      <section class="panel">
-        <h3>Backups</h3>
-        <p class="muted small">
-          Your library is stored on this device and is only sent anywhere if you share it. A backup holds every snippet and setting
-          {p.kind === 'desktop' ? ', but never your AI key' : ''}.
-        </p>
-        <div class="row gap-top">
+      <Group title="Backups" note="Your library is stored on this device, and is only sent anywhere if you share it.">
+        <Setting
+          id="set-backup"
+          title="Download a full backup"
+          hint={`Every snippet and setting${p.kind === 'desktop' ? ', but never your AI key' : ''}.`}
+        >
           <button
             class="ab-btn ghost"
             onClick={() => p.saveFile(`arc-snippets-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(lib, null, 2))}
+            {...named('set-backup')}
           >
-            Download full backup
+            Download
           </button>
-          <button class="ab-btn ghost" onClick={restoreFile}>
-            Restore a backup
+        </Setting>
+        <Setting id="set-restore" title="Restore a backup" hint="Replaces your library. A copy of the current one is kept first.">
+          <button class="ab-btn ghost" onClick={restoreFile} {...named('set-restore')}>
+            Restore
           </button>
-        </div>
-      </section>
-      <section class="panel">
-        <h3>Automatic copies</h3>
-        <p class="muted small">Kept on this device once a day, and before a restore, an import or starting again.</p>
-        {copies && copies.length === 0 && <p class="empty-note">None yet.</p>}
-        {copies && copies.length > 0 && (
-          <ul class="copy-list">
-            {copies.map((c) => (
-              <li>
-                <span>
-                  <strong>{c.reason}</strong>
-                  <span class="muted small">
-                    {when(c.at)} · {c.snippets} snippet{c.snippets === 1 ? '' : 's'}
-                  </span>
-                </span>
-                <button class="ab-btn small ghost" onClick={() => putBack(c)}>
-                  Put back
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section class="panel">
-        <div class="panel-row">
-          <div>
-            <h3>Start again</h3>
-            <p class="muted small">Deletes every snippet, folder and setting on this device.</p>
+        </Setting>
+      </Group>
+
+      <Group
+        title="Automatic copies"
+        note="Kept on this device once a day, and before a restore, an import or starting again."
+        listClass="copy-list"
+      >
+        {copies && copies.length === 0 && <p class="set-empty">None yet.</p>}
+        {shown &&
+          shown.map((c, i) => (
+            <Setting id={'set-copy-' + i} title={c.reason} hint={`${when(c.at)} · ${c.snippets} snippet${c.snippets === 1 ? '' : 's'}`}>
+              <button class="ab-btn small ghost" onClick={() => putBack(c)} {...named('set-copy-' + i)}>
+                Put back
+              </button>
+            </Setting>
+          ))}
+        {copies && copies.length > 4 && (
+          <div class="set-more">
+            <button class="ab-btn small ghost" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Show fewer' : `Show all ${copies.length}`}
+            </button>
           </div>
-          <button class="ab-btn danger" onClick={reset}>
+        )}
+      </Group>
+
+      <Group title="Start again">
+        <Setting id="set-reset" title="Delete everything" hint="Every snippet, folder and setting on this device. A copy is kept first.">
+          <button class="ab-btn danger" onClick={reset} {...named('set-reset')}>
             Reset everything
           </button>
-        </div>
-      </section>
+        </Setting>
+      </Group>
     </>
   );
 }
 
 const when = (at) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/* ---------- Commands and AI ---------- */
 
 function AiSettings({ lib, set, toast }) {
   const p = getPlatform();
@@ -341,271 +470,231 @@ function AiSettings({ lib, set, toast }) {
   };
   if (p.kind !== 'desktop') return null;
   return (
-    <>
-      <section class="panel">
-        <h3>AI drafting</h3>
-        <p class="muted small">
-          Draft with AI writes a snippet from a plain description, using Claude with your own Anthropic API key. It is off until you add a
-          key. The key stays on this device{p.kind === 'desktop' ? ', encrypted by your operating system' : ''}, is never synced, backed up
-          or shared, and is sent only to Anthropic.
-        </p>
-        <div class="form-grid">
-          {ai.hasKey ? (
-            <div class="lbl">
-              Anthropic API key
-              <div class="row">
-                <span class="pill">
-                  <span class="led" />
-                  Saved{p.kind === 'desktop' ? ' and encrypted' : ''}
-                </span>
-                <button class="ab-btn ghost small" disabled={busy} onClick={() => saveKey('')}>
-                  Remove key
-                </button>
-              </div>
-            </div>
-          ) : (
-            <label class="lbl">
-              Anthropic API key
-              <div class="row">
-                <input
-                  class="input mono"
-                  type="password"
-                  autocomplete="off"
-                  value={key}
-                  placeholder="sk-ant-..."
-                  onInput={(e) => setKey(e.currentTarget.value.trim())}
-                  onKeyDown={(e) => e.key === 'Enter' && key && saveKey(key)}
-                />
-                <button class="ab-btn small" disabled={!key || busy} onClick={() => saveKey(key)}>
-                  Save key
-                </button>
-              </div>
-            </label>
-          )}
-          <label class="lbl">
-            Model
-            <select class="select" value={ai.model} onChange={(e) => set({ ai: { ...ai, model: e.currentTarget.value } })}>
-              <option value="claude-opus-5-5">Claude Opus 5.5 (recommended)</option>
-              <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
-              <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
-            </select>
-          </label>
-        </div>
-      </section>
-    </>
+    <Group
+      title="AI drafting"
+      note="Draft with AI writes a snippet from a plain description, using Claude with your own Anthropic API key. The key stays on this device, encrypted, and is sent only to Anthropic."
+    >
+      <Setting
+        id="set-aikey"
+        title="Anthropic API key"
+        hint={ai.hasKey ? 'Saved and encrypted. Never synced, backed up or shared.' : 'Off until you add a key.'}
+      >
+        {ai.hasKey ? (
+          <button class="ab-btn ghost small" disabled={busy} onClick={() => saveKey('')}>
+            Remove key
+          </button>
+        ) : (
+          <div class="set-pair">
+            <input
+              class="input mono set-key"
+              type="password"
+              autocomplete="off"
+              value={key}
+              placeholder="sk-ant-..."
+              onInput={(e) => setKey(e.currentTarget.value.trim())}
+              onKeyDown={(e) => e.key === 'Enter' && key && saveKey(key)}
+              {...named('set-aikey')}
+            />
+            <button class="ab-btn small" disabled={!key || busy} onClick={() => saveKey(key)}>
+              Save key
+            </button>
+          </div>
+        )}
+      </Setting>
+      <Setting id="set-model" title="Model">
+        <select
+          class="select"
+          value={ai.model}
+          onChange={(e) => set({ ai: { ...ai, model: e.currentTarget.value } })}
+          {...named('set-model', false)}
+        >
+          <option value="claude-opus-5-5">Claude Opus 5.5 (recommended)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+        </select>
+      </Setting>
+    </Group>
   );
 }
 
 function AllowedHosts({ lib, set }) {
   const hosts = lib.settings.allowedHosts;
   return (
-    <>
-      <section class="panel">
-        <h3>Web addresses snippets can use</h3>
-        <p class="muted small">
-          Snippets with {'{urlload}'} or {'{urlsend}'} can only contact a web address after you allow it, the first time a snippet asks.
-          Remove any you no longer trust.
-        </p>
-        {hosts.length === 0 ? (
-          <p class="empty-note">None allowed yet.</p>
-        ) : (
-          <ul class="host-list">
-            {hosts.map((h) => (
-              <li>
-                <span class="mono">{h}</span>
-                <button class="ab-btn ghost small" onClick={() => set({ allowedHosts: hosts.filter((x) => x !== h) })}>
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </>
+    <Group
+      title="Web addresses snippets can use"
+      note={
+        <>
+          Snippets with <code>{'{urlload}'}</code> or <code>{'{urlsend}'}</code> ask before they first contact a web address. Remove any you
+          no longer trust.
+        </>
+      }
+    >
+      {hosts.length === 0 && <p class="set-empty">None allowed yet.</p>}
+      {hosts.map((h, i) => (
+        <Setting id={'set-host-' + i} title={<span class="mono">{h}</span>}>
+          <button
+            class="ab-btn ghost small"
+            onClick={() => set({ allowedHosts: hosts.filter((x) => x !== h) })}
+            {...named('set-host-' + i, false)}
+          >
+            Remove
+          </button>
+        </Setting>
+      ))}
+    </Group>
   );
 }
 
-function UpdatesPanel({ lib, set }) {
-  const u = getPlatform().updates;
-  const [st, setSt] = useState(null);
-  useEffect(() => {
-    u.status().then(setSt);
-    return u.onChange(setSt);
-  }, []);
-  if (!st) return null;
-  const auto = lib.settings.checkUpdates !== false;
-  const busy = ['checking', 'downloading', 'installing'].includes(st.status);
-  let line;
-  switch (st.status) {
-    case 'checking':
-      line = 'Checking for updates...';
-      break;
-    case 'current':
-      line = `You have the latest version, ${st.current}.`;
-      break;
-    case 'available':
-      line = `Version ${st.latest} is ready. You have ${st.current}.`;
-      break;
-    case 'downloading':
-      line = `Downloading version ${st.latest}... ${st.progress}%`;
-      break;
-    case 'installing':
-      line = `Installing version ${st.latest}. Arc Snippets will close and open again.`;
-      break;
-    case 'saved':
-      line = st.message;
-      break;
-    default:
-      line = `You have version ${st.current}.`;
-  }
+function PacksSettings({ lib, update }) {
   return (
-    <section class="panel">
-      <div class="panel-row">
-        <div>
-          <h3>Updates</h3>
-          <p class="muted small" aria-live="polite">
-            {line}
-          </p>
-          {st.error && (
-            <p class="small warn" role="alert">
-              {st.error}
-            </p>
-          )}
-        </div>
-        {st.status === 'available' ? (
-          <button class="ab-btn" onClick={() => (st.canInstall ? u.install() : u.openPage())}>
-            {st.canInstall ? 'Update now' : 'Download'}
-          </button>
-        ) : (
-          <button class="ab-btn ghost" disabled={busy} onClick={() => u.check()}>
-            Check for updates
-          </button>
-        )}
-      </div>
-      {st.status === 'downloading' && (
-        <div class="progress" role="progressbar" aria-valuenow={st.progress} aria-valuemin={0} aria-valuemax={100}>
-          <span style={`width:${st.progress}%`} />
-        </div>
-      )}
-      <label class="check gap-top-s">
-        <input type="checkbox" checked={auto} onChange={(e) => set({ checkUpdates: e.currentTarget.checked })} />
-        <span>
-          Check for updates automatically
-          <br />
-          <span class="muted small">
-            When the app opens and once a day. Only the version number is checked, and nothing about you is sent.
-          </span>
-        </span>
-      </label>
-    </section>
+    <Group title="Command packs" note="Extra commands for your snippets. Turn on only the ones you need.">
+      {PACKS.map((pk) => {
+        const on = lib.settings.packs[pk.id] === true;
+        const id = 'set-pack-' + pk.id;
+        return (
+          <Setting
+            id={id}
+            title={pk.name}
+            hint={
+              <>
+                {pk.description} <span class="set-access">{pk.permissions}</span>
+              </>
+            }
+            below={
+              on && (
+                <table class="tbl compact">
+                  <caption class="sr-only">{pk.name} commands</caption>
+                  <tbody>
+                    {pk.commands.map((c) => (
+                      <tr>
+                        <td>
+                          <code>{c.syntax}</code>
+                        </td>
+                        <td class="muted small">{c.help}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )
+            }
+          >
+            <Switch
+              on={on}
+              onChange={(v) =>
+                update((l) => {
+                  l.settings.packs = { ...l.settings.packs, [pk.id]: v };
+                })
+              }
+              {...named(id)}
+            />
+          </Setting>
+        );
+      })}
+    </Group>
   );
 }
+
+/* ---------- Typing ---------- */
 
 function DesktopSettings({ lib, set, toast }) {
   const d = getPlatform().desktop;
   const s = lib.settings;
   const [pair, setPair] = useState(null);
-  const [apps, setApps] = useState(s.excludedApps.join('\n'));
   useEffect(() => {
     d.pairing().then(setPair);
   }, []);
   return (
     <>
-      <section class="panel">
-        <h3>Desktop app</h3>
-        <div class="form-grid">
-          <label class="lbl">
-            Search snippets hotkey
-            <input class="input mono" value={s.assistantHotkey} onChange={(e) => set({ assistantHotkey: e.currentTarget.value.trim() })} />
-            <span class="small muted plain">For example CommandOrControl+Shift+/ or Alt+Space.</span>
-          </label>
-          <label class="lbl">
-            Keyboard layout
-            <select class="select" value={s.keyboardLayout} onChange={(e) => set({ keyboardLayout: e.currentTarget.value })}>
-              <option value="uk">UK</option>
-              <option value="us">US</option>
-            </select>
-            <span class="small muted plain">Used to read punctuation in shortcuts, such as " and @.</span>
-          </label>
-        </div>
-        <label class="check">
-          <input type="checkbox" checked={s.launchAtLogin} onChange={(e) => set({ launchAtLogin: e.currentTarget.checked })} />
-          <span>Start when I sign in</span>
-        </label>
-        <label class="check">
-          <input type="checkbox" checked={s.restoreClipboard} onChange={(e) => set({ restoreClipboard: e.currentTarget.checked })} />
-          <span>
-            Put my clipboard back after inserting
-            <br />
-            <span class="muted small">Snippets are pasted through the clipboard so formatting is kept.</span>
-          </span>
-        </label>
-        <label class="check">
+      <Group title="Shortcuts">
+        <Setting id="set-hotkey" title="Search snippets hotkey" hint="Opens snippet search in any app. For example Alt+Space.">
           <input
-            type="checkbox"
-            checked={s.ignoreBrowsersWhenExtensionConnected}
-            onChange={(e) => set({ ignoreBrowsersWhenExtensionConnected: e.currentTarget.checked })}
+            class="input mono set-hotkey"
+            value={s.assistantHotkey}
+            onChange={(e) => set({ assistantHotkey: e.currentTarget.value.trim() })}
+            {...named('set-hotkey')}
           />
-          <span>
-            Let the browser extension handle Chrome and Edge when it is connected
-            <br />
-            <span class="muted small">Stops snippets expanding twice.</span>
-          </span>
-        </label>
-        <label class="lbl gap-top field-max">
-          Apps where shortcuts are off (one per line)
-          <textarea
-            class="input mono"
-            rows={3}
-            value={apps}
+        </Setting>
+        <Setting id="set-layout" title="Keyboard layout" hint={'Used to read punctuation in shortcuts, such as " and @.'}>
+          <select
+            class="select"
+            value={s.keyboardLayout}
+            onChange={(e) => set({ keyboardLayout: e.currentTarget.value })}
+            {...named('set-layout')}
+          >
+            <option value="uk">UK</option>
+            <option value="us">US</option>
+          </select>
+        </Setting>
+        <Setting
+          id="set-clip"
+          title="Put my clipboard back after inserting"
+          hint="Snippets are pasted through the clipboard, so formatting is kept."
+        >
+          <Switch on={s.restoreClipboard} onChange={(v) => set({ restoreClipboard: v })} {...named('set-clip')} />
+        </Setting>
+        <Setting id="set-apps" title="Apps where shortcuts are off" hint="One app per line." stack>
+          <LinesBox
+            value={s.excludedApps}
             placeholder={'KeePass.exe\nmstsc.exe'}
-            onInput={(e) => setApps(e.currentTarget.value)}
-            onBlur={() =>
-              set({
-                excludedApps: apps
-                  .split('\n')
-                  .map((x) => x.trim())
-                  .filter(Boolean),
-              })
-            }
+            onSave={(excludedApps) => set({ excludedApps })}
+            {...named('set-apps')}
           />
-        </label>
-      </section>
-      <section class="panel">
-        <h3>Browser extension connection</h3>
-        <p class="muted small">
-          Paste this code into the extension's Settings to share one library between the desktop app and Chrome or Edge.
-        </p>
-        {pair && (
-          <div class="row">
-            <code class="pair-code">{pair.token}</code>
-            <button
-              class="ab-btn small ghost"
-              onClick={() => {
-                navigator.clipboard.writeText(pair.token);
-                toast('Code copied');
-              }}
-            >
-              Copy
-            </button>
-            <button
-              class="ab-btn small ghost"
-              onClick={async () => {
-                setPair(await d.resetPairing());
-                toast('New code made. Reconnect the extension.');
-              }}
-            >
-              Make a new code
-            </button>
-            {pair.connected && (
-              <span class="pill">
-                <span class="led" />
-                Extension connected
+        </Setting>
+      </Group>
+      <Group title="Browser extension">
+        <Setting
+          id="set-pair"
+          title="Connection code"
+          hint={
+            pair?.connected ? (
+              <span class="set-status">
+                <span class="led" aria-hidden="true" />
+                Connected. Your library is shared with Chrome or Edge.
               </span>
-            )}
-          </div>
-        )}
-      </section>
+            ) : (
+              "Paste it into the extension's Settings to share one library."
+            )
+          }
+          stack
+        >
+          {pair && (
+            <div class="set-pair">
+              <code class="pair-code" {...named('set-pair')}>
+                {pair.token}
+              </code>
+              <button
+                class="ab-btn small ghost"
+                onClick={() => {
+                  navigator.clipboard.writeText(pair.token);
+                  toast('Code copied');
+                }}
+              >
+                Copy
+              </button>
+              <button
+                class="ab-btn small ghost"
+                onClick={async () => {
+                  setPair(await d.resetPairing());
+                  toast('New code made. Reconnect the extension.');
+                }}
+              >
+                Make a new code
+              </button>
+            </div>
+          )}
+        </Setting>
+        <Setting
+          id="set-browsers"
+          title="Let the extension handle Chrome and Edge"
+          hint="While it is connected. Stops snippets expanding twice."
+        >
+          <Switch
+            on={s.ignoreBrowsersWhenExtensionConnected}
+            onChange={(v) => set({ ignoreBrowsersWhenExtensionConnected: v })}
+            {...named('set-browsers')}
+          />
+        </Setting>
+      </Group>
     </>
   );
 }
@@ -615,45 +704,44 @@ function ExtensionSettings({ lib, set, toast }) {
   const s = lib.settings;
   const [status, setStatus] = useState(null);
   const [token, setToken] = useState('');
-  const [sites, setSites] = useState(s.siteBlocklist.join('\n'));
   useEffect(() => {
     x.desktopStatus().then(setStatus);
   }, []);
   return (
     <>
-      <section class="panel">
-        <h3>Browser extension</h3>
-        <p class="muted small">
-          The search hotkey is {modKey()} + Shift + Space. Change it at <code>chrome://extensions/shortcuts</code> (or{' '}
-          <code>edge://extensions/shortcuts</code>).
-        </p>
-        <label class="lbl field-max">
-          Websites where shortcuts are off (one per line)
-          <textarea
-            class="input mono"
-            rows={3}
-            value={sites}
-            placeholder={'example.com'}
-            onInput={(e) => setSites(e.currentTarget.value)}
-            onBlur={() =>
-              set({
-                siteBlocklist: sites
-                  .split('\n')
-                  .map((v) => v.trim())
-                  .filter(Boolean),
-              })
-            }
+      <Group title="Shortcuts">
+        <Setting
+          id="set-hotkey"
+          title="Search snippets hotkey"
+          hint={
+            <>
+              Change it at <code>chrome://extensions/shortcuts</code> or <code>edge://extensions/shortcuts</code>.
+            </>
+          }
+        >
+          <kbd class="set-kbd">{modKey()} + Shift + Space</kbd>
+        </Setting>
+        <Setting id="set-sites" title="Websites where shortcuts are off" hint="One website per line." stack>
+          <LinesBox
+            value={s.siteBlocklist}
+            placeholder="example.com"
+            onSave={(siteBlocklist) => set({ siteBlocklist })}
+            {...named('set-sites')}
           />
-        </label>
-      </section>
-      <section class="panel">
-        <h3>Connect to the desktop app</h3>
+        </Setting>
+      </Group>
+      <Group title="Desktop app">
         {status?.connected ? (
-          <div class="row">
-            <span class="pill">
-              <span class="led" />
-              Connected. Your library is shared with the desktop app.
-            </span>
+          <Setting
+            id="set-desk"
+            title="Connected"
+            hint={
+              <span class="set-status">
+                <span class="led" aria-hidden="true" />
+                Your library is shared with the desktop app.
+              </span>
+            }
+          >
             <button
               class="ab-btn small ghost"
               onClick={async () => {
@@ -663,33 +751,44 @@ function ExtensionSettings({ lib, set, toast }) {
             >
               Disconnect
             </button>
-          </div>
+          </Setting>
         ) : (
-          <div class="row">
-            <input
-              class="input mono"
-              placeholder="Code from the desktop app's Settings"
-              value={token}
-              onInput={(e) => setToken(e.currentTarget.value.trim())}
-            />
-            <button
-              class="ab-btn"
-              disabled={!token}
-              onClick={async () => {
-                const r = await x.connectDesktop(token);
-                setStatus(r);
-                toast(r.connected ? 'Connected to the desktop app' : r.error || 'Could not connect');
-              }}
-            >
-              Connect
-            </button>
-            {status?.error && <span class="warn">{status.error}</span>}
-          </div>
+          <Setting
+            id="set-desk"
+            title="Connect to the desktop app"
+            hint={
+              status?.error ? <span class="warn">{status.error}</span> : "Paste the code from the desktop app's Settings, under Typing."
+            }
+            stack
+          >
+            <div class="set-pair">
+              <input
+                class="input mono set-key"
+                placeholder="Connection code"
+                value={token}
+                onInput={(e) => setToken(e.currentTarget.value.trim())}
+                {...named('set-desk')}
+              />
+              <button
+                class="ab-btn"
+                disabled={!token}
+                onClick={async () => {
+                  const r = await x.connectDesktop(token);
+                  setStatus(r);
+                  toast(r.connected ? 'Connected to the desktop app' : r.error || 'Could not connect');
+                }}
+              >
+                Connect
+              </button>
+            </div>
+          </Setting>
         )}
-      </section>
+      </Group>
     </>
   );
 }
+
+/* ---------- Profile ---------- */
 
 function ProfileSettings({ lib, update }) {
   const props = Object.entries(lib.profile.props || {});
@@ -704,62 +803,62 @@ function ProfileSettings({ lib, update }) {
     });
   return (
     <>
-      <section class="panel">
-        <h3>Your details</h3>
-        <p class="muted small">
-          These fill in <code>{'{user: ...}'}</code> commands, so one shared snippet signs off correctly for everyone on the team.
-        </p>
-        <div class="form-grid">
-          <label class="lbl">
-            Name, for {'{user: name}'}
-            <input
-              class="input"
-              value={lib.profile.name}
-              placeholder="Sam Patel"
-              onInput={(e) => setProfile({ name: e.currentTarget.value })}
-            />
-          </label>
-          <label class="lbl">
-            Email, for {'{user: email}'}
-            <input
-              class="input"
-              type="email"
-              value={lib.profile.email}
-              placeholder="sam.patel@example.com"
-              onInput={(e) => setProfile({ email: e.currentTarget.value })}
-            />
-          </label>
-        </div>
-      </section>
-      <section class="panel">
-        <h3>Custom properties</h3>
-        <p class="muted small">
-          Anything else your snippets need, such as job title, direct line or team. Use them as <code>{'{user: job title}'}</code>.
-        </p>
-        {props.length > 0 && (
-          <ul class="prop-list">
-            {props.map(([k, v]) => (
-              <li>
-                <span class="prop-key">{k}</span>
-                <input class="input" value={v} aria-label={k} onInput={(e) => setProp(k, e.currentTarget.value)} />
-                <button
-                  class="ab-btn small ghost"
-                  onClick={() =>
-                    update((l) => {
-                      const p2 = { ...l.profile.props };
-                      delete p2[k];
-                      l.profile = { ...l.profile, props: p2 };
-                    })
-                  }
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Group
+        title="Your details"
+        note={
+          <>
+            These fill in <code>{'{user: ...}'}</code> commands, so one shared snippet signs off correctly for everyone on the team.
+          </>
+        }
+      >
+        <Setting id="set-name" title="Name" hint={<code>{'{user: name}'}</code>}>
+          <input
+            class="input set-text-input"
+            value={lib.profile.name}
+            placeholder="Sam Patel"
+            onInput={(e) => setProfile({ name: e.currentTarget.value })}
+            {...named('set-name')}
+          />
+        </Setting>
+        <Setting id="set-email" title="Email" hint={<code>{'{user: email}'}</code>}>
+          <input
+            class="input set-text-input"
+            type="email"
+            value={lib.profile.email}
+            placeholder="sam.patel@example.com"
+            onInput={(e) => setProfile({ email: e.currentTarget.value })}
+            {...named('set-email')}
+          />
+        </Setting>
+      </Group>
+      <Group title="Custom properties" note="Anything else your snippets need, such as job title, direct line or team.">
+        {props.map(([k, v], i) => (
+          <Setting id={'set-prop-' + i} title={k} hint={<code>{`{user: ${k}}`}</code>}>
+            <div class="set-pair">
+              <input
+                class="input set-text-input"
+                value={v}
+                onInput={(e) => setProp(k, e.currentTarget.value)}
+                {...named('set-prop-' + i)}
+              />
+              <button
+                class="ab-btn small ghost"
+                aria-label={'Remove ' + k}
+                onClick={() =>
+                  update((l) => {
+                    const p2 = { ...l.profile.props };
+                    delete p2[k];
+                    l.profile = { ...l.profile, props: p2 };
+                  })
+                }
+              >
+                Remove
+              </button>
+            </div>
+          </Setting>
+        ))}
         <form
-          class="row prop-add"
+          class="set-row set-add"
           onSubmit={(e) => {
             e.preventDefault();
             if (newKey.trim()) {
@@ -769,7 +868,7 @@ function ProfileSettings({ lib, update }) {
           }}
         >
           <input
-            class="input"
+            class="input set-text-input"
             placeholder="New property, such as job title"
             aria-label="New property name"
             value={newKey}
@@ -779,59 +878,7 @@ function ProfileSettings({ lib, update }) {
             Add property
           </button>
         </form>
-      </section>
-    </>
-  );
-}
-
-function PacksSettings({ lib, update }) {
-  return (
-    <>
-      <p class="lede">Extra commands for your snippets. Turn on only the ones you need.</p>
-      <div class="grid cols-2">
-        {PACKS.map((p) => {
-          const on = lib.settings.packs[p.id] === true;
-          return (
-            <div class="card">
-              <div class="row">
-                <h3 class="spacer">{p.name}</h3>
-                <label class={'ab-toggle' + (on ? ' on' : '')}>
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={(e) => {
-                      const v = e.currentTarget.checked;
-                      update((l) => {
-                        l.settings.packs = { ...l.settings.packs, [p.id]: v };
-                      });
-                    }}
-                  />
-                  <span class="ab-switch" aria-hidden="true" />
-                  {on ? 'On' : 'Off'}
-                </label>
-              </div>
-              <p class="muted">{p.description}</p>
-              <p class="small muted">
-                <strong>Access:</strong> {p.permissions}
-              </p>
-              {on && (
-                <table class="tbl compact">
-                  <tbody>
-                    {p.commands.map((c) => (
-                      <tr>
-                        <td>
-                          <code>{c.syntax}</code>
-                        </td>
-                        <td class="muted small">{c.help}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      </Group>
     </>
   );
 }

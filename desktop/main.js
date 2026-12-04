@@ -46,6 +46,7 @@ import { runSteps, deleteChars } from './inserter.js';
 import { runStartCheck } from './startcheck.js';
 import { readJson, writeJson, writeFileAtomic, newToken } from './storage.js';
 import { startSyncServer } from './syncserver.js';
+import { findExpanders } from './expanders.js';
 import { checkForUpdates, installUpdate, openReleasePage, updateState, onUpdateChange, startUpdateChecks } from './updater.js';
 
 const isMac = process.platform === 'darwin';
@@ -534,7 +535,7 @@ function updateTray() {
       { label: 'New snippet', click: () => showDashboard('snippets') },
       { type: 'separator' },
       updateState().status === 'available'
-        ? { label: `Update to version ${updateState().latest}...`, click: () => showDashboard('settings/app') }
+        ? { label: `Update to version ${updateState().latest}...`, click: () => showDashboard('settings/general') }
         : {
             label: 'Check for updates',
             click: () =>
@@ -839,6 +840,7 @@ function registerIpc() {
   ipcMain.handle('desktop:status', () => ({ os: OS, accessibility: accessibilityOk(), hookRunning }));
   ipcMain.handle('desktop:requestAccessibility', () => requestAccessibility());
   ipcMain.handle('desktop:pickShared', (e, mode, opts) => pickSharedLibrary(mode, opts));
+  ipcMain.handle('desktop:expanders', () => findExpanders());
   ipcMain.handle('desktop:pairing', () => ({ token: pairing.token, connected: extensionConnected() }));
   ipcMain.handle('desktop:resetPairing', () => {
     pairing = { token: newToken() };
@@ -944,7 +946,7 @@ app.whenReady().then(() => {
   startUpdateChecks({
     enabled: () => lib.settings.checkUpdates !== false,
     mayNotify: () => notifyAllowed(lib.settings, 'info'),
-    onOpen: () => showDashboard('settings/app'),
+    onOpen: () => showDashboard('settings/general'),
   });
   startSyncServer({
     token: () => pairing.token,

@@ -14,14 +14,9 @@ function pages(kind) {
     ['Sharing', 'sharing'],
     ['Home: try a shortcut and time saved', 'home'],
     ['Settings: General', 'settings/general'],
-    ...(kind === 'desktop'
-      ? [['Settings: Desktop app', 'settings/app']]
-      : kind === 'extension'
-        ? [['Settings: Browser extension', 'settings/app']]
-        : []),
+    ...(kind === 'desktop' || kind === 'extension' ? [['Settings: Typing', 'settings/typing']] : []),
     ['Settings: Profile', 'settings/profile'],
-    ['Settings: Command packs', 'settings/packs'],
-    [kind === 'desktop' ? 'Settings: AI and web' : 'Settings: Web addresses', 'settings/ai'],
+    [kind === 'desktop' ? 'Settings: Commands and AI' : 'Settings: Commands', 'settings/commands'],
     ['Settings: Your data', 'settings/data'],
     ['Help: Get started', 'help/start'],
     ['Help: Guide', 'help/guide'],
@@ -32,29 +27,29 @@ function pages(kind) {
 // Individual settings, so typing "typing speed" or "backup" goes straight to the right tab.
 // [label, page, extra words people may type, where it exists]
 const SETTINGS = [
-  ['Expand shortcuts', 'settings/general', 'pause on off'],
   ['Date and number language', 'settings/general', 'locale region format'],
   ['Appearance', 'settings/general', 'theme dark light system'],
-  ['Typing speed', 'settings/general', 'characters minute time saved'],
-  ['Value of an hour', 'settings/general', 'money rate'],
-  ['Currency', 'settings/general', 'money'],
+  ['Start when I sign in', 'settings/general', 'login startup launch', 'desktop'],
   ['Notifications', 'settings/general', 'alerts', 'apps'],
-  ['Updates', 'settings/app', 'version check', 'desktop'],
-  ['Search snippets hotkey', 'settings/app', 'keyboard shortcut', 'desktop'],
-  ['Keyboard layout', 'settings/app', 'uk us', 'desktop'],
-  ['Start when I sign in', 'settings/app', 'login startup launch', 'desktop'],
-  ['Put my clipboard back after inserting', 'settings/app', 'clipboard', 'desktop'],
-  ['Apps where shortcuts are off', 'settings/app', 'exclude ignore', 'desktop'],
-  ['Connect to the desktop app', 'settings/app', 'pair extension', 'extension'],
+  ['Updates', 'settings/general', 'version check', 'desktop'],
+  ['Typing speed', 'settings/general', 'characters minute time saved'],
+  ['Value of an hour', 'settings/general', 'money rate currency'],
+  ['Copy diagnostics', 'settings/general', 'support problem report bug version'],
+  ['Search snippets hotkey', 'settings/typing', 'keyboard shortcut', 'apps'],
+  ['Keyboard layout', 'settings/typing', 'uk us', 'desktop'],
+  ['Put my clipboard back after inserting', 'settings/typing', 'clipboard', 'desktop'],
+  ['Apps where shortcuts are off', 'settings/typing', 'exclude ignore', 'desktop'],
+  ['Websites where shortcuts are off', 'settings/typing', 'exclude ignore block sites', 'extension'],
+  ['Browser extension connection code', 'settings/typing', 'pair extension chrome edge', 'desktop'],
+  ['Connect to the desktop app', 'settings/typing', 'pair extension', 'extension'],
   ['Your details', 'settings/profile', 'name email user'],
   ['Custom properties', 'settings/profile', 'job title phone team'],
-  ['Command packs', 'settings/packs', 'gmail linkedin'],
-  ['AI drafting', 'settings/ai', 'claude key', 'desktop'],
-  ['Web addresses snippets can use', 'settings/ai', 'hosts urls allowed'],
+  ['Command packs', 'settings/commands', 'gmail linkedin'],
+  ['AI drafting', 'settings/commands', 'claude key', 'desktop'],
+  ['Web addresses snippets can use', 'settings/commands', 'hosts urls allowed'],
   ['Backups', 'settings/data', 'export restore save'],
   ['Automatic copies', 'settings/data', 'put back daily copy'],
   ['Start again', 'settings/data', 'reset delete everything'],
-  ['Copy diagnostics', 'settings/general', 'support problem report bug version'],
 ];
 const settingAvailable = (where, kind) => !where || where === kind || (where === 'apps' && kind !== 'web');
 
