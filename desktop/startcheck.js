@@ -2,14 +2,18 @@
 // Runs only when ARC_START_CHECK is set: the app starts as normal, then this tries the parts that
 // differ by system, prints one line of results and quits. The clipboard is put back afterwards.
 import { app, clipboard } from 'electron';
+import { spawn } from 'node:child_process';
+import { uIOhook, UiohookKey as K } from 'uiohook-napi';
 import { saveClipboard, restoreClipboard, writeSnippet } from './inserter.js';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const report = (r) => {
   console.log('ARC_START_CHECK ' + JSON.stringify(r));
   app.exit(r.every((x) => x.ok) ? 0 : 1);
 };
 
-export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregroundApp }) {
+export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregroundApp, addSnippet }) {
   const fail = (e) => report([{ name: 'the app runs without an uncaught error', ok: false, detail: String(e?.stack || e).slice(0, 400) }]);
   process.on('uncaughtException', fail);
   process.on('unhandledRejection', fail);
@@ -44,6 +48,39 @@ export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregr
         await restoreClipboard(original);
       }
     });
+    // The whole path on Windows: a shortcut typed into Notepad is replaced with the snippet.
+    if (process.platform === 'win32') {
+      await check('a shortcut typed in Notepad is replaced with the snippet', async () => {
+        const text = 'Hello from Arc Snippets';
+        addSnippet({ shortcut: '/arcz', content: text });
+        const original = await saveClipboard();
+        const notepad = spawn('notepad.exe', [], { stdio: 'ignore' });
+        try {
+          let front = null;
+          for (let i = 0; i < 20; i++) {
+            await sleep(500);
+            front = await foregroundApp();
+            if (/notepad/i.test(front?.name || '')) break;
+          }
+          if (!/notepad/i.test(front?.name || '')) return `Notepad did not come to the front (front: ${JSON.stringify(front)})`;
+          for (const key of [K.Slash, K.A, K.R, K.C, K.Z]) {
+            uIOhook.keyTap(key);
+            await sleep(60);
+          }
+          await sleep(2500);
+          await writeSnippet('nothing copied', '');
+          uIOhook.keyTap(K.A, [K.Ctrl]);
+          await sleep(150);
+          uIOhook.keyTap(K.C, [K.Ctrl]);
+          await sleep(500);
+          const got = await clipboard.readText();
+          return got === text || `Notepad holds ${JSON.stringify(got)}`;
+        } finally {
+          notepad.kill();
+          await restoreClipboard(original);
+        }
+      });
+    }
     await check('the dashboard opens and draws', async () => {
       showDashboard();
       const wc = getDashboard().webContents;

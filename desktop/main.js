@@ -34,6 +34,7 @@ import {
   unapprovedHosts,
   withoutDeviceSecrets,
   notifyAllowed,
+  saveSnippet,
 } from '../core/library.js';
 import { buildIndex, matchShortcut } from '../core/matcher.js';
 import { renderSnippet, buildInsertion, canInsert, newState } from '../core/render.js';
@@ -956,7 +957,13 @@ app.whenReady().then(() => {
   if (isMac && !accessibilityOk() && hidden)
     notify('Allow Arc Snippets under Privacy and Security, Accessibility, so your shortcuts work.');
   if (process.env.ARC_START_CHECK)
-    runStartCheck({ showDashboard, getDashboard: () => dashboard, hookRunning: () => hookRunning, foregroundApp });
+    runStartCheck({
+      showDashboard,
+      getDashboard: () => dashboard,
+      hookRunning: () => hookRunning,
+      foregroundApp,
+      addSnippet: (s) => mutate((l) => saveSnippet(l, { id: uid('s_'), folderId: l.folders[0].id, name: 'Check', rich: false, ...s })),
+    });
 });
 
 // Settings that belong to this computer stay as they are when the extension sends its copy.

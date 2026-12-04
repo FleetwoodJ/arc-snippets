@@ -3,11 +3,13 @@
 import { app, BrowserWindow } from 'electron';
 import { writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { demoLibrary } from './demo-library.mjs';
 
 const ROOT = process.env.ARC_ROOT;
 const UI = join(ROOT, 'build', 'ui');
-const fileUrl = (p) => 'file://' + encodeURI(p);
+// pathToFileURL handles Windows drive letters and backslashes.
+const fileUrl = (p) => pathToFileURL(p).href;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 // Lists fields, buttons and links on the page that a screen reader could not name.

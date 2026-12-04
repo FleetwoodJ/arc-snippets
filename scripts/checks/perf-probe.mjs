@@ -2,11 +2,13 @@
 // Run: ARC_ROOT="$PWD" ./node_modules/.bin/electron scripts/checks/perf-probe.mjs
 import { app, BrowserWindow } from 'electron';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { demoLibrary } from './demo-library.mjs';
 import { uid } from '../../core/library.js';
 
 const UI = join(process.env.ARC_ROOT, 'build', 'ui');
-const fileUrl = (p) => 'file://' + encodeURI(p);
+// pathToFileURL handles Windows drive letters and backslashes.
+const fileUrl = (p) => pathToFileURL(p).href;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function bigLibrary(folders = 50, each = 100) {

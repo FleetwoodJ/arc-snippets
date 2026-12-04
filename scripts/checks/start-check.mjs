@@ -14,7 +14,8 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 // The Electron program itself, not the electron.cmd wrapper, which Windows will not start without a shell.
 const electron = createRequire(import.meta.url)('electron');
 const data = mkdtempSync(join(tmpdir(), 'arc-start-check-'));
-const run = spawnSync(electron, ['.'], {
+// --hidden starts in the tray, as at sign-in, so the check decides what opens.
+const run = spawnSync(electron, ['.', '--hidden'], {
   cwd: root,
   encoding: 'utf8',
   env: { ...process.env, ARC_START_CHECK: data },
