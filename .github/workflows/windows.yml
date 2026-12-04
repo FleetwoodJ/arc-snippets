@@ -49,11 +49,16 @@ jobs:
       - name: Desktop app starts on Windows on ARM
         if: success() || failure()
         run: |
-          # This runner opens a Microsoft account sign-in window and Windows Search, which would stay in
-          # front of Notepad. The Notepad check also closes any such panel it finds in front.
-          Stop-Process -Name WWAHost,SearchHost -Force -ErrorAction SilentlyContinue
+          # This runner opens a Microsoft account sign-in window, Windows Search and a WSL console, which
+          # would stay in front of Notepad. The Notepad check also closes any such panel it finds in front.
+          Stop-Process -Name WWAHost,SearchHost,wsl -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 5
           node scripts/checks/start-check.mjs
+          if ($LASTEXITCODE -ne 0) {
+            # Which windows were open, to see what kept Notepad from the front.
+            Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle -AutoSize
+            exit 1
+          }
 
   installer:
     runs-on: windows-latest
