@@ -180,3 +180,15 @@ export function cleanImportedHtml(html) {
   for (const span of tpl.content.querySelectorAll('span:not([style]):not([class])')) span.replaceWith(...span.childNodes);
   return tpl.innerHTML;
 }
+
+/**
+ * Selected text copied from an app or page, for a new snippet: the cleaned HTML when it has formatting worth
+ * keeping (bold, links, lists, tables, pictures), otherwise null, so the snippet is plain text.
+ * @param {string} html
+ */
+export function keptFormatting(html) {
+  if (!html) return null;
+  const m = /<!--StartFragment-->([\s\S]*)<!--EndFragment-->/.exec(html);
+  const clean = cleanImportedHtml(m ? m[1] : html).trim();
+  return /<(b|strong|i|em|u|a|ul|ol|table|img|h[1-6])\b/i.test(clean) ? clean : null;
+}

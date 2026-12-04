@@ -92,25 +92,67 @@ export function findConflicts(library) {
 }
 
 /** A shortcut close to `wanted` that clashes with no other snippet, or '' if none of the few tried is free. */
-export function freeShortcut(library, snippet, wanted = snippet.shortcut) {
+/** Whether a shortcut can be used by this snippet without clashing with another one. */
+export function shortcutFree(library, snippet, candidate) {
   const folders = new Map((library.folders || []).map((f) => [f.id, f]));
   const mode = (s) => folders.get(s.folderId)?.trigger || 'start';
-  const others = (library.snippets || []).filter((s) => s.id !== snippet.id && s.shortcut);
-  const free = (c) => {
-    const lc = c.toLowerCase();
-    return others.every((s) => {
-      const ls = s.shortcut.toLowerCase();
-      if (ls === lc) return false;
-      if (mode(s) === 'both' || mode(snippet) === 'both') return true;
-      return !ls.startsWith(lc) && !lc.startsWith(ls);
-    });
-  };
+  const lc = String(candidate || '').toLowerCase();
+  if (!lc) return false;
+  return (library.snippets || []).every((s) => {
+    if (s.id === snippet.id || !s.shortcut) return true;
+    const ls = s.shortcut.toLowerCase();
+    if (ls === lc) return false;
+    if (mode(s) === 'both' || mode(snippet) === 'both') return true;
+    return !ls.startsWith(lc) && !lc.startsWith(ls);
+  });
+}
+
+export function freeShortcut(library, snippet, wanted = snippet.shortcut) {
+  const free = (c) => shortcutFree(library, snippet, c);
   const base = String(wanted || '');
   if (!base) return '';
   const tries = [];
   for (let d = 2; d <= 9; d++) tries.push(base + d);
   if (base.length > 2) for (let d = 2; d <= 9; d++) tries.push(base.slice(0, -1) + d);
   return tries.find(free) || '';
+}
+
+/**
+ * Up to three shortcuts made from a snippet's name, none of which clashes with another snippet:
+ * "Ticket update" gives /tu, /tick and /ticket. Uses the prefix of the other shortcuts, "/" if none.
+ */
+export function suggestShortcuts(library, snippet, name = snippet.name) {
+  const words = String(name || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (!words.length) return [];
+  const counts = {};
+  for (const s of library.snippets || []) {
+    const m = /^[^a-z0-9]+/i.exec(s.shortcut || '');
+    if (m) counts[m[0]] = (counts[m[0]] || 0) + 1;
+  }
+  const prefix = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || '/';
+  const ideas = [];
+  if (words.length > 1)
+    ideas.push(
+      words
+        .slice(0, 4)
+        .map((w) => w[0])
+        .join(''),
+    );
+  ideas.push(words[0].slice(0, 4), words[0].slice(0, 8), words.slice(0, 2).join('').slice(0, 8));
+  const out = [];
+  for (const idea of ideas) {
+    if (idea.length < 2) continue;
+    let c = prefix + idea;
+    if (!shortcutFree(library, snippet, c)) c = freeShortcut(library, snippet, c);
+    if (c && !out.includes(c)) out.push(c);
+    if (out.length === 3) break;
+  }
+  return out;
 }
 
 // Snippet search for the assistant palette.

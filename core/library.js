@@ -197,6 +197,35 @@ export function recordUsage(lib, snippet, chars) {
   return lib;
 }
 
+/**
+ * A new snippet from text selected in another app or a web page. It goes in the first folder of your own
+ * (not a shared, read-only one), named after its first line, with no shortcut yet.
+ * @param {any} lib
+ * @param {{ text: string, html?: string | null }} selection html already cleaned
+ */
+export function snippetFromSelection(lib, { text, html }) {
+  const plain = String(text || '').replace(/\r\n?/g, '\n');
+  if (!plain.trim()) return null;
+  let folder = [...lib.folders].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).find((f) => !f.readOnly && !f.subscriptionId);
+  if (!folder) {
+    folder = {
+      id: uid('f_'),
+      name: 'My snippets',
+      trigger: 'start',
+      caseSensitive: false,
+      disabled: false,
+      order: lib.folders.length,
+      created: Date.now(),
+    };
+    lib.folders.push(folder);
+  }
+  const first = plain.trim().split('\n')[0].replace(/\s+/g, ' ');
+  const name = first.length > 40 ? first.slice(0, 40).replace(/\s+\S*$/, '') + '…' : first;
+  const snippet = { id: uid('s_'), folderId: folder.id, name: name || 'New snippet', shortcut: '', content: html || plain, rich: !!html };
+  saveSnippet(lib, snippet);
+  return snippet;
+}
+
 /** Takes one use back off the figures, when Backspace undoes a snippet straight after it went in. */
 export function unrecordUsage(lib, snippet, chars) {
   const day = new Date().toISOString().slice(0, 10);

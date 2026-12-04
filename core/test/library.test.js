@@ -5,6 +5,7 @@ import {
   recordUsage,
   unrecordUsage,
   lastUsedAt,
+  snippetFromSelection,
   saveSnippet,
   deleteSnippet,
   deleteFolder,
@@ -162,4 +163,28 @@ test('a use taken back by Backspace comes off the figures, and last used survive
   const merged = mergeLibraries(lib, other);
   assert.equal(merged.lastUsed.s_b, when + 5000);
   assert.equal(merged.lastUsed.s_a, 1234);
+});
+
+test('selected text becomes a snippet in a folder of your own, named after its first line', () => {
+  const { lib, folder } = demo();
+  lib.folders.unshift({ id: 'f_shared', name: 'Team', order: -1, readOnly: true, subscriptionId: 'sub1' });
+  const s = snippetFromSelection(lib, { text: 'Kind regards,\r\nSam Patel\r\nService desk', html: null });
+  assert.equal(s.folderId, folder.id, 'never a shared, read-only folder');
+  assert.equal(s.name, 'Kind regards,');
+  assert.equal(s.content, 'Kind regards,\nSam Patel\nService desk');
+  assert.equal(s.shortcut, '');
+  assert.equal(s.rich, false);
+  const long = snippetFromSelection(lib, { text: 'Thank you for contacting the service desk about your laptop today', html: null });
+  assert.equal(long.name, 'Thank you for contacting the service…');
+  const rich = snippetFromSelection(lib, { text: 'Bold', html: '<b>Bold</b>' });
+  assert.equal(rich.rich, true);
+  assert.equal(rich.content, '<b>Bold</b>');
+  assert.equal(snippetFromSelection(lib, { text: '   ', html: null }), null);
+  const none = emptyLibrary();
+  none.folders = [{ id: 'f_ro', name: 'Team', readOnly: true }];
+  const made = snippetFromSelection(none, { text: 'Hello', html: null });
+  assert.ok(
+    none.folders.some((f) => f.id === made.folderId && !f.readOnly),
+    'a folder of your own is made when there is none',
+  );
 });

@@ -5,7 +5,7 @@ import {
   normaliseLibrary,
   recordUsage,
   unrecordUsage,
-  saveSnippet,
+  snippetFromSelection,
   applySharedUpdate,
   uid,
   EXPORT_KIND,
@@ -186,6 +186,14 @@ const handlers = {
     });
     return true;
   },
+  'save-selection': async (m) => {
+    let made = null;
+    await mutate((lib) => {
+      made = snippetFromSelection(lib, { text: String(m.text || ''), html: typeof m.html === 'string' ? m.html : null });
+    });
+    if (made) handlers['open-dashboard']({ route: `snippets/${made.folderId}/${made.id}` });
+    return !!made;
+  },
   'unrecord-usage': async (m) => {
     await mutate((lib) => {
       const s = lib.snippets.find((x) => x.id === m.snippetId);
@@ -236,21 +244,11 @@ chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
     chrome.tabs.sendMessage(tab.id, { type: 'open-assistant' }, { frameId: info.frameId }).catch(() => {});
   if (info.menuItemId === 'dashboard') handlers['open-dashboard']({});
   if (info.menuItemId === 'from-selection') {
-    const id = uid('s_');
-    await mutate((lib) => {
-      const folder = lib.folders.find((f) => !f.readOnly) || lib.folders[0];
-      saveSnippet(lib, {
-        id,
-        folderId: folder.id,
-        name: info.selectionText.slice(0, 40),
-        shortcut: '',
-        content: info.selectionText,
-        rich: false,
-      });
-    });
-    const lib = await getLib();
-    const s = lib.snippets.find((x) => x.id === id);
-    handlers['open-dashboard']({ route: `snippets/${s.folderId}/${id}` });
+    // the page's own copy of the selection keeps line breaks and formatting; the menu's has neither
+    const fromPage = tab?.id
+      ? await chrome.tabs.sendMessage(tab.id, { type: 'get-selection' }, { frameId: info.frameId }).catch(() => null)
+      : null;
+    await handlers['save-selection'](fromPage?.text?.trim() ? fromPage : { text: info.selectionText || '', html: null });
   }
 });
 

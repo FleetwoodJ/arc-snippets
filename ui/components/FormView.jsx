@@ -436,9 +436,9 @@ export function FormView({
 /** Snippet search used by the assistant (desktop hotkey, extension hotkey and popup). */
 /**
  * @param {{ library: any, search: (library: any, query: string, limit?: number) => any[], onChoose: (snippet: any) => void,
- *   onClose: () => void, onOpenDashboard?: () => void, hotkeyLabel?: string }} props
+ *   onClose: () => void, onOpenDashboard?: () => void, onSaveSelection?: () => void, hotkeyLabel?: string }} props
  */
-export function Assistant({ library, search, onChoose, onClose, onOpenDashboard, hotkeyLabel }) {
+export function Assistant({ library, search, onChoose, onClose, onOpenDashboard, onSaveSelection, hotkeyLabel }) {
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
@@ -521,6 +521,11 @@ export function Assistant({ library, search, onChoose, onClose, onOpenDashboard,
         </span>
         <span class="spacer" />
         {hotkeyLabel && <span>{hotkeyLabel}</span>}
+        {onSaveSelection && (
+          <button type="button" class="ab-linkbtn" onClick={onSaveSelection}>
+            Save selected text
+          </button>
+        )}
         {onOpenDashboard && (
           <button type="button" class="ab-linkbtn" onClick={onOpenDashboard}>
             Open dashboard

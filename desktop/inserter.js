@@ -35,6 +35,25 @@ export async function saveClipboard() {
     return null;
   }
 }
+/** The clipboard's plain text and HTML, for "Save selected text". */
+export async function readClipboard() {
+  let text = '';
+  let html = '';
+  try {
+    for (const item of await clipboard.read()) {
+      for (const type of item.types) {
+        const data = await item.getType(type).catch(() => null);
+        const value = data instanceof Blob ? await data.text() : typeof data === 'string' ? data : '';
+        if (type === 'text/plain' && !text) text = value;
+        if (type === 'text/html' && !html) html = value.replace(/^(<meta charset=[^>]*>)+/i, '');
+      }
+    }
+  } catch {
+    /* nothing readable */
+  }
+  return { text, html };
+}
+
 export async function restoreClipboard(saved) {
   if (!saved) return;
   try {

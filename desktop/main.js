@@ -34,13 +34,14 @@ import {
   notifyAllowed,
   saveSnippet,
   unrecordUsage,
+  snippetFromSelection,
 } from '../core/library.js';
 import { buildIndex, matchShortcut } from '../core/matcher.js';
 import { renderSnippet, buildInsertion, canInsert, newState, undoLength } from '../core/render.js';
 import { draftWithClaude } from '../shared/ai-client.js';
 import { makeCharMap, LETTER_CODES, MODIFIER_CODES, RESET_CODES, K } from './keymap.js';
 import { foregroundApp, focusApp, isBrowser, isExcluded, windowTitle, isGoogleCanvasEditor, warmUp, shutdown } from './foreground.js';
-import { runSteps, deleteChars } from './inserter.js';
+import { runSteps, deleteChars, saveClipboard, restoreClipboard, readClipboard } from './inserter.js';
 import { runStartCheck } from './startcheck.js';
 import { readJson, writeJson, writeFileAtomic, newToken } from './storage.js';
 import { startSyncServer } from './syncserver.js';
@@ -454,6 +455,52 @@ async function undoInsert(u) {
   }
 }
 
+// "Save selected text" in search: copy the selection in the app that was in front, put the clipboard
+// back, and open the new snippet in the dashboard.
+async function saveSelection() {
+  const ctx = popupContext;
+  popupContext = null;
+  hidePopup();
+  busy = true;
+  let text = '';
+  let html = '';
+  try {
+    if (ctx?.app) await focusApp(ctx.app);
+    await new Promise((r) => setTimeout(r, isMac ? 260 : 200));
+    const saved = await saveClipboard();
+    clipboard.clear();
+    uIOhook.keyTap(K.C, [isMac ? K.Meta : K.Ctrl]);
+    for (let i = 0; i < 12 && !text; i++) {
+      await new Promise((r) => setTimeout(r, 60));
+      ({ text, html } = await readClipboard());
+    }
+    await restoreClipboard(saved);
+  } finally {
+    setTimeout(() => {
+      busy = false;
+      typed = '';
+    }, 120);
+  }
+  if (!text.trim()) {
+    notify('Nothing was selected. Select some text, then open search and choose Save selected text.');
+    return;
+  }
+  let clean = null;
+  if (html) {
+    try {
+      clean = await ensurePopup().webContents.executeJavaScript(`window.arcCleanHtml(${JSON.stringify(html)})`);
+    } catch {
+      clean = null;
+    }
+  }
+  /** @type {any} */
+  let made = null;
+  mutate((l) => {
+    made = snippetFromSelection(l, { text, html: typeof clean === 'string' ? clean : null });
+  });
+  if (made) showDashboard(`snippets/${made.folderId}/${made.id}`);
+}
+
 function ourWindowFocused() {
   const w = BrowserWindow.getFocusedWindow();
   return !!w && !w.isDestroyed();
@@ -768,6 +815,10 @@ function registerIpc() {
       cancelPopup();
       showDashboard(typeof route === 'string' ? route : '');
     }),
+  );
+  ipcMain.handle(
+    'popup:save-selection',
+    popupOnly(() => saveSelection()),
   );
   ipcMain.handle(
     'popup:notify',

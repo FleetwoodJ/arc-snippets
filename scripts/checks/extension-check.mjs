@@ -120,6 +120,21 @@ export async function extensionCheck(root, name) {
     );
     await sleep(1200);
     check('keystrokes faked by a web page are ignored', (await value('#t')) === '/ty', await value('#t'));
+
+    // Selected text on a page becomes a snippet, keeping its line breaks (Edge's right-click menu and search)
+    await page.ev(
+      `(() => { const c = document.querySelector('#ce'); c.innerHTML = 'Kind regards,<br>Sam Patel'; const r = document.createRange(); r.selectNodeContents(c); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return 1; })()`,
+    );
+    const picked = await dash.ev(
+      `new Promise((r) => chrome.tabs.query({}, (tabs) => { const t = tabs.find((x) => /^https?:/.test(x.url || '')); chrome.tabs.sendMessage(t.id, { type: 'get-selection' }, (res) => { void chrome.runtime.lastError; r(res); }); }))`,
+    );
+    const msg = JSON.stringify({ type: 'save-selection', ...(picked || {}) });
+    await dash.ev(`new Promise((r) => chrome.runtime.sendMessage(${msg}, () => r(1)))`);
+    await sleep(500);
+    const made = await dash.ev(
+      `chrome.storage.local.get('library').then(({ library }) => library.snippets.find((x) => x.name === 'Kind regards,')?.content || '')`,
+    );
+    check('selected text becomes a snippet, line breaks kept', made === 'Kind regards,\nSam Patel', JSON.stringify(made));
   } catch (e) {
     results.push({ name: `browser extension in ${name}`, ok: false, detail: e.message });
   } finally {

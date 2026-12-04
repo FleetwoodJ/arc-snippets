@@ -8,11 +8,13 @@ import { normaliseLibrary } from '../core/library.js';
 import { renderSnippet, buildInsertion, canInsert, newState } from '../core/render.js';
 import { searchSnippets } from '../core/matcher.js';
 import { buildEnv, modLabel } from './env.js';
-import { sanitizeSteps } from './sanitize.js';
+import { sanitizeSteps, keptFormatting } from './sanitize.js';
 
 // The main process has no page of its own, so it cleans rich snippets typed by their shortcut here,
 // with the same cleaner as every other way of inserting.
 /** @type {any} */ (window).arcSanitizeSteps = sanitizeSteps;
+// Text copied from another app for "Save selected text": cleaned, or null when it has no formatting worth keeping.
+/** @type {any} */ (window).arcCleanHtml = keptFormatting;
 
 const popup = window.arcPopup;
 const platform = getPlatform();
@@ -122,6 +124,7 @@ function Popup() {
           onChoose={choose}
           onClose={() => popup.cancel()}
           onOpenDashboard={() => popup.openDashboard('snippets')}
+          onSaveSelection={() => popup.saveSelection()}
           hotkeyLabel={lib.settings.assistantHotkey.replace('CommandOrControl', modLabel(platform))}
         />
       </div>

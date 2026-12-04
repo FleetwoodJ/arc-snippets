@@ -4,7 +4,7 @@ import { renderSnippet, buildInsertion, newState, clickButton, canInsert, undoLe
 import { parseTemplate } from '../template.js';
 import { formatDate, shiftDate, parseDate } from '../timefmt.js';
 import { formatNumber } from '../numfmt.js';
-import { buildIndex, matchShortcut, findConflicts } from '../matcher.js';
+import { buildIndex, matchShortcut, findConflicts, suggestShortcuts, shortcutFree } from '../matcher.js';
 import { emptyLibrary, mergeLibraries, exportFolders, importFolders, saveSnippet } from '../library.js';
 
 const NOW = new Date(2026, 11, 3, 14, 5, 9); // Thu 3 Dec 2026 14:05:09
@@ -344,4 +344,21 @@ test('Backspace undo: only insertions that editors count one character at a time
   assert.equal(undoLength([{ ...plain[0], html: '<p>Thank you</p><p>Sam</p>' }]), 0, 'paragraphs are not');
   assert.equal(undoLength([{ ...plain[0], html: '<ul><li>a</li></ul>' }]), 0, 'lists are not');
   assert.equal(undoLength([{ ...plain[0], html: 'x<img src="a.png">' }]), 0, 'pictures are not');
+});
+
+test('shortcut suggestions come from the name, use the usual prefix and never clash', () => {
+  const lib = emptyLibrary();
+  const f = lib.folders[0].id;
+  saveSnippet(lib, { id: 'a', folderId: f, name: 'Thanks', shortcut: ';tu', content: 'x' });
+  saveSnippet(lib, { id: 'b', folderId: f, name: 'Other', shortcut: ';tick', content: 'x' });
+  const me = { id: 'new', folderId: f, name: 'Ticket update', shortcut: '' };
+  const got = suggestShortcuts(lib, me);
+  assert.ok(got.length >= 2 && got.length <= 3, JSON.stringify(got));
+  for (const c of got) {
+    assert.ok(c.startsWith(';'), `${c} uses the prefix the other shortcuts use`);
+    assert.ok(shortcutFree(lib, me, c), `${c} does not clash`);
+  }
+  assert.ok(!got.includes(';tu') && !got.includes(';tick'));
+  assert.deepEqual(suggestShortcuts(lib, { ...me, name: '' }), []);
+  assert.equal(suggestShortcuts(emptyLibrary(), { id: 'x', name: 'Due date' })[0], '/dd');
 });

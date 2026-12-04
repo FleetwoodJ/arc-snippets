@@ -5,7 +5,7 @@ import { FormView, Assistant } from '../ui/components/FormView.jsx';
 import { normaliseLibrary, unapprovedHosts } from '../core/library.js';
 import { buildIndex, matchShortcut, searchSnippets } from '../core/matcher.js';
 import { renderSnippet, buildInsertion, canInsert, newState, undoLength } from '../core/render.js';
-import { sanitizeSteps } from '../ui/sanitize.js';
+import { sanitizeSteps, keptFormatting } from '../ui/sanitize.js';
 import tokensCss from '../ui/tokens.css';
 import formCss from '../ui/form.css';
 import overlayCss from './overlay.css';
@@ -447,10 +447,22 @@ function main() {
     else showForm(snippet, trigger, caret, match);
   }
 
+  /** The text selected in this frame, with its formatting when it has any worth keeping. */
+  function selectedText() {
+    const el = deepActive();
+    if (isField(el) && el.selectionEnd > el.selectionStart) return { text: el.value.slice(el.selectionStart, el.selectionEnd), html: null };
+    const sel = document.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const box = document.createElement('div');
+    box.append(sel.getRangeAt(0).cloneContents());
+    return { text: sel.toString(), html: keptFormatting(box.innerHTML) };
+  }
+
   function openAssistant() {
     if (!lib) return;
     const el = editableOf(deepActive());
     const caret = el ? saveCaret(el) : null;
+    const picked = selectedText();
     const close = () => closeOverlay(caret);
     openOverlay(
       <div
@@ -468,6 +480,14 @@ function main() {
               close();
               ask({ type: 'open-dashboard', route: 'snippets' });
             }}
+            onSaveSelection={
+              picked?.text.trim()
+                ? () => {
+                    close();
+                    ask({ type: 'save-selection', ...picked }).catch(() => {});
+                  }
+                : undefined
+            }
             hotkeyLabel={/Mac/.test(navigator.platform) ? 'Cmd + Shift + Space' : 'Ctrl + Shift + Space'}
             onChoose={(s) => {
               closeOverlay(null);
@@ -540,7 +560,13 @@ function main() {
     true,
   );
 
+  // the right-click menu's "New snippet from selected text" asks this frame for the selection, with line breaks
+  chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+    if (msg?.type !== 'get-selection') return;
+    reply(selectedText());
+  });
   chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === 'get-selection') return; // answered by the listener below
     if (msg?.type === 'open-assistant') {
       // only the frame that has focus answers, or the top frame when nothing is focused
       if (document.hasFocus() || (isTop && !document.querySelector('iframe:focus'))) openAssistant();
