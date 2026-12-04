@@ -8,9 +8,17 @@ const dir = () => app.getPath('userData');
 
 export function readJson(name, fallback) {
   const file = join(dir(), name);
-  try { if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')); } catch { /* fall through */ }
+  try {
+    if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    /* fall through */
+  }
   // a damaged file falls back to the last good copy
-  try { if (existsSync(file + '.bak')) return JSON.parse(readFileSync(file + '.bak', 'utf8')); } catch { /* ignore */ }
+  try {
+    if (existsSync(file + '.bak')) return JSON.parse(readFileSync(file + '.bak', 'utf8'));
+  } catch {
+    /* ignore */
+  }
   return fallback;
 }
 
@@ -19,7 +27,13 @@ export function writeJson(name, data) {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = file + '.tmp';
   writeFileSync(tmp, JSON.stringify(data));
-  if (existsSync(file)) { try { copyFileSync(file, file + '.bak'); } catch { /* ignore */ } }
+  if (existsSync(file)) {
+    try {
+      copyFileSync(file, file + '.bak');
+    } catch {
+      /* ignore */
+    }
+  }
   renameSync(tmp, file);
 }
 

@@ -1,22 +1,23 @@
 /* Arc brand tokens. Palette: Arc dark #302A32, Arc green #14F2AF, white, pale blue #F3F8FF.
    Red #FF4C51 and yellow #FFD700 carry meaning only (errors, warnings).
    Green is never used as text on white or pale blue: only as fills, rules, icons and the H1 full stop. */
-:root, :host {
-  --arc-dark: #302A32;
-  --arc-green: #14F2AF;
-  --white: #FFFFFF;
-  --pale-blue: #F3F8FF;
-  --red: #FF4C51;
-  --yellow: #FFD700;
+:root,
+:host {
+  --arc-dark: #302a32;
+  --arc-green: #14f2af;
+  --white: #ffffff;
+  --pale-blue: #f3f8ff;
+  --red: #ff4c51;
+  --yellow: #ffd700;
 
   --bg: var(--white);
   --surface: var(--white);
   --surface-alt: var(--pale-blue);
   --ink: var(--arc-dark);
   --text: var(--arc-dark);
-  --muted: #6B6570;
-  --line: #E3E6EC;
-  --line-strong: #C9CDD6;
+  --muted: #6b6570;
+  --line: #e3e6ec;
+  --line-strong: #c9cdd6;
   --focus: var(--arc-dark);
   --btn-bg: var(--arc-dark);
   --btn-ink: var(--white);
@@ -33,15 +34,16 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]), :host(:not([data-theme="light"])) {
+  :root:not([data-theme='light']),
+  :host(:not([data-theme='light'])) {
     --bg: var(--arc-dark);
     --surface: #3a343c;
     --surface-alt: #443e46;
     --ink: var(--white);
     --text: var(--white);
-    --muted: rgba(255,255,255,.72);
-    --line: rgba(255,255,255,.12);
-    --line-strong: rgba(255,255,255,.26);
+    --muted: rgba(255, 255, 255, 0.72);
+    --line: rgba(255, 255, 255, 0.12);
+    --line-strong: rgba(255, 255, 255, 0.26);
     --focus: var(--arc-green);
     --btn-bg: var(--white);
     --btn-ink: var(--arc-dark);
@@ -54,15 +56,16 @@
     color-scheme: dark;
   }
 }
-:root[data-theme="dark"], :host([data-theme="dark"]) {
+:root[data-theme='dark'],
+:host([data-theme='dark']) {
   --bg: var(--arc-dark);
   --surface: #3a343c;
   --surface-alt: #443e46;
   --ink: var(--white);
   --text: var(--white);
-  --muted: rgba(255,255,255,.72);
-  --line: rgba(255,255,255,.12);
-  --line-strong: rgba(255,255,255,.26);
+  --muted: rgba(255, 255, 255, 0.72);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.26);
   --focus: var(--arc-green);
   --btn-bg: var(--white);
   --btn-ink: var(--arc-dark);

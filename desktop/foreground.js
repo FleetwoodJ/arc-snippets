@@ -5,7 +5,8 @@
 import { spawn, execFile } from 'node:child_process';
 import { win32 as winPath } from 'node:path';
 
-const BROWSERS = /^(chrome|msedge|brave|vivaldi|opera|arc|chromium|google chrome|microsoft edge|com\.google\.chrome|com\.microsoft\.edgemac|com\.brave\.browser|com\.vivaldi\.vivaldi|com\.operasoftware\.opera|company\.thebrowser\.browser)/i;
+const BROWSERS =
+  /^(chrome|msedge|brave|vivaldi|opera|arc|chromium|google chrome|microsoft edge|com\.google\.chrome|com\.microsoft\.edgemac|com\.brave\.browser|com\.vivaldi\.vivaldi|com\.operasoftware\.opera|company\.thebrowser\.browser)/i;
 
 const PS_SCRIPT = `
 Add-Type @"
@@ -70,9 +71,12 @@ export function loadWinApi(koffi) {
       const proc = pid[0] ? fn.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid[0]) : 0;
       if (proc) {
         try {
-          const buf = Buffer.alloc(2048), size = [1024];
+          const buf = Buffer.alloc(2048),
+            size = [1024];
           if (fn.QueryFullProcessImageNameW(proc, 0, buf, size)) name = processName(buf.toString('utf16le', 0, size[0] * 2));
-        } finally { fn.CloseHandle(proc); }
+        } finally {
+          fn.CloseHandle(proc);
+        }
       }
       const text = Buffer.alloc(1024);
       const n = fn.GetWindowTextW(h, text, 512);
@@ -89,12 +93,21 @@ export function loadWinApi(koffi) {
 // Every request carries a number and every answer repeats it, so an answer that arrives after its
 // request timed out is dropped instead of being handed to the next request.
 export class WinHelper {
-  constructor(launch = spawn) { this.launch = launch; this.proc = null; this.waiting = new Map(); this.next = 0; this.buf = ''; }
+  constructor(launch = spawn) {
+    this.launch = launch;
+    this.proc = null;
+    this.waiting = new Map();
+    this.next = 0;
+    this.buf = '';
+  }
   start() {
     if (this.proc) return;
     const encoded = Buffer.from(PS_SCRIPT, 'utf16le').toString('base64');
     // Execution policy only governs script files, so an inline command needs no policy override.
-    this.proc = this.launch('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    this.proc = this.launch('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
     this.proc.stdout.setEncoding('utf8');
     this.proc.stdout.on('data', (d) => {
       this.buf += d;
@@ -107,19 +120,34 @@ export class WinHelper {
         if (resolve) resolve(line.slice(bar + 1));
       }
     });
-    this.proc.on('exit', () => { this.proc = null; for (const resolve of this.waiting.values()) resolve(''); });
+    this.proc.on('exit', () => {
+      this.proc = null;
+      for (const resolve of this.waiting.values()) resolve('');
+    });
   }
   ask(cmd, timeout = 1500) {
     this.start();
     const id = String(++this.next);
     return new Promise((resolve) => {
-      const done = (answer) => { if (this.waiting.delete(id)) resolve(answer); };
+      const done = (answer) => {
+        if (this.waiting.delete(id)) resolve(answer);
+      };
       this.waiting.set(id, done);
       setTimeout(() => done(''), timeout);
-      try { this.proc.stdin.write(`${id} ${cmd}\n`); } catch { done(''); }
+      try {
+        this.proc.stdin.write(`${id} ${cmd}\n`);
+      } catch {
+        done('');
+      }
     });
   }
-  stop() { try { this.proc && this.proc.kill(); } catch { /* ignore */ } }
+  stop() {
+    try {
+      this.proc && this.proc.kill();
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 const onWindows = process.platform === 'win32';
@@ -155,10 +183,16 @@ function jxa(code) {
 /** { id, name } of the frontmost app. id is the window handle (Windows) or bundle id (macOS). */
 export async function foregroundApp() {
   if (onWindows) {
-    try { return await (await windows()).fg(); } catch { return { id: '', name: '', title: '' }; }
+    try {
+      return await (await windows()).fg();
+    } catch {
+      return { id: '', name: '', title: '' };
+    }
   }
   if (process.platform === 'darwin') {
-    const out = await jxa("ObjC.import('AppKit'); var a = $.NSWorkspace.sharedWorkspace.frontmostApplication; (a.bundleIdentifier.js || '') + '|' + (a.localizedName.js || '')");
+    const out = await jxa(
+      "ObjC.import('AppKit'); var a = $.NSWorkspace.sharedWorkspace.frontmostApplication; (a.bundleIdentifier.js || '') + '|' + (a.localizedName.js || '')",
+    );
     const [id, name] = out.split('|');
     return { id: id || '', name: name || '', title: '' };
   }
@@ -169,7 +203,9 @@ export async function foregroundApp() {
 export async function windowTitle(app) {
   if (app && app.title) return app.title;
   if (process.platform !== 'darwin') return '';
-  return jxa("var p = Application('System Events').processes.whose({ frontmost: true })[0]; var w = p.windows(); w.length ? (w[0].name() || '') : ''");
+  return jxa(
+    "var p = Application('System Events').processes.whose({ frontmost: true })[0]; var w = p.windows(); w.length ? (w[0].name() || '') : ''",
+  );
 }
 
 // Google Docs and Slides draw text on a canvas, so the browser extension cannot type into them.
@@ -178,7 +214,14 @@ export const isGoogleCanvasEditor = (title) => /Google (Docs|Slides|Drawings)\b/
 
 export async function focusApp(app) {
   if (!app || !app.id) return;
-  if (onWindows) { try { await (await windows()).focus(app.id); } catch { /* the window may have closed */ } return; }
+  if (onWindows) {
+    try {
+      await (await windows()).focus(app.id);
+    } catch {
+      /* the window may have closed */
+    }
+    return;
+  }
   if (process.platform === 'darwin') await jxa(`Application(${JSON.stringify(app.id)}).activate()`);
 }
 
@@ -186,10 +229,18 @@ export const isBrowser = (app) => !!app && (BROWSERS.test(app.name) || BROWSERS.
 
 export function isExcluded(app, list) {
   if (!app || !list || !list.length) return false;
-  const norm = (s) => String(s || '').toLowerCase().replace(/\.(exe|app)$/, '').trim();
+  const norm = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/\.(exe|app)$/, '')
+      .trim();
   const names = [norm(app.name), norm(app.id)];
   return list.some((x) => names.includes(norm(x)));
 }
 
-export function warmUp() { if (onWindows) windows().catch(() => {}); }
-export function shutdown() { winHelper && winHelper.stop(); }
+export function warmUp() {
+  if (onWindows) windows().catch(() => {});
+}
+export function shutdown() {
+  winHelper && winHelper.stop();
+}

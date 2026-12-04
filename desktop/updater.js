@@ -14,8 +14,8 @@ import { LATEST_RELEASE_API, readRelease } from '../core/updates.js';
 import { readJson, writeJson } from './storage.js';
 import { PRODUCT_NAME } from '../core/library.js';
 
-const FIRST_CHECK_MS = 10_000;            // shortly after launch, once the app has settled
-const CHECK_EVERY_MS = 24 * 60 * 60_000;  // then once a day, as the app usually stays open for days
+const FIRST_CHECK_MS = 10_000; // shortly after launch, once the app has settled
+const CHECK_EVERY_MS = 24 * 60 * 60_000; // then once a day, as the app usually stays open for days
 const HEADERS = { Accept: 'application/vnd.github+json', 'User-Agent': 'Arc-Snippets-updater' };
 
 const isMac = process.platform === 'darwin';
@@ -23,14 +23,29 @@ const portableFile = process.env.PORTABLE_EXECUTABLE_FILE || '';
 const device = () => ({ os: isMac ? 'mac' : process.platform === 'win32' ? 'win' : 'linux', arch: process.arch, portable: !!portableFile });
 
 let release = null;
-let state = { status: 'idle', current: app.getVersion(), latest: null, checkedAt: 0, progress: 0, error: null, message: null, canInstall: false };
+let state = {
+  status: 'idle',
+  current: app.getVersion(),
+  latest: null,
+  checkedAt: 0,
+  progress: 0,
+  error: null,
+  message: null,
+  canInstall: false,
+};
 const listeners = new Set();
 
 export const updateState = () => ({ ...state });
 export const onUpdateChange = (fn) => listeners.add(fn);
 function set(patch) {
   state = { ...state, ...patch };
-  for (const fn of listeners) { try { fn(updateState()); } catch { /* ignore */ } }
+  for (const fn of listeners) {
+    try {
+      fn(updateState());
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 // The .app bundle this copy runs from, when it can be replaced in place.
@@ -38,7 +53,12 @@ function macBundle() {
   if (!isMac || !app.isPackaged) return null;
   const bundle = dirname(dirname(dirname(process.execPath)));
   if (!bundle.endsWith('.app')) return null;
-  try { accessSync(dirname(bundle), fsc.W_OK); accessSync(bundle, fsc.W_OK); } catch { return null; }
+  try {
+    accessSync(dirname(bundle), fsc.W_OK);
+    accessSync(bundle, fsc.W_OK);
+  } catch {
+    return null;
+  }
   return bundle;
 }
 const canInstallHere = () => (isMac ? !!macBundle() : process.platform === 'win32' && app.isPackaged);
@@ -51,10 +71,19 @@ export async function checkForUpdates() {
     if (res.status === 404) throw new Error('No versions have been published yet.');
     if (!res.ok) throw new Error(`The update server answered ${res.status}. Try again later.`);
     release = readRelease(await res.json(), app.getVersion(), device());
-    set({ status: release.available ? 'available' : 'current', latest: release.latest, checkedAt: Date.now(), canInstall: !!release.download && canInstallHere() });
+    set({
+      status: release.available ? 'available' : 'current',
+      latest: release.latest,
+      checkedAt: Date.now(),
+      canInstall: !!release.download && canInstallHere(),
+    });
   } catch (e) {
     const offline = e.name === 'TimeoutError' || e.cause?.code === 'ENOTFOUND' || e.message === 'fetch failed';
-    set({ status: 'error', checkedAt: Date.now(), error: offline ? 'Could not reach the update server. Check your internet connection.' : e.message });
+    set({
+      status: 'error',
+      checkedAt: Date.now(),
+      error: offline ? 'Could not reach the update server. Check your internet connection.' : e.message,
+    });
   }
   return updateState();
 }
@@ -66,7 +95,11 @@ export function openReleasePage() {
 async function download(dir) {
   const { url, name, size, sha256 } = release.download;
   const file = join(dir, name);
-  const res = await fetch(url, { headers: { 'User-Agent': HEADERS['User-Agent'] }, redirect: 'follow', signal: AbortSignal.timeout(30 * 60_000) });
+  const res = await fetch(url, {
+    headers: { 'User-Agent': HEADERS['User-Agent'] },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(30 * 60_000),
+  });
   if (!res.ok || !res.body) throw new Error(`the server answered ${res.status}`);
   const total = Number(res.headers.get('content-length')) || size;
   const hash = createHash('sha256');
@@ -79,7 +112,10 @@ async function download(dir) {
       got += chunk.length;
       if (!out.write(chunk)) await once(out, 'drain');
       const pct = total ? Math.min(99, Math.floor((got / total) * 100)) : 0;
-      if (pct !== shown) { shown = pct; set({ progress: pct }); }
+      if (pct !== shown) {
+        shown = pct;
+        set({ progress: pct });
+      }
     }
   } finally {
     await new Promise((resolve) => out.end(resolve));
@@ -106,7 +142,10 @@ open "$TARGET"
 
 export async function installUpdate() {
   if (!release?.available) return updateState();
-  if (!release.download || !canInstallHere()) { openReleasePage(); return updateState(); }
+  if (!release.download || !canInstallHere()) {
+    openReleasePage();
+    return updateState();
+  }
   if (['downloading', 'installing'].includes(state.status)) return updateState();
   set({ status: 'downloading', progress: 0, error: null });
   const work = mkdtempSync(join(tmpdir(), 'arc-snippets-update-'));
@@ -121,10 +160,19 @@ export async function installUpdate() {
 
   if (portableFile) {
     const dest = join(dirname(portableFile), release.download.name);
-    try { copyFileSync(file, dest); } catch (e) { set({ status: 'available', error: `Could not save the new version: ${e.message}` }); return updateState(); }
+    try {
+      copyFileSync(file, dest);
+    } catch (e) {
+      set({ status: 'available', error: `Could not save the new version: ${e.message}` });
+      return updateState();
+    }
     rmSync(work, { recursive: true, force: true });
     shell.showItemInFolder(dest);
-    set({ status: 'saved', progress: 100, message: `Saved ${release.download.name} next to this copy. Quit this one and open the new file.` });
+    set({
+      status: 'saved',
+      progress: 100,
+      message: `Saved ${release.download.name} next to this copy. Quit this one and open the new file.`,
+    });
     return updateState();
   }
 
@@ -134,12 +182,22 @@ export async function installUpdate() {
     spawn('/bin/sh', ['-c', MAC_SWAP], {
       detached: true,
       stdio: 'ignore',
-      env: { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', APP_PID: String(process.pid), DMG: file, TARGET: target, WORK: work, APP_NAME: target.split('/').pop() },
+      env: {
+        PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+        APP_PID: String(process.pid),
+        DMG: file,
+        TARGET: target,
+        WORK: work,
+        APP_NAME: target.split('/').pop(),
+      },
     }).unref();
   } else {
     spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
   }
-  setTimeout(() => { app.isQuitting = true; app.quit(); }, 400);
+  setTimeout(() => {
+    app.isQuitting = true;
+    app.quit();
+  }, 400);
   return updateState();
 }
 

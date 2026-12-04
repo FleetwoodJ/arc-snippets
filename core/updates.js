@@ -7,10 +7,18 @@ const DOWNLOAD_PREFIX = `https://github.com/${UPDATE_REPO}/releases/`;
 
 /** Compares two dotted version numbers such as 1.2.0 and v1.10.1. Returns -1, 0 or 1. */
 export function compareVersions(a, b) {
-  const parts = (v) => String(v || '').trim().replace(/^v/i, '').split(/[.+-]/).slice(0, 3).map((x) => parseInt(x, 10) || 0);
-  const pa = parts(a), pb = parts(b);
+  const parts = (v) =>
+    String(v || '')
+      .trim()
+      .replace(/^v/i, '')
+      .split(/[.+-]/)
+      .slice(0, 3)
+      .map((x) => parseInt(x, 10) || 0);
+  const pa = parts(a),
+    pb = parts(b);
   for (let i = 0; i < 3; i++) {
-    const x = pa[i] || 0, y = pb[i] || 0;
+    const x = pa[i] || 0,
+      y = pb[i] || 0;
     if (x !== y) return x > y ? 1 : -1;
   }
   return 0;
@@ -19,7 +27,12 @@ export function compareVersions(a, b) {
 /** The installer name for this computer, matched against the release's file names. */
 export function assetPattern({ os, arch, portable }) {
   if (os === 'mac') return arch === 'arm64' ? /-mac-apple-silicon\.dmg$/ : /-mac-intel\.dmg$/;
-  if (os === 'win') return portable ? /-windows-portable\.exe$/ : arch === 'arm64' ? /^Arc-Snippets-Setup-.*-windows-arm64\.exe$/ : /^Arc-Snippets-Setup-.*-windows-x64\.exe$/;
+  if (os === 'win')
+    return portable
+      ? /-windows-portable\.exe$/
+      : arch === 'arm64'
+        ? /^Arc-Snippets-Setup-.*-windows-arm64\.exe$/
+        : /^Arc-Snippets-Setup-.*-windows-x64\.exe$/;
   return null;
 }
 
@@ -40,6 +53,7 @@ export function readRelease(release, current, device) {
     latest,
     available: compareVersions(latest, current) > 0,
     page: page.startsWith(DOWNLOAD_PREFIX) ? page : `${DOWNLOAD_PREFIX}latest`,
-    download: url && url.startsWith(DOWNLOAD_PREFIX) ? { url, name: String(asset.name), size: Number(asset.size) || 0, sha256: digest } : null,
+    download:
+      url && url.startsWith(DOWNLOAD_PREFIX) ? { url, name: String(asset.name), size: Number(asset.size) || 0, sha256: digest } : null,
   };
 }

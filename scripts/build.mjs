@@ -38,7 +38,14 @@ function copyAssets(dir) {
 
 async function buildUi(dir, entry = src('ui/dashboard/main.jsx')) {
   copyAssets(dir);
-  await build({ ...common, entryPoints: [entry], outfile: join(dir, 'dashboard.js'), format: 'iife', platform: 'browser', target: ['chrome120'] });
+  await build({
+    ...common,
+    entryPoints: [entry],
+    outfile: join(dir, 'dashboard.js'),
+    format: 'iife',
+    platform: 'browser',
+    target: ['chrome120'],
+  });
   writeFileSync(join(dir, 'dashboard.css'), css('tokens.css', 'form.css', 'dashboard.css'));
   writeFileSync(join(dir, 'dashboard.html'), readFileSync(src('ui/dashboard.html'), 'utf8'));
 }
@@ -47,7 +54,14 @@ async function buildDesktopUi() {
   const ui = out('ui');
   rmSync(ui, { recursive: true, force: true });
   await buildUi(ui);
-  await build({ ...common, entryPoints: [src('ui/popup.jsx')], outfile: join(ui, 'popup.js'), format: 'iife', platform: 'browser', target: ['chrome120'] });
+  await build({
+    ...common,
+    entryPoints: [src('ui/popup.jsx')],
+    outfile: join(ui, 'popup.js'),
+    format: 'iife',
+    platform: 'browser',
+    target: ['chrome120'],
+  });
   writeFileSync(join(ui, 'popup.css'), css('tokens.css', 'form.css', 'popup.css'));
   writeFileSync(join(ui, 'popup.html'), readFileSync(src('ui/popup.html'), 'utf8'));
 }
@@ -60,8 +74,21 @@ async function buildDesktop() {
   // koffi (Windows calls) is bundled from its CommonJS entry; its ESM entry relies on import.meta, which a
   // CommonJS bundle does not have. Its native file is not bundled: the Windows installers ship it in
   // resources/koffi, where koffi looks for it (see scripts/fetch-koffi.mjs).
-  const koffiCjs = { name: 'koffi-cjs', setup(b) { b.onResolve({ filter: /^koffi$/ }, () => ({ path: src('node_modules/koffi/index.cjs') })); } };
-  const node = { ...common, minify: false, platform: 'node', format: 'cjs', target: ['node22'], external: ['electron', 'uiohook-napi', '@koromix/*'], plugins: [koffiCjs] };
+  const koffiCjs = {
+    name: 'koffi-cjs',
+    setup(b) {
+      b.onResolve({ filter: /^koffi$/ }, () => ({ path: src('node_modules/koffi/index.cjs') }));
+    },
+  };
+  const node = {
+    ...common,
+    minify: false,
+    platform: 'node',
+    format: 'cjs',
+    target: ['node22'],
+    external: ['electron', 'uiohook-napi', '@koromix/*'],
+    plugins: [koffiCjs],
+  };
   await build({ ...node, entryPoints: [src('desktop/main.js')], outfile: join(d, 'main.cjs') });
   await build({ ...node, entryPoints: [src('desktop/preload.js')], outfile: join(d, 'preload.cjs') });
 }

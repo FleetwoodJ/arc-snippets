@@ -15,7 +15,10 @@ const platform = getPlatform();
 // Subscribe straight away so a show request sent while the page is still starting is not missed.
 let lastShow = null;
 const showSubs = new Set();
-popup.onShow((v) => { lastShow = v; showSubs.forEach((f) => f(v)); });
+popup.onShow((v) => {
+  lastShow = v;
+  showSubs.forEach((f) => f(v));
+});
 
 // Tell the main process how tall the form wants to be, so the window fits it rather than leaving empty space.
 // The body may be squeezed and scrolling, so its scrollHeight is used for its natural height.
@@ -30,7 +33,11 @@ function fitWindow() {
   popup.resize(natural + 3); // 3px green top border
   // Each form is new DOM, so watch the current one (and its contents) for changes in height.
   if (!fitObserver) fitObserver = new ResizeObserver(() => fitWindowSoon());
-  if (fitObserver.form !== form) { fitObserver.disconnect(); fitObserver.form = form; fitObserver.observe(form); }
+  if (fitObserver.form !== form) {
+    fitObserver.disconnect();
+    fitObserver.form = form;
+    fitObserver.observe(form);
+  }
   for (const child of body.children) fitObserver.observe(child);
 }
 function fitWindowSoon() {
@@ -39,7 +46,9 @@ function fitWindowSoon() {
   requestAnimationFrame(() => requestAnimationFrame(fitWindow));
 }
 
-function charsOf(steps) { return steps.filter((s) => s.type === 'insert').reduce((n, s) => n + s.text.length, 0); }
+function charsOf(steps) {
+  return steps.filter((s) => s.type === 'insert').reduce((n, s) => n + s.text.length, 0);
+}
 
 function Popup() {
   const [lib, setLib] = useState(null);
@@ -56,19 +65,28 @@ function Popup() {
     };
     showSubs.add(onShow);
     if (lastShow) onShow(lastShow);
-    return () => { off(); showSubs.delete(onShow); };
+    return () => {
+      off();
+      showSubs.delete(onShow);
+    };
   }, []);
 
   useEffect(() => {
     if (!lib) return;
     const t = lib.settings.theme;
-    if (t === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    if (t === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = t;
   }, [lib?.settings.theme]);
 
-  const env = useMemo(() => lib && buildEnv(lib, platform, {
-    clipboard: view?.clipboard ?? '',
-    notify: (m) => popup.notify(String(m)),
-  }), [lib, view?.nonce]);
+  const env = useMemo(
+    () =>
+      lib &&
+      buildEnv(lib, platform, {
+        clipboard: view?.clipboard ?? '',
+        notify: (m) => popup.notify(String(m)),
+      }),
+    [lib, view?.nonce],
+  );
 
   if (!lib || !view) return null;
 
@@ -79,25 +97,54 @@ function Popup() {
       // Snippets without fields insert straight away, like typing their shortcut.
       const st = newState();
       let r;
-      try { r = renderSnippet(snippet, { state: st, env: { ...env, onAsync: () => {} }, library: lib, trigger: snippet.shortcut }); } catch { r = null; }
+      try {
+        r = renderSnippet(snippet, { state: st, env: { ...env, onAsync: () => {} }, library: lib, trigger: snippet.shortcut });
+      } catch {
+        r = null;
+      }
       if (r && !r.hasForm && canInsert(r)) insert(snippet, buildInsertion(r));
-      else { setState(st); setView({ ...view, mode: 'form', snippetId: snippet.id, trigger: snippet.shortcut, nonce: Date.now() }); }
+      else {
+        setState(st);
+        setView({ ...view, mode: 'form', snippetId: snippet.id, trigger: snippet.shortcut, nonce: Date.now() });
+      }
     };
     return (
       <div class="popup assistant">
-        <Assistant key={view.nonce} library={lib} search={searchSnippets} onChoose={choose} onClose={() => popup.cancel()}
-          onOpenDashboard={() => popup.openDashboard('snippets')} hotkeyLabel={lib.settings.assistantHotkey.replace('CommandOrControl', modLabel(platform))} />
+        <Assistant
+          key={view.nonce}
+          library={lib}
+          search={searchSnippets}
+          onChoose={choose}
+          onClose={() => popup.cancel()}
+          onOpenDashboard={() => popup.openDashboard('snippets')}
+          hotkeyLabel={lib.settings.assistantHotkey.replace('CommandOrControl', modLabel(platform))}
+        />
       </div>
     );
   }
 
   const snippet = lib.snippets.find((s) => s.id === view.snippetId);
   if (snippet) fitWindowSoon();
-  if (!snippet) return <div class="popup"><p class="ab-root" style="padding:20px">That snippet no longer exists.</p></div>;
+  if (!snippet)
+    return (
+      <div class="popup">
+        <p class="ab-root" style="padding:20px">
+          That snippet no longer exists.
+        </p>
+      </div>
+    );
   return (
     <div class="popup form">
-      <FormView key={view.nonce} snippet={snippet} library={lib} env={env} trigger={view.trigger} state={state}
-        onInsert={(steps) => insert(snippet, steps)} onCancel={() => popup.cancel()} />
+      <FormView
+        key={view.nonce}
+        snippet={snippet}
+        library={lib}
+        env={env}
+        trigger={view.trigger}
+        state={state}
+        onInsert={(steps) => insert(snippet, steps)}
+        onCancel={() => popup.cancel()}
+      />
     </div>
   );
 }

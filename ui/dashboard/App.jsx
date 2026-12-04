@@ -2,7 +2,10 @@ import { useEffect, useState } from 'preact/hooks';
 import { useLibrary, useHashRoute, useToast, go } from './store.js';
 import { Icon } from './ui.jsx';
 import { SnippetsPage } from './Snippets.jsx';
-import { AnalyticsPage, SharingPage, PrintPage, SettingsPage, HelpPage } from './Pages.jsx';
+import { AnalyticsPage } from './pages/Analytics.jsx';
+import { SharingPage, PrintPage } from './pages/Sharing.jsx';
+import { SettingsPage } from './pages/Settings.jsx';
+import { HelpPage } from './pages/Help.jsx';
 
 const NAV = [
   ['snippets', 'Snippets'],
@@ -31,7 +34,9 @@ function useSystemDark() {
 // A switch in the sidebar. The sidebar is always Arc dark, so it has its own switch style.
 const NavSwitch = ({ icon, label, checked, onChange, title }) => (
   <button class="nav-switch" role="switch" aria-checked={checked} title={title} onClick={() => onChange(!checked)}>
-    <Icon name={icon} /><span class="nav-switch-label">{label}</span><span class="nav-switch-track" aria-hidden="true" />
+    <Icon name={icon} />
+    <span class="nav-switch-label">{label}</span>
+    <span class="nav-switch-track" aria-hidden="true" />
   </button>
 );
 
@@ -46,16 +51,29 @@ export function App() {
   useEffect(() => {
     if (!lib) return;
     const t = lib.settings.theme;
-    if (t === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+    if (t === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = t;
   }, [lib?.settings.theme]);
 
-  useEffect(() => { if (lib && !lib.onboarded && !location.hash) go('help', 'start'); }, [!!lib]);
-  useEffect(() => { if (MOVED[route[0]]) location.replace('#/' + MOVED[route[0]]); }, [route[0]]);
   useEffect(() => {
-    if (lib && route[0] === 'sharing' && lib.notifications.some((n) => !n.read)) update((l) => { l.notifications = l.notifications.map((n) => ({ ...n, read: true })); });
+    if (lib && !lib.onboarded && !location.hash) go('help', 'start');
+  }, [!!lib]);
+  useEffect(() => {
+    if (MOVED[route[0]]) location.replace('#/' + MOVED[route[0]]);
+  }, [route[0]]);
+  useEffect(() => {
+    if (lib && route[0] === 'sharing' && lib.notifications.some((n) => !n.read))
+      update((l) => {
+        l.notifications = l.notifications.map((n) => ({ ...n, read: true }));
+      });
   }, [route[0], lib?.notifications.length]);
 
-  if (!lib) return <div class="loading" role="status">Loading your snippets</div>;
+  if (!lib)
+    return (
+      <div class="loading" role="status">
+        Loading your snippets
+      </div>
+    );
 
   const page = route[0] || 'snippets';
   const Page = PAGES[page];
@@ -68,27 +86,59 @@ export function App() {
   return (
     <div class="app">
       <nav class="nav" aria-label="Main">
-        <div class="brand" aria-label="Arc Snippets"><img src="logos/arc-logo-light.svg" alt="Arc" /><span>Snippets</span></div>
+        <div class="brand" aria-label="Arc Snippets">
+          <img src="logos/arc-logo-light.svg" alt="Arc" />
+          <span>Snippets</span>
+        </div>
         {NAV.map(([id, label]) => (
           <a href={'#/' + id} class={active === id ? 'active' : ''} aria-current={active === id ? 'page' : undefined}>
-            <Icon name={id} /><span>{label}</span>
+            <Icon name={id} />
+            <span>{label}</span>
             {id === 'sharing' && unread > 0 && <span class="badge">{unread}</span>}
           </a>
         ))}
         <div class="spacer" />
         <div class="nav-foot">
-          <NavSwitch icon="power" label={on ? 'Shortcuts on' : 'Shortcuts paused'} checked={on} title={on ? 'Pause all shortcuts' : 'Turn shortcuts back on'}
-            onChange={(v) => { update((l) => { l.settings = { ...l.settings, expansionEnabled: v }; }, { immediate: true }); toast(v ? 'Shortcuts on' : 'Shortcuts paused'); }} />
-          <NavSwitch icon="moon" label="Dark mode" checked={dark} title="Switch between light and dark. To follow your computer instead, choose Match my system in Settings."
-            onChange={(v) => update((l) => { l.settings = { ...l.settings, theme: v ? 'dark' : 'light' }; })} />
+          <NavSwitch
+            icon="power"
+            label={on ? 'Shortcuts on' : 'Shortcuts paused'}
+            checked={on}
+            title={on ? 'Pause all shortcuts' : 'Turn shortcuts back on'}
+            onChange={(v) => {
+              update(
+                (l) => {
+                  l.settings = { ...l.settings, expansionEnabled: v };
+                },
+                { immediate: true },
+              );
+              toast(v ? 'Shortcuts on' : 'Shortcuts paused');
+            }}
+          />
+          <NavSwitch
+            icon="moon"
+            label="Dark mode"
+            checked={dark}
+            title="Switch between light and dark. To follow your computer instead, choose Match my system in Settings."
+            onChange={(v) =>
+              update((l) => {
+                l.settings = { ...l.settings, theme: v ? 'dark' : 'light' };
+              })
+            }
+          />
         </div>
       </nav>
       <main class="main" id="main">
-        {page === 'snippets' || !Page
-          ? <SnippetsPage lib={lib} update={update} route={page === 'snippets' ? route : ['snippets']} toast={toast} />
-          : <Page lib={lib} update={update} route={route} toast={toast} />}
+        {page === 'snippets' || !Page ? (
+          <SnippetsPage lib={lib} update={update} route={page === 'snippets' ? route : ['snippets']} toast={toast} />
+        ) : (
+          <Page lib={lib} update={update} route={route} toast={toast} />
+        )}
       </main>
-      {toastMsg && <div class="toast" role="status">{toastMsg}</div>}
+      {toastMsg && (
+        <div class="toast" role="status">
+          {toastMsg}
+        </div>
+      )}
     </div>
   );
 }

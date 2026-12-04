@@ -9,14 +9,24 @@ import { importFromFile } from './importer.js';
 
 const TRIGGERS = [
   ['start', 'Started by a word break', 'Fires when the shortcut starts a word. "/go" fires in "time to /go" but not "do/go". The default.'],
-  ['both', 'Started and ended by a word break', 'Fires after you type a space or punctuation following the shortcut. Lets you use plain words like "addr".'],
+  [
+    'both',
+    'Started and ended by a word break',
+    'Fires after you type a space or punctuation following the shortcut. Lets you use plain words like "addr".',
+  ],
   ['anywhere', 'Anywhere, even inside words', 'Fires as soon as the shortcut is typed. Handy for accents such as \\e for é.'],
 ];
 
 function FolderDialog({ lib, folder, update, onClose, toast }) {
   const [f, setF] = useState({ ...folder });
   const count = lib.snippets.filter((s) => s.folderId === folder.id).length;
-  const save = () => { update((l) => { const x = l.folders.find((y) => y.id === folder.id); Object.assign(x, f, { updated: Date.now() }); }); onClose(); };
+  const save = () => {
+    update((l) => {
+      const x = l.folders.find((y) => y.id === folder.id);
+      Object.assign(x, f, { updated: Date.now() });
+    });
+    onClose();
+  };
   const exportIt = async () => {
     const data = exportFolders(lib, [folder.id]);
     await getPlatform().saveFile(`${folder.name.replace(/[^\w -]/g, '')}.arcsnippets.json`, JSON.stringify(data, null, 2));
@@ -24,20 +34,80 @@ function FolderDialog({ lib, folder, update, onClose, toast }) {
   const del = () => {
     if (!confirm(`Delete "${folder.name}" and its ${count} snippet${count === 1 ? '' : 's'}? This cannot be undone.`)) return;
     update((l) => deleteFolder(l, folder.id), { immediate: true });
-    onClose(); go('snippets'); toast('Folder deleted');
+    onClose();
+    go('snippets');
+    toast('Folder deleted');
   };
   return (
-    <Modal title="Folder settings" onClose={onClose} foot={<>{!folder.readOnly && lib.folders.length > 1 && <button class="ab-btn danger" onClick={del}>Delete folder</button>}<button class="ab-btn ghost" onClick={exportIt}>Export</button><span class="spacer" /><button class="ab-btn ghost" onClick={onClose}>Cancel</button><button class="ab-btn" onClick={save}>Save</button></>}>
-      <label class="lbl">Name<input class="input" value={f.name} readOnly={folder.readOnly} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} /></label>
+    <Modal
+      title="Folder settings"
+      onClose={onClose}
+      foot={
+        <>
+          {!folder.readOnly && lib.folders.length > 1 && (
+            <button class="ab-btn danger" onClick={del}>
+              Delete folder
+            </button>
+          )}
+          <button class="ab-btn ghost" onClick={exportIt}>
+            Export
+          </button>
+          <span class="spacer" />
+          <button class="ab-btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button class="ab-btn" onClick={save}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <label class="lbl">
+        Name
+        <input class="input" value={f.name} readOnly={folder.readOnly} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} />
+      </label>
       <h3>When shortcuts fire</h3>
       {TRIGGERS.map(([v, label, help]) => (
-        <label class="check"><input type="radio" name="trigger" checked={(f.trigger || 'start') === v} onChange={() => setF({ ...f, trigger: v })} /><span><strong>{label}</strong><br /><span class="muted small">{help}</span></span></label>
+        <label class="check">
+          <input type="radio" name="trigger" checked={(f.trigger || 'start') === v} onChange={() => setF({ ...f, trigger: v })} />
+          <span>
+            <strong>{label}</strong>
+            <br />
+            <span class="muted small">{help}</span>
+          </span>
+        </label>
       ))}
       <h3>Options</h3>
-      <label class="check"><input type="checkbox" checked={!!f.caseSensitive} onChange={(e) => setF({ ...f, caseSensitive: e.currentTarget.checked })} /><span>Match case exactly<br /><span class="muted small">Off by default, so /TY and /ty both fire. Use {'{snippet: trigger}'} to react to how it was typed.</span></span></label>
-      <label class="check"><input type="checkbox" checked={!!f.outsideTextBoxes} onChange={(e) => setF({ ...f, outsideTextBoxes: e.currentTarget.checked })} /><span>Enable outside text boxes (browser)<br /><span class="muted small">Snippets that start with {'{click}'} can run from the assistant or the right-click menu without a text box.</span></span></label>
-      <label class="check"><input type="checkbox" checked={!f.disabled} onChange={(e) => setF({ ...f, disabled: !e.currentTarget.checked })} /><span>Shortcuts in this folder are on</span></label>
-      {folder.subscriptionId && <p class="pill"><span class="led" />Part of a shared library{folder.readOnly ? ', read only' : ''}</p>}
+      <label class="check">
+        <input type="checkbox" checked={!!f.caseSensitive} onChange={(e) => setF({ ...f, caseSensitive: e.currentTarget.checked })} />
+        <span>
+          Match case exactly
+          <br />
+          <span class="muted small">
+            Off by default, so /TY and /ty both fire. Use {'{snippet: trigger}'} to react to how it was typed.
+          </span>
+        </span>
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={!!f.outsideTextBoxes} onChange={(e) => setF({ ...f, outsideTextBoxes: e.currentTarget.checked })} />
+        <span>
+          Enable outside text boxes (browser)
+          <br />
+          <span class="muted small">
+            Snippets that start with {'{click}'} can run from the assistant or the right-click menu without a text box.
+          </span>
+        </span>
+      </label>
+      <label class="check">
+        <input type="checkbox" checked={!f.disabled} onChange={(e) => setF({ ...f, disabled: !e.currentTarget.checked })} />
+        <span>Shortcuts in this folder are on</span>
+      </label>
+      {folder.subscriptionId && (
+        <p class="pill">
+          <span class="led" />
+          Part of a shared library{folder.readOnly ? ', read only' : ''}
+        </p>
+      )}
     </Modal>
   );
 }
@@ -55,22 +125,53 @@ export function SnippetsPage({ lib, update, route, toast }) {
   const newSnippet = (folderId) => {
     const fid = folderId || snippet?.folderId || folderSel || folders.find((f) => !f.readOnly)?.id;
     const target = lib.folders.find((f) => f.id === fid && !f.readOnly) || lib.folders.find((f) => !f.readOnly);
-    if (!target) { toast('Create a folder first'); return; }
+    if (!target) {
+      toast('Create a folder first');
+      return;
+    }
     const id = uid('s_');
-    update((l) => saveSnippet(l, { id, folderId: target.id, name: 'New snippet', shortcut: '', content: '', rich: false }), { immediate: true });
+    update((l) => saveSnippet(l, { id, folderId: target.id, name: 'New snippet', shortcut: '', content: '', rich: false }), {
+      immediate: true,
+    });
     go('snippets', target.id, id);
   };
   const newFolder = () => {
     const name = prompt('Folder name', 'New folder');
     if (!name) return;
     const id = uid('f_');
-    update((l) => { l.folders.push({ id, name, trigger: 'start', caseSensitive: false, disabled: false, order: l.folders.length, created: Date.now(), updated: Date.now() }); }, { immediate: true });
+    update(
+      (l) => {
+        l.folders.push({
+          id,
+          name,
+          trigger: 'start',
+          caseSensitive: false,
+          disabled: false,
+          order: l.folders.length,
+          created: Date.now(),
+          updated: Date.now(),
+        });
+      },
+      { immediate: true },
+    );
     go('snippets', id);
   };
   const duplicate = () => {
     const id = uid('s_');
     const target = lib.folders.find((f) => f.id === snippet.folderId && !f.readOnly) || lib.folders.find((f) => !f.readOnly);
-    update((l) => saveSnippet(l, { ...snippet, id, folderId: target.id, name: snippet.name + ' (copy)', shortcut: snippet.shortcut ? snippet.shortcut + '2' : '', history: [], comments: [] }), { immediate: true });
+    update(
+      (l) =>
+        saveSnippet(l, {
+          ...snippet,
+          id,
+          folderId: target.id,
+          name: snippet.name + ' (copy)',
+          shortcut: snippet.shortcut ? snippet.shortcut + '2' : '',
+          history: [],
+          comments: [],
+        }),
+      { immediate: true },
+    );
     go('snippets', target.id, id);
     toast('Snippet duplicated');
   };
@@ -80,10 +181,21 @@ export function SnippetsPage({ lib, update, route, toast }) {
     go('snippets', snippet.folderId);
     toast('Snippet deleted');
   };
-  const toggle = (id) => { const n = new Set(closed); n.has(id) ? n.delete(id) : n.add(id); setClosed(n); };
+  const toggle = (id) => {
+    const n = new Set(closed);
+    n.has(id) ? n.delete(id) : n.add(id);
+    setClosed(n);
+  };
   const row = (s) => (
-    <div class={'snip-row' + (s.id === snippetId ? ' active' : '') + (s.disabled ? ' disabled' : '')} onClick={() => go('snippets', s.folderId, s.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && go('snippets', s.folderId, s.id)}>
-      <span class="nm">{s.name || 'Untitled snippet'}</span><span class="sc">{s.shortcut}</span>
+    <div
+      class={'snip-row' + (s.id === snippetId ? ' active' : '') + (s.disabled ? ' disabled' : '')}
+      onClick={() => go('snippets', s.folderId, s.id)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => e.key === 'Enter' && go('snippets', s.folderId, s.id)}
+    >
+      <span class="nm">{s.name || 'Untitled snippet'}</span>
+      <span class="sc">{s.shortcut}</span>
       {conflicts.has(s.id) && <span class="conflict">Shortcut clash</span>}
     </div>
   );
@@ -92,44 +204,103 @@ export function SnippetsPage({ lib, update, route, toast }) {
     <div class="workspace">
       <aside class="tree" aria-label="Folders and snippets">
         <div class="tree-head">
-          <input class="search" type="search" placeholder="Search snippets" aria-label="Search snippets" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+          <input
+            class="search"
+            type="search"
+            placeholder="Search snippets"
+            aria-label="Search snippets"
+            value={q}
+            onInput={(e) => setQ(e.currentTarget.value)}
+          />
           <div class="row">
-            <button class="ab-btn small" onClick={() => newSnippet()}>New snippet</button>
-            <button class="ab-btn small ghost" onClick={newFolder}>New folder</button>
-            <button class="ab-btn small ghost" onClick={() => importFromFile(update, toast)} title="Import snippets from a JSON file">Import</button>
+            <button class="ab-btn small" onClick={() => newSnippet()}>
+              New snippet
+            </button>
+            <button class="ab-btn small ghost" onClick={newFolder}>
+              New folder
+            </button>
+            <button class="ab-btn small ghost" onClick={() => importFromFile(update, toast)} title="Import snippets from a JSON file">
+              Import
+            </button>
           </div>
         </div>
         <div class="tree-body">
           {results ? (
-            results.length ? results.map((r) => row(r.snippet)) : <p class="muted small" style="padding:10px">No snippets match.</p>
-          ) : folders.map((f) => {
-            const items = lib.snippets.filter((s) => s.folderId === f.id).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-            const open = !closed.has(f.id);
-            return (
-              <div>
-                <div class={'folder-row' + (open ? ' open' : '')} onClick={() => toggle(f.id)}>
-                  <span class="caret" aria-hidden="true">›</span>
-                  <span>{f.name}</span>
-                  {f.subscriptionId && <span class="tag">Shared</span>}
-                  {f.disabled && <span class="tag">Off</span>}
-                  <span class="count">{items.length}</span>
-                  <button class="gear" title="Folder settings" aria-label={`Settings for ${f.name}`} onClick={(e) => { e.stopPropagation(); setFolderDlg(f); }}>⋯</button>
+            results.length ? (
+              results.map((r) => row(r.snippet))
+            ) : (
+              <p class="muted small" style="padding:10px">
+                No snippets match.
+              </p>
+            )
+          ) : (
+            folders.map((f) => {
+              const items = lib.snippets.filter((s) => s.folderId === f.id).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+              const open = !closed.has(f.id);
+              return (
+                <div>
+                  <div class={'folder-row' + (open ? ' open' : '')} onClick={() => toggle(f.id)}>
+                    <span class="caret" aria-hidden="true">
+                      ›
+                    </span>
+                    <span>{f.name}</span>
+                    {f.subscriptionId && <span class="tag">Shared</span>}
+                    {f.disabled && <span class="tag">Off</span>}
+                    <span class="count">{items.length}</span>
+                    <button
+                      class="gear"
+                      title="Folder settings"
+                      aria-label={`Settings for ${f.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setFolderDlg(f);
+                      }}
+                    >
+                      ⋯
+                    </button>
+                  </div>
+                  {open && items.map(row)}
+                  {open && !items.length && !f.readOnly && (
+                    <button class="ab-linkbtn" style="margin:2px 0 8px 28px" onClick={() => newSnippet(f.id)}>
+                      Add a snippet
+                    </button>
+                  )}
                 </div>
-                {open && items.map(row)}
-                {open && !items.length && !f.readOnly && <button class="ab-linkbtn" style="margin:2px 0 8px 28px" onClick={() => newSnippet(f.id)}>Add a snippet</button>}
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </aside>
       {snippet ? (
-        <Editor key={snippet.id} lib={lib} update={update} snippet={snippet} conflicts={conflicts} toast={toast} onDelete={del} onDuplicate={duplicate} />
+        <Editor
+          key={snippet.id}
+          lib={lib}
+          update={update}
+          snippet={snippet}
+          conflicts={conflicts}
+          toast={toast}
+          onDelete={del}
+          onDuplicate={duplicate}
+        />
       ) : (
-        <div class="main"><div class="empty">
-          <h2>{lib.snippets.length ? 'Pick a snippet to edit' : 'Make your first snippet'}</h2>
-          <p class="muted">{lib.snippets.length ? 'Or make a new one. ' : 'Text you type often, saved with a short shortcut. '}Tip: press {getPlatform().os === 'mac' ? 'Cmd' : 'Ctrl'} + Shift + {getPlatform().kind === 'extension' ? 'Space in the browser' : '/ in any app'} to search your snippets.</p>
-          <div class="row"><button class="ab-btn" onClick={() => newSnippet()}>New snippet</button><button class="ab-btn ghost" onClick={() => importFromFile(update, toast)}>Import from a file</button></div>
-        </div></div>
+        <div class="main">
+          <div class="empty">
+            <h2>{lib.snippets.length ? 'Pick a snippet to edit' : 'Make your first snippet'}</h2>
+            <p class="muted">
+              {lib.snippets.length ? 'Or make a new one. ' : 'Text you type often, saved with a short shortcut. '}Tip: press{' '}
+              {getPlatform().os === 'mac' ? 'Cmd' : 'Ctrl'} + Shift +{' '}
+              {getPlatform().kind === 'extension' ? 'Space in the browser' : '/ in any app'} to search your snippets.
+            </p>
+            <div class="row">
+              <button class="ab-btn" onClick={() => newSnippet()}>
+                New snippet
+              </button>
+              <button class="ab-btn ghost" onClick={() => importFromFile(update, toast)}>
+                Import from a file
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {folderDlg && <FolderDialog lib={lib} folder={folderDlg} update={update} toast={toast} onClose={() => setFolderDlg(null)} />}
     </div>

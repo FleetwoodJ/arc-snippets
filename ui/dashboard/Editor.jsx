@@ -18,11 +18,21 @@ function highlight(text) {
   let i = 0;
   while (i < text.length) {
     const j = text.indexOf('{', i);
-    if (j < 0) { out += escapeHtml(text.slice(i)); break; }
-    if (j > 0 && text[j - 1] === '\\') { out += escapeHtml(text.slice(i, j + 1)); i = j + 1; continue; }
+    if (j < 0) {
+      out += escapeHtml(text.slice(i));
+      break;
+    }
+    if (j > 0 && text[j - 1] === '\\') {
+      out += escapeHtml(text.slice(i, j + 1));
+      i = j + 1;
+      continue;
+    }
     out += escapeHtml(text.slice(i, j));
     const end = findCommandEnd(text, j);
-    if (end < 0) { out += escapeHtml(text.slice(j)); break; }
+    if (end < 0) {
+      out += escapeHtml(text.slice(j));
+      break;
+    }
     const cmd = text.slice(j, end);
     const cls = FORM_CMDS.test(cmd) ? 'cmd cmd-form' : RULE_CMDS.test(cmd) ? 'cmd cmd-rule' : 'cmd';
     out += `<span class="${cls}">${escapeHtml(cmd)}</span>`;
@@ -34,7 +44,11 @@ function highlight(text) {
 function CodeEditor({ value, onChange, textareaRef, readOnly }) {
   const preRef = useRef();
   const html = useMemo(() => highlight(value), [value]);
-  const sync = (e) => { if (preRef.current) { preRef.current.scrollTop = e.currentTarget.scrollTop; } };
+  const sync = (e) => {
+    if (preRef.current) {
+      preRef.current.scrollTop = e.currentTarget.scrollTop;
+    }
+  };
   const onKeyDown = (e) => {
     if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
@@ -44,7 +58,16 @@ function CodeEditor({ value, onChange, textareaRef, readOnly }) {
   return (
     <div class="code">
       <pre ref={preRef} aria-hidden="true" dangerouslySetInnerHTML={{ __html: html }} />
-      <textarea ref={textareaRef} value={value} readOnly={readOnly} spellcheck={false} aria-label="Snippet text" onInput={(e) => onChange(e.currentTarget.value)} onScroll={sync} onKeyDown={onKeyDown} />
+      <textarea
+        ref={textareaRef}
+        value={value}
+        readOnly={readOnly}
+        spellcheck={false}
+        aria-label="Snippet text"
+        onInput={(e) => onChange(e.currentTarget.value)}
+        onScroll={sync}
+        onKeyDown={onKeyDown}
+      />
     </div>
   );
 }
@@ -52,10 +75,19 @@ function CodeEditor({ value, onChange, textareaRef, readOnly }) {
 function RichEditor({ value, onChange, editorRef, readOnly }) {
   const last = useRef(value);
   useEffect(() => {
-    if (editorRef.current && value !== last.current) { editorRef.current.innerHTML = sanitizeHtml(value); last.current = value; }
+    if (editorRef.current && value !== last.current) {
+      editorRef.current.innerHTML = sanitizeHtml(value);
+      last.current = value;
+    }
   }, [value]);
-  useEffect(() => { if (editorRef.current) editorRef.current.innerHTML = sanitizeHtml(value); }, []);
-  const emit = () => { const h = editorRef.current.innerHTML; last.current = h; onChange(h); };
+  useEffect(() => {
+    if (editorRef.current) editorRef.current.innerHTML = sanitizeHtml(value);
+  }, []);
+  const emit = () => {
+    const h = editorRef.current.innerHTML;
+    last.current = h;
+    onChange(h);
+  };
   const onPaste = (e) => {
     const html = e.clipboardData.getData('text/html');
     if (html) {
@@ -63,7 +95,19 @@ function RichEditor({ value, onChange, editorRef, readOnly }) {
       document.execCommand('insertHTML', false, sanitizeHtml(html));
     }
   };
-  return <div ref={editorRef} class="rich-edit ab-user-content" contentEditable={!readOnly} onInput={emit} onBlur={emit} onPaste={onPaste} role="textbox" aria-multiline="true" aria-label="Snippet text" />;
+  return (
+    <div
+      ref={editorRef}
+      class="rich-edit ab-user-content"
+      contentEditable={!readOnly}
+      onInput={emit}
+      onBlur={emit}
+      onPaste={onPaste}
+      role="textbox"
+      aria-multiline="true"
+      aria-label="Snippet text"
+    />
+  );
 }
 
 // A small dropdown that closes when you click elsewhere or press Escape.
@@ -72,11 +116,18 @@ function useDropdown() {
   const ref = useRef();
   useEffect(() => {
     if (!open) return undefined;
-    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const close = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const esc = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
   }, [open]);
   return [open, setOpen, ref];
 }
@@ -85,14 +136,29 @@ function InsertMenu({ onPick }) {
   const [open, setOpen, ref] = useDropdown();
   return (
     <div class="menu-wrap" ref={ref}>
-      <button type="button" class={'tb' + (open ? ' on' : '')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><span class="plus" aria-hidden="true">+</span>Insert command <span class="chev" aria-hidden="true" /></button>
+      <button type="button" class={'tb' + (open ? ' on' : '')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span class="plus" aria-hidden="true">
+          +
+        </span>
+        Insert command <span class="chev" aria-hidden="true" />
+      </button>
       {open && (
         <div class="menu wide" role="menu">
           {COMMAND_GROUPS.map((g) => (
             <div class="menu-group">
               <div class="menu-head">{g.label}</div>
               {COMMANDS.filter((c) => c.group === g.id).map((c) => (
-                <button type="button" role="menuitem" onClick={() => { setOpen(false); onPick(c); }}><strong>{c.label}</strong><span>{c.desc}</span></button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    onPick(c);
+                  }}
+                >
+                  <strong>{c.label}</strong>
+                  <span>{c.desc}</span>
+                </button>
               ))}
             </div>
           ))}
@@ -106,10 +172,31 @@ function MoreMenu({ items }) {
   const [open, setOpen, ref] = useDropdown();
   return (
     <div class="menu-wrap" ref={ref}>
-      <button type="button" class="ab-btn small ghost icon-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
+      <button
+        type="button"
+        class="ab-btn small ghost icon-btn"
+        aria-label="More actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        ⋯
+      </button>
       {open && (
         <div class="menu right" role="menu">
-          {items.filter(Boolean).map(([label, fn, danger]) => <button type="button" role="menuitem" class={danger ? 'danger' : ''} onClick={() => { setOpen(false); fn(); }}><strong>{label}</strong></button>)}
+          {items.filter(Boolean).map(([label, fn, danger]) => (
+            <button
+              type="button"
+              role="menuitem"
+              class={danger ? 'danger' : ''}
+              onClick={() => {
+                setOpen(false);
+                fn();
+              }}
+            >
+              <strong>{label}</strong>
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -117,26 +204,69 @@ function MoreMenu({ items }) {
 }
 
 function CommandDialog({ def, onInsert, onClose }) {
-  const [vals, setVals] = useState(() => Object.fromEntries(def.fields.filter((f) => f.default !== undefined).map((f) => [f.key, f.default])));
+  const [vals, setVals] = useState(() =>
+    Object.fromEntries(def.fields.filter((f) => f.default !== undefined).map((f) => [f.key, f.default])),
+  );
   const text = buildCommand(def, vals);
   const set = (k, v) => setVals({ ...vals, [k]: v });
   return (
-    <Modal title={def.label} onClose={onClose} foot={<><span class="spacer" /><button class="ab-btn ghost" onClick={onClose}>Cancel</button><button class="ab-btn" onClick={() => onInsert(text)}>Insert</button></>}>
+    <Modal
+      title={def.label}
+      onClose={onClose}
+      foot={
+        <>
+          <span class="spacer" />
+          <button class="ab-btn ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button class="ab-btn" onClick={() => onInsert(text)}>
+            Insert
+          </button>
+        </>
+      }
+    >
       <p class="muted">{def.desc}</p>
       <div class="form-grid" style="grid-template-columns:1fr">
         {def.fields.map((f) => (
           <label class="lbl">
             {f.label}
             {f.type === 'bool' ? (
-              <span class="check"><input type="checkbox" checked={vals[f.key] === 'yes' || vals[f.key] === true} onChange={(e) => set(f.key, e.currentTarget.checked ? 'yes' : 'no')} /> <span>{f.help || 'Yes'}</span></span>
+              <span class="check">
+                <input
+                  type="checkbox"
+                  checked={vals[f.key] === 'yes' || vals[f.key] === true}
+                  onChange={(e) => set(f.key, e.currentTarget.checked ? 'yes' : 'no')}
+                />{' '}
+                <span>{f.help || 'Yes'}</span>
+              </span>
             ) : f.type === 'select' ? (
-              <select class="select" value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.currentTarget.value)}>{f.options.map((o) => <option value={o}>{o || 'None'}</option>)}</select>
+              <select class="select" value={vals[f.key] ?? ''} onChange={(e) => set(f.key, e.currentTarget.value)}>
+                {f.options.map((o) => (
+                  <option value={o}>{o || 'None'}</option>
+                ))}
+              </select>
             ) : f.type === 'list' || f.type === 'textarea' ? (
-              <textarea class={'input' + (f.formula ? ' mono' : '')} rows={4} value={vals[f.key] ?? ''} placeholder={f.placeholder} onInput={(e) => set(f.key, e.currentTarget.value)} />
+              <textarea
+                class={'input' + (f.formula ? ' mono' : '')}
+                rows={4}
+                value={vals[f.key] ?? ''}
+                placeholder={f.placeholder}
+                onInput={(e) => set(f.key, e.currentTarget.value)}
+              />
             ) : (
-              <input class={'input' + (f.formula ? ' mono' : '')} type={f.type === 'number' ? 'number' : 'text'} value={vals[f.key] ?? ''} placeholder={f.placeholder} onInput={(e) => set(f.key, e.currentTarget.value)} />
+              <input
+                class={'input' + (f.formula ? ' mono' : '')}
+                type={f.type === 'number' ? 'number' : 'text'}
+                value={vals[f.key] ?? ''}
+                placeholder={f.placeholder}
+                onInput={(e) => set(f.key, e.currentTarget.value)}
+              />
             )}
-            {f.help && f.type !== 'bool' && <span class="small muted" style="font-weight:400">{f.help}</span>}
+            {f.help && f.type !== 'bool' && (
+              <span class="small muted" style="font-weight:400">
+                {f.help}
+              </span>
+            )}
           </label>
         ))}
       </div>
@@ -150,10 +280,20 @@ function HistoryDialog({ snippet, onRestore, onClose }) {
   const items = snippet.history || [];
   return (
     <Modal title="Change history" wide onClose={onClose}>
-      {items.length === 0 && <p class="muted">No earlier versions yet. A version is kept each time you change this snippet, up to the last 50.</p>}
+      {items.length === 0 && (
+        <p class="muted">No earlier versions yet. A version is kept each time you change this snippet, up to the last 50.</p>
+      )}
       {items.map((h) => (
         <div class="history-item">
-          <div class="row"><strong>{new Date(h.at).toLocaleString()}</strong>{h.author && <span class="muted">by {h.author}</span>}<span style="flex:1" /><span class="mono muted">{h.shortcut}</span><button class="ab-btn small ghost" onClick={() => onRestore(h)}>Restore this version</button></div>
+          <div class="row">
+            <strong>{new Date(h.at).toLocaleString()}</strong>
+            {h.author && <span class="muted">by {h.author}</span>}
+            <span style="flex:1" />
+            <span class="mono muted">{h.shortcut}</span>
+            <button class="ab-btn small ghost" onClick={() => onRestore(h)}>
+              Restore this version
+            </button>
+          </div>
           <pre class="block">{h.rich ? stripHtml(h.content) : h.content}</pre>
         </div>
       ))}
@@ -164,11 +304,43 @@ function HistoryDialog({ snippet, onRestore, onClose }) {
 function CommentsDialog({ snippet, author, onAdd, onClose }) {
   const [text, setText] = useState('');
   return (
-    <Modal title="Comments" onClose={onClose} foot={<><span class="spacer" /><button class="ab-btn" disabled={!text.trim()} onClick={() => { onAdd(text.trim()); setText(''); }}>Add comment</button></>}>
+    <Modal
+      title="Comments"
+      onClose={onClose}
+      foot={
+        <>
+          <span class="spacer" />
+          <button
+            class="ab-btn"
+            disabled={!text.trim()}
+            onClick={() => {
+              onAdd(text.trim());
+              setText('');
+            }}
+          >
+            Add comment
+          </button>
+        </>
+      }
+    >
       <p class="muted small">Comments travel with the snippet, so everyone using a shared folder sees them.</p>
       {(snippet.comments || []).length === 0 && <p class="muted">No comments yet.</p>}
-      {(snippet.comments || []).map((c) => <div class="comment"><div class="small"><strong>{c.author || 'Someone'}</strong> <span class="muted">{new Date(c.at).toLocaleString()}</span></div><div style="white-space:pre-wrap">{c.text}</div></div>)}
-      <textarea class="input" rows={3} style="width:100%;margin-top:10px" placeholder={`Comment as ${author || 'you'}`} value={text} onInput={(e) => setText(e.currentTarget.value)} />
+      {(snippet.comments || []).map((c) => (
+        <div class="comment">
+          <div class="small">
+            <strong>{c.author || 'Someone'}</strong> <span class="muted">{new Date(c.at).toLocaleString()}</span>
+          </div>
+          <div style="white-space:pre-wrap">{c.text}</div>
+        </div>
+      ))}
+      <textarea
+        class="input"
+        rows={3}
+        style="width:100%;margin-top:10px"
+        placeholder={`Comment as ${author || 'you'}`}
+        value={text}
+        onInput={(e) => setText(e.currentTarget.value)}
+      />
     </Modal>
   );
 }
@@ -180,23 +352,75 @@ function AiDialog({ lib, onUse, onClose, toast }) {
   const [err, setErr] = useState('');
   const hasKey = !!getPlatform().aiComplete && !!lib.settings.ai?.hasKey;
   const run = async () => {
-    setBusy(true); setErr('');
+    setBusy(true);
+    setErr('');
     try {
       const text = await getPlatform().aiComplete({ settings: lib.settings.ai, system: aiSystemPrompt(), prompt });
       setDraft(text.replace(/^```[a-z]*\n?|```$/g, '').trim());
-    } catch (e) { setErr(e.message || String(e)); }
+    } catch (e) {
+      setErr(e.message || String(e));
+    }
     setBusy(false);
   };
   return (
-    <Modal title="Draft a template with AI" wide onClose={onClose} foot={<><span class="spacer" /><button class="ab-btn ghost" onClick={onClose}>Close</button>{draft && <button class="ab-btn" onClick={() => onUse(draft)}>Use this draft</button>}</>}>
+    <Modal
+      title="Draft a template with AI"
+      wide
+      onClose={onClose}
+      foot={
+        <>
+          <span class="spacer" />
+          <button class="ab-btn ghost" onClick={onClose}>
+            Close
+          </button>
+          {draft && (
+            <button class="ab-btn" onClick={() => onUse(draft)}>
+              Use this draft
+            </button>
+          )}
+        </>
+      }
+    >
       {!hasKey && <p class="warn">Add your Anthropic API key in Settings first. It stays on this device.</p>}
-      <p class="muted">Describe the message and the details that change each time. The draft uses form fields, menus, dates and rules for you.</p>
-      <textarea class="input" rows={4} style="width:100%" placeholder="A reply to a customer whose laptop repair is delayed, with a menu for the reason, the new date, and an optional discount line" value={prompt} onInput={(e) => setPrompt(e.currentTarget.value)} />
-      <div class="row" style="margin:10px 0"><button class="ab-btn" disabled={!prompt.trim() || busy || !hasKey} onClick={run}>{busy ? 'Drafting…' : draft ? 'Draft again' : 'Draft template'}</button>{err && <span class="warn">{err}</span>}</div>
+      <p class="muted">
+        Describe the message and the details that change each time. The draft uses form fields, menus, dates and rules for you.
+      </p>
+      <textarea
+        class="input"
+        rows={4}
+        style="width:100%"
+        placeholder="A reply to a customer whose laptop repair is delayed, with a menu for the reason, the new date, and an optional discount line"
+        value={prompt}
+        onInput={(e) => setPrompt(e.currentTarget.value)}
+      />
+      <div class="row" style="margin:10px 0">
+        <button class="ab-btn" disabled={!prompt.trim() || busy || !hasKey} onClick={run}>
+          {busy ? 'Drafting…' : draft ? 'Draft again' : 'Draft template'}
+        </button>
+        {err && <span class="warn">{err}</span>}
+      </div>
       {draft && (
         <div class="split" style="border:1px solid var(--line);border-radius:10px;min-height:280px">
-          <div class="pane"><div class="pane-head">Template</div><div class="pane-body"><CodeEditor value={draft} onChange={setDraft} /></div></div>
-          <div class="pane preview-pane"><div class="pane-head">Preview</div><div class="pane-body"><FormView key={draft} snippet={{ name: 'Draft', content: draft }} library={lib} env={buildEnv(lib, getPlatform(), { clipboard: '' })} showHead={false} showFoot={false} autoFocus={false} /></div></div>
+          <div class="pane">
+            <div class="pane-head">Template</div>
+            <div class="pane-body">
+              <CodeEditor value={draft} onChange={setDraft} />
+            </div>
+          </div>
+          <div class="pane preview-pane">
+            <div class="pane-head">Preview</div>
+            <div class="pane-body">
+              <FormView
+                key={draft}
+                snippet={{ name: 'Draft', content: draft }}
+                library={lib}
+                env={buildEnv(lib, getPlatform(), { clipboard: '' })}
+                showHead={false}
+                showFoot={false}
+                autoFocus={false}
+              />
+            </div>
+          </div>
         </div>
       )}
     </Modal>
@@ -215,7 +439,11 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
   const saveTimer = useRef();
   const savedSel = useRef(null);
 
-  useEffect(() => { setDraft(snippet); stateRef.current = newState(); setPreviewKey((k) => k + 1); }, [snippet.id]);
+  useEffect(() => {
+    setDraft(snippet);
+    stateRef.current = newState();
+    setPreviewKey((k) => k + 1);
+  }, [snippet.id]);
   useEffect(() => () => clearTimeout(saveTimer.current), []);
 
   const commit = (next) => {
@@ -223,7 +451,9 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => update((l) => saveFns.save(l, next, lib.profile?.name)), 500);
   };
-  const set = (patch) => { if (!readOnly) commit({ ...draft, ...patch }); };
+  const set = (patch) => {
+    if (!readOnly) commit({ ...draft, ...patch });
+  };
 
   const insertText = (text) => {
     if (readOnly) return;
@@ -231,22 +461,29 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
       const el = richRef.current;
       el.focus();
       const sel = window.getSelection();
-      if (savedSel.current) { sel.removeAllRanges(); sel.addRange(savedSel.current); }
+      if (savedSel.current) {
+        sel.removeAllRanges();
+        sel.addRange(savedSel.current);
+      }
       document.execCommand('insertText', false, text);
       set({ content: el.innerHTML });
     } else {
       const ta = taRef.current;
       ta.focus();
-      if (savedSel.current && typeof savedSel.current.start === 'number') ta.setSelectionRange(savedSel.current.start, savedSel.current.end);
+      if (savedSel.current && typeof savedSel.current.start === 'number')
+        ta.setSelectionRange(savedSel.current.start, savedSel.current.end);
       if (!document.execCommand('insertText', false, text)) {
-        const s = ta.selectionStart, e = ta.selectionEnd;
+        const s = ta.selectionStart,
+          e = ta.selectionEnd;
         set({ content: draft.content.slice(0, s) + text + draft.content.slice(e) });
       }
     }
   };
   const rememberSelection = () => {
-    if (draft.rich) { const sel = window.getSelection(); if (sel.rangeCount && richRef.current?.contains(sel.anchorNode)) savedSel.current = sel.getRangeAt(0).cloneRange(); }
-    else if (taRef.current) savedSel.current = { start: taRef.current.selectionStart, end: taRef.current.selectionEnd };
+    if (draft.rich) {
+      const sel = window.getSelection();
+      if (sel.rangeCount && richRef.current?.contains(sel.anchorNode)) savedSel.current = sel.getRangeAt(0).cloneRange();
+    } else if (taRef.current) savedSel.current = { start: taRef.current.selectionStart, end: taRef.current.selectionEnd };
   };
 
   const toggleRich = () => {
@@ -257,98 +494,268 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
       set({ rich: true, content: escapeHtml(draft.content).replace(/\n/g, '<br>') });
     }
   };
-  const fmt = (cmd, arg) => { richRef.current?.focus(); document.execCommand(cmd, false, arg); set({ content: richRef.current.innerHTML }); };
-  const addLink = () => { const url = prompt('Link address'); if (url) fmt('createLink', url); };
+  const fmt = (cmd, arg) => {
+    richRef.current?.focus();
+    document.execCommand(cmd, false, arg);
+    set({ content: richRef.current.innerHTML });
+  };
+  const addLink = () => {
+    const url = prompt('Link address');
+    if (url) fmt('createLink', url);
+  };
   const addImage = async () => {
     const choice = prompt('Image address (leave blank to choose a file)');
     if (choice) return fmt('insertImage', choice);
     const input = document.createElement('input');
-    input.type = 'file'; input.accept = 'image/*';
+    input.type = 'file';
+    input.accept = 'image/*';
     input.onchange = () => {
       const f = input.files[0];
       if (!f) return;
-      if (f.size > 1.5e6) { toast('Choose an image under 1.5 MB'); return; }
+      if (f.size > 1.5e6) {
+        toast('Choose an image under 1.5 MB');
+        return;
+      }
       const r = new FileReader();
       r.onload = () => fmt('insertImage', r.result);
       r.readAsDataURL(f);
     };
     input.click();
   };
-  const addTable = () => fmt('insertHTML', '<table><tr><th>Heading</th><th>Heading</th></tr><tr><td>Cell</td><td>Cell</td></tr></table><br>');
+  const addTable = () =>
+    fmt('insertHTML', '<table><tr><th>Heading</th><th>Heading</th></tr><tr><td>Cell</td><td>Cell</td></tr></table><br>');
 
   const conflict = conflicts.get(snippet.id);
-  const env = useMemo(() => buildEnv(lib, getPlatform(), { notify: toast }), [lib.settings.locale, lib.profile, lib.settings.packs, previewKey]);
+  const env = useMemo(
+    () => buildEnv(lib, getPlatform(), { notify: toast }),
+    [lib.settings.locale, lib.profile, lib.settings.packs, previewKey],
+  );
 
   return (
     <div class="editor">
       <div class="editor-top">
         <div class="editor-title">
-          <input class="name" value={draft.name} placeholder="Snippet name" aria-label="Snippet name" readOnly={readOnly} onInput={(e) => set({ name: e.currentTarget.value })} />
-          <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'history' })} title="Change history">History{draft.history?.length ? ` (${draft.history.length})` : ''}</button>
-          <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'comments' })}>Comments{draft.comments?.length ? ` (${draft.comments.length})` : ''}</button>
+          <input
+            class="name"
+            value={draft.name}
+            placeholder="Snippet name"
+            aria-label="Snippet name"
+            readOnly={readOnly}
+            onInput={(e) => set({ name: e.currentTarget.value })}
+          />
+          <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'history' })} title="Change history">
+            History{draft.history?.length ? ` (${draft.history.length})` : ''}
+          </button>
+          <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'comments' })}>
+            Comments{draft.comments?.length ? ` (${draft.comments.length})` : ''}
+          </button>
           <MoreMenu items={[['Duplicate', onDuplicate], !readOnly && ['Delete snippet', onDelete, true]]} />
         </div>
         <div class="editor-meta">
-          <label class="lbl">Shortcut<input class="input mono" style="width:180px" value={draft.shortcut} placeholder="/shortcut" readOnly={readOnly} onInput={(e) => set({ shortcut: e.currentTarget.value.replace(/\s/g, '') })} /></label>
-          <label class="lbl">Folder
+          <label class="lbl">
+            Shortcut
+            <input
+              class="input mono"
+              style="width:180px"
+              value={draft.shortcut}
+              placeholder="/shortcut"
+              readOnly={readOnly}
+              onInput={(e) => set({ shortcut: e.currentTarget.value.replace(/\s/g, '') })}
+            />
+          </label>
+          <label class="lbl">
+            Folder
             <select class="select" value={draft.folderId} disabled={readOnly} onChange={(e) => set({ folderId: e.currentTarget.value })}>
-              {lib.folders.filter((f) => !f.readOnly || f.id === draft.folderId).map((f) => <option value={f.id}>{f.name}</option>)}
+              {lib.folders
+                .filter((f) => !f.readOnly || f.id === draft.folderId)
+                .map((f) => (
+                  <option value={f.id}>{f.name}</option>
+                ))}
             </select>
           </label>
-          <label class={'ab-toggle field-toggle' + (draft.disabled ? '' : ' on')}><input type="checkbox" checked={!draft.disabled} disabled={readOnly} onChange={(e) => set({ disabled: !e.currentTarget.checked })} /><span class="ab-switch" aria-hidden="true" />{draft.disabled ? 'Shortcut off' : 'Shortcut on'}</label>
-          {conflict && <span class="warn field-note">Clashes with {conflict.map((c) => c.shortcut).join(', ')}. Shortcuts must be unique and not the start of another.</span>}
-          {readOnly && <span class="pill field-note"><span class="led off" />Shared with you as viewer, read only</span>}
+          <label class={'ab-toggle field-toggle' + (draft.disabled ? '' : ' on')}>
+            <input
+              type="checkbox"
+              checked={!draft.disabled}
+              disabled={readOnly}
+              onChange={(e) => set({ disabled: !e.currentTarget.checked })}
+            />
+            <span class="ab-switch" aria-hidden="true" />
+            {draft.disabled ? 'Shortcut off' : 'Shortcut on'}
+          </label>
+          {conflict && (
+            <span class="warn field-note">
+              Clashes with {conflict.map((c) => c.shortcut).join(', ')}. Shortcuts must be unique and not the start of another.
+            </span>
+          )}
+          {readOnly && (
+            <span class="pill field-note">
+              <span class="led off" />
+              Shared with you as viewer, read only
+            </span>
+          )}
         </div>
       </div>
       {!readOnly && (
         <div class="toolbar" onMouseDown={rememberSelection}>
-          <InsertMenu onPick={(def) => { rememberSelection(); if (!def.fields.length) insertText(buildCommand(def, {})); else setDialog({ kind: 'cmd', def }); }} />
+          <InsertMenu
+            onPick={(def) => {
+              rememberSelection();
+              if (!def.fields.length) insertText(buildCommand(def, {}));
+              else setDialog({ kind: 'cmd', def });
+            }}
+          />
           <span class="sep" />
-          <button class={'tb' + (draft.rich ? ' on' : '')} onClick={toggleRich} title="Rich text keeps bold, links, lists, tables and images" aria-pressed={!!draft.rich}>Rich text</button>
-          {draft.rich && <>
-            <button class="tb" onClick={() => fmt('bold')} title="Bold"><b>B</b></button>
-            <button class="tb" onClick={() => fmt('italic')} title="Italic (in your snippet text)">I</button>
-            <button class="tb" onClick={() => fmt('underline')} title="Underline"><u>U</u></button>
-            <button class="tb" onClick={() => fmt('insertUnorderedList')}>List</button>
-            <button class="tb" onClick={() => fmt('insertOrderedList')}>1. List</button>
-            <button class="tb" onClick={addLink}>Link</button>
-            <button class="tb" onClick={addImage}>Image</button>
-            <button class="tb" onClick={addTable}>Table</button>
-            <button class="tb" onClick={() => fmt('removeFormat')}>Clear</button>
-          </>}
+          <button
+            class={'tb' + (draft.rich ? ' on' : '')}
+            onClick={toggleRich}
+            title="Rich text keeps bold, links, lists, tables and images"
+            aria-pressed={!!draft.rich}
+          >
+            Rich text
+          </button>
+          {draft.rich && (
+            <>
+              <button class="tb" onClick={() => fmt('bold')} title="Bold">
+                <b>B</b>
+              </button>
+              <button class="tb" onClick={() => fmt('italic')} title="Italic (in your snippet text)">
+                I
+              </button>
+              <button class="tb" onClick={() => fmt('underline')} title="Underline">
+                <u>U</u>
+              </button>
+              <button class="tb" onClick={() => fmt('insertUnorderedList')}>
+                List
+              </button>
+              <button class="tb" onClick={() => fmt('insertOrderedList')}>
+                1. List
+              </button>
+              <button class="tb" onClick={addLink}>
+                Link
+              </button>
+              <button class="tb" onClick={addImage}>
+                Image
+              </button>
+              <button class="tb" onClick={addTable}>
+                Table
+              </button>
+              <button class="tb" onClick={() => fmt('removeFormat')}>
+                Clear
+              </button>
+            </>
+          )}
           <span style="flex:1" />
-          {getPlatform().aiComplete && lib.settings.ai?.hasKey && <button class="tb" onClick={() => setDialog({ kind: 'ai' })}>Draft with AI</button>}
+          {getPlatform().aiComplete && lib.settings.ai?.hasKey && (
+            <button class="tb" onClick={() => setDialog({ kind: 'ai' })}>
+              Draft with AI
+            </button>
+          )}
         </div>
       )}
       <div class="split">
         <div class="pane">
           <div class="pane-head">Snippet</div>
           <div class="pane-body">
-            {draft.rich
-              ? <RichEditor value={draft.content} editorRef={richRef} readOnly={readOnly} onChange={(c) => set({ content: c })} />
-              : <CodeEditor value={draft.content} textareaRef={taRef} readOnly={readOnly} onChange={(c) => set({ content: c })} />}
+            {draft.rich ? (
+              <RichEditor value={draft.content} editorRef={richRef} readOnly={readOnly} onChange={(c) => set({ content: c })} />
+            ) : (
+              <CodeEditor value={draft.content} textareaRef={taRef} readOnly={readOnly} onChange={(c) => set({ content: c })} />
+            )}
           </div>
         </div>
         <div class="pane preview-pane">
-          <div class="pane-head">Preview <span class="spacer" /><button class="ab-linkbtn pane-note" onClick={() => { stateRef.current = newState(); setPreviewKey((k) => k + 1); }}>Reset form</button></div>
+          <div class="pane-head">
+            Preview <span class="spacer" />
+            <button
+              class="ab-linkbtn pane-note"
+              onClick={() => {
+                stateRef.current = newState();
+                setPreviewKey((k) => k + 1);
+              }}
+            >
+              Reset form
+            </button>
+          </div>
           <div class="pane-body">
-            <FormView key={previewKey} snippet={draft} library={lib} env={env} trigger={draft.shortcut} state={stateRef.current} showHead={false} showHint={false} autoFocus={false}
+            <FormView
+              key={previewKey}
+              snippet={draft}
+              library={lib}
+              env={env}
+              trigger={draft.shortcut}
+              state={stateRef.current}
+              showHead={false}
+              showHint={false}
+              autoFocus={false}
               onInsert={(steps) => {
-                const text = steps.filter((s) => s.type === 'insert').map((s) => s.text).join('');
-                navigator.clipboard.writeText(text).then(() => toast('Copied the result to the clipboard'), () => toast('Could not copy'));
-              }} insertLabel="Copy result" />
+                const text = steps
+                  .filter((s) => s.type === 'insert')
+                  .map((s) => s.text)
+                  .join('');
+                navigator.clipboard.writeText(text).then(
+                  () => toast('Copied the result to the clipboard'),
+                  () => toast('Could not copy'),
+                );
+              }}
+              insertLabel="Copy result"
+            />
           </div>
         </div>
       </div>
-      {dialog?.kind === 'cmd' && <CommandDialog def={dialog.def} onClose={() => setDialog(null)} onInsert={(t) => { setDialog(null); setTimeout(() => insertText(t), 0); }} />}
-      {dialog?.kind === 'history' && <HistoryDialog snippet={draft} onClose={() => setDialog(null)} onRestore={(h) => { if (readOnly) return; commit({ ...draft, content: h.content, name: h.name, shortcut: h.shortcut, rich: !!h.rich }); setDialog(null); toast('Version restored'); }} />}
-      {dialog?.kind === 'comments' && <CommentsDialog snippet={draft} author={lib.profile?.name} onClose={() => setDialog(null)} onAdd={(text) => {
-        const comments = [...(draft.comments || []), { at: Date.now(), author: lib.profile?.name || '', text }];
-        const next = { ...draft, comments, updated: Date.now() };
-        setDraft(next);
-        update((l) => { const s = l.snippets.find((x) => x.id === draft.id); if (s) { s.comments = comments; s.updated = Date.now(); } });
-      }} />}
-      {dialog?.kind === 'ai' && <AiDialog lib={lib} toast={toast} onClose={() => setDialog(null)} onUse={(t) => { set({ content: draft.rich ? escapeHtml(t).replace(/\n/g, '<br>') : t }); setDialog(null); toast('Draft added. Check it in the preview.'); }} />}
+      {dialog?.kind === 'cmd' && (
+        <CommandDialog
+          def={dialog.def}
+          onClose={() => setDialog(null)}
+          onInsert={(t) => {
+            setDialog(null);
+            setTimeout(() => insertText(t), 0);
+          }}
+        />
+      )}
+      {dialog?.kind === 'history' && (
+        <HistoryDialog
+          snippet={draft}
+          onClose={() => setDialog(null)}
+          onRestore={(h) => {
+            if (readOnly) return;
+            commit({ ...draft, content: h.content, name: h.name, shortcut: h.shortcut, rich: !!h.rich });
+            setDialog(null);
+            toast('Version restored');
+          }}
+        />
+      )}
+      {dialog?.kind === 'comments' && (
+        <CommentsDialog
+          snippet={draft}
+          author={lib.profile?.name}
+          onClose={() => setDialog(null)}
+          onAdd={(text) => {
+            const comments = [...(draft.comments || []), { at: Date.now(), author: lib.profile?.name || '', text }];
+            const next = { ...draft, comments, updated: Date.now() };
+            setDraft(next);
+            update((l) => {
+              const s = l.snippets.find((x) => x.id === draft.id);
+              if (s) {
+                s.comments = comments;
+                s.updated = Date.now();
+              }
+            });
+          }}
+        />
+      )}
+      {dialog?.kind === 'ai' && (
+        <AiDialog
+          lib={lib}
+          toast={toast}
+          onClose={() => setDialog(null)}
+          onUse={(t) => {
+            set({ content: draft.rich ? escapeHtml(t).replace(/\n/g, '<br>') : t });
+            setDialog(null);
+            toast('Draft added. Check it in the preview.');
+          }}
+        />
+      )}
     </div>
   );
 }

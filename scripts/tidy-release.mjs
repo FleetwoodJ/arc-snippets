@@ -12,7 +12,11 @@ import { listPackage } from '@electron/asar';
 
 const dir = fileURLToPath(new URL('../release/', import.meta.url));
 let names = [];
-try { names = readdirSync(dir); } catch { process.exit(0); }
+try {
+  names = readdirSync(dir);
+} catch {
+  process.exit(0);
+}
 const unpacked = names.filter((n) => /^(mac(-arm64|-universal)?|.*-unpacked)$/.test(n));
 
 const ALLOWED = /^[\\/](build|node_modules)([\\/]|$)|^[\\/]package\.json$/;
@@ -41,4 +45,6 @@ if (problems.length) {
   console.error(`\nStopped: ${problems.join('; ')}.\nThe installers were deleted. Fix the build settings in package.json and build again.`);
   process.exit(1);
 }
-console.log(`Checked ${unpacked.length} packed apps: only the built app, with licences${unpacked.some((n) => !n.startsWith('mac')) ? ' and koffi for Windows' : ''}.`);
+console.log(
+  `Checked ${unpacked.length} packed apps: only the built app, with licences${unpacked.some((n) => !n.startsWith('mac')) ? ' and koffi for Windows' : ''}.`,
+);

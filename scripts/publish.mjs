@@ -23,18 +23,35 @@ const files = {
   [`Arc-Snippets-extension-${version}.zip`]: `Arc-Snippets-extension-${version}.zip`,
 };
 const missing = Object.keys(files).filter((f) => !existsSync(rel(f)));
-if (missing.length) { console.error(`Missing from release/: ${missing.join(', ')}. Run npm run dist:all first.`); process.exit(1); }
+if (missing.length) {
+  console.error(`Missing from release/: ${missing.join(', ')}. Run npm run dist:all first.`);
+  process.exit(1);
+}
 
 const i = process.argv.indexOf('--notes');
 const notesFile = i > -1 ? process.argv[i + 1] : null;
-if (notesFile && !existsSync(notesFile)) { console.error(`No notes file at ${notesFile}`); process.exit(1); }
+if (notesFile && !existsSync(notesFile)) {
+  console.error(`No notes file at ${notesFile}`);
+  process.exit(1);
+}
 
 const work = mkdtempSync(join(tmpdir(), 'arc-publish-'));
 try {
-  const upload = Object.entries(files).map(([from, to]) => { copyFileSync(rel(from), join(work, to)); return join(work, to); });
+  const upload = Object.entries(files).map(([from, to]) => {
+    copyFileSync(rel(from), join(work, to));
+    return join(work, to);
+  });
   const notes = notesFile || join(work, 'notes.md');
-  if (!notesFile) writeFileSync(notes, `Arc Snippets ${version}. Download the file for your computer below. The desktop app will offer this update itself.\n`);
-  execFileSync('gh', ['release', 'create', `v${version}`, '--repo', REPO, '--title', `Arc Snippets ${version}`, '--notes-file', notes, ...upload], { stdio: 'inherit' });
+  if (!notesFile)
+    writeFileSync(
+      notes,
+      `Arc Snippets ${version}. Download the file for your computer below. The desktop app will offer this update itself.\n`,
+    );
+  execFileSync(
+    'gh',
+    ['release', 'create', `v${version}`, '--repo', REPO, '--title', `Arc Snippets ${version}`, '--notes-file', notes, ...upload],
+    { stdio: 'inherit' },
+  );
   console.log(`Published https://github.com/${REPO}/releases/tag/v${version}`);
 } finally {
   rmSync(work, { recursive: true, force: true });

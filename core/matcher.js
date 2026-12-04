@@ -65,7 +65,8 @@ export function findConflicts(library) {
   for (const a of list) {
     for (const b of list) {
       if (a === b) continue;
-      const la = a.shortcut.toLowerCase(), lb = b.shortcut.toLowerCase();
+      const la = a.shortcut.toLowerCase(),
+        lb = b.shortcut.toLowerCase();
       const modeB = folders.get(b.folderId)?.trigger || 'start';
       if (la === lb || (lb.startsWith(la) && modeB !== 'both' && (folders.get(a.folderId)?.trigger || 'start') !== 'both')) {
         if (!out.has(a.id)) out.set(a.id, []);

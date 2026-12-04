@@ -34,8 +34,12 @@ function stripHtml(html) {
     .replace(/<li[^>]*>/gi, '• ')
     .replace(/<\/t[dh]>/gi, '\t')
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
-    ;
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
 }
 export { stripHtml, escapeHtml };
 
@@ -59,8 +63,12 @@ class RenderCtx {
       lookupVar: (name) => this.lookupLateVar(name),
     };
   }
-  locale() { return this.env.locale || this.opts.locale || 'en-GB'; }
-  emit(seg) { this.segments.push(seg); }
+  locale() {
+    return this.env.locale || this.opts.locale || 'en-GB';
+  }
+  emit(seg) {
+    this.segments.push(seg);
+  }
 
   lookupLateVar(name) {
     if (this.seed && this.seed.has(name)) return this.seed.get(name);
@@ -91,7 +99,9 @@ class RenderCtx {
       this.segments = saved;
     }
   }
-  isFieldCommand(n) { return n.name.startsWith('form'); }
+  isFieldCommand(n) {
+    return n.name.startsWith('form');
+  }
 
   // Setting values may contain nested commands. A setting that is a single {=formula} keeps its raw value.
   setting(node, key, scope, def) {
@@ -105,7 +115,10 @@ class RenderCtx {
       if (raw.trim() === '') return '';
       return this.evalFormula(raw, scope);
     }
-    if (!raw.includes('{')) return parseCached(raw, { setting: true }).map((n) => n.v ?? '').join('');
+    if (!raw.includes('{'))
+      return parseCached(raw, { setting: true })
+        .map((n) => n.v ?? '')
+        .join('');
     const nodes = parseCached(raw, { setting: true });
     if (nodes.length === 1 && nodes[0].k === 'formula' && !nodes[0].assign) return this.formulaValue(nodes[0], scope);
     const saved = this.segments;
@@ -116,7 +129,9 @@ class RenderCtx {
       if (err) throw new FormulaError(err.msg);
       if (this.segments.some((s) => s.t === 'loading')) this.pending = true;
       return segmentsToText(this.segments);
-    } finally { this.segments = saved; }
+    } finally {
+      this.segments = saved;
+    }
   }
   pos(node, i, scope, def = '') {
     const seg = node.pos[i];
@@ -143,7 +158,9 @@ class RenderCtx {
     if (side === 'after' && right) this.emit({ t: 'trim', right: true });
   }
 
-  error(msg, extra = {}) { this.emit({ t: 'error', msg, ...extra }); }
+  error(msg, extra = {}) {
+    this.emit({ t: 'error', msg, ...extra });
+  }
 
   renderNodes(nodes, scope, prefix) {
     for (const node of nodes) this.renderNode(node, scope, prefix);
@@ -152,16 +169,29 @@ class RenderCtx {
   renderNode(node, scope, prefix) {
     try {
       switch (node.k) {
-        case 'text': this.emit({ t: 'text', v: node.v, html: !!node.html }); return;
-        case 'error': this.error(node.msg); return;
-        case 'formula': return this.renderFormula(node, scope);
-        case 'if': return this.renderIf(node, scope, prefix);
-        case 'repeat': return this.renderRepeat(node, scope, prefix);
-        case 'block': return this.renderBlock(node, scope, prefix);
-        case 'cmd': return this.renderCmd(node, scope, prefix);
+        case 'text':
+          this.emit({ t: 'text', v: node.v, html: !!node.html });
+          return;
+        case 'error':
+          this.error(node.msg);
+          return;
+        case 'formula':
+          return this.renderFormula(node, scope);
+        case 'if':
+          return this.renderIf(node, scope, prefix);
+        case 'repeat':
+          return this.renderRepeat(node, scope, prefix);
+        case 'block':
+          return this.renderBlock(node, scope, prefix);
+        case 'cmd':
+          return this.renderCmd(node, scope, prefix);
       }
     } catch (e) {
-      if (e && e.pending) { this.pending = true; this.emit({ t: 'loading', label: e.label || 'Loading' }); return; }
+      if (e && e.pending) {
+        this.pending = true;
+        this.emit({ t: 'loading', label: e.label || 'Loading' });
+        return;
+      }
       this.error((e && e.message) || String(e));
     }
   }
@@ -186,12 +216,19 @@ class RenderCtx {
     for (const br of node.branches) {
       this.trimMarker(br.tag, scope, 'before');
       let ok;
-      try { ok = toBool(this.evalFormula(br.cond || 'no', scope)); }
-      catch (e) { this.trimMarker(br.tag, scope, 'after'); throw e; }
+      try {
+        ok = toBool(this.evalFormula(br.cond || 'no', scope));
+      } catch (e) {
+        this.trimMarker(br.tag, scope, 'after');
+        throw e;
+      }
       this.trimMarker(br.tag, scope, 'after');
       if (ok) {
         this.renderNodes(br.body, scope, prefix);
-        if (node.endTag) { this.trimMarker(node.endTag, scope, 'before'); this.trimMarker(node.endTag, scope, 'after'); }
+        if (node.endTag) {
+          this.trimMarker(node.endTag, scope, 'before');
+          this.trimMarker(node.endTag, scope, 'after');
+        }
         return;
       }
     }
@@ -200,7 +237,10 @@ class RenderCtx {
       this.trimMarker(node.elseTag, scope, 'after');
       this.renderNodes(node.elseBody, scope, prefix);
     }
-    if (node.endTag) { this.trimMarker(node.endTag, scope, 'before'); this.trimMarker(node.endTag, scope, 'after'); }
+    if (node.endTag) {
+      this.trimMarker(node.endTag, scope, 'before');
+      this.trimMarker(node.endTag, scope, 'after');
+    }
   }
 
   renderRepeat(node, scope, prefix) {
@@ -229,8 +269,14 @@ class RenderCtx {
       this.renderNodes(node.body, s, `${prefix}r${node.id}.${i}/`);
       if (localsName) collected.push(new Map(s.vars));
     });
-    if (node.endTag) { this.trimMarker(node.endTag, scope, 'before'); this.trimMarker(node.endTag, scope, 'after'); }
-    if (localsName) { scope.root().vars.set(localsName, collected); this.discovered.set(localsName, collected); }
+    if (node.endTag) {
+      this.trimMarker(node.endTag, scope, 'before');
+      this.trimMarker(node.endTag, scope, 'after');
+    }
+    if (localsName) {
+      scope.root().vars.set(localsName, collected);
+      this.discovered.set(localsName, collected);
+    }
   }
 
   renderBlock(node, scope, prefix) {
@@ -263,7 +309,10 @@ class RenderCtx {
       else this.emit({ t: 'text', v: url });
       this.emit({ t: 'linkend' });
     }
-    if (node.endTag) { this.trimMarker(node.endTag, scope, 'before'); this.trimMarker(node.endTag, scope, 'after'); }
+    if (node.endTag) {
+      this.trimMarker(node.endTag, scope, 'before');
+      this.trimMarker(node.endTag, scope, 'after');
+    }
   }
 
   fieldKey(node, name, prefix, scope) {
@@ -280,9 +329,19 @@ class RenderCtx {
     if (!name) return;
     const lname = name.toLowerCase();
     if (prefix && this.inRepeat(scope) && !this.outerNames.has(lname)) scope.setLocal(lname, value);
-    else { scope.root().vars.set(lname, value); this.discovered.set(lname, value); }
+    else {
+      scope.root().vars.set(lname, value);
+      this.discovered.set(lname, value);
+    }
   }
-  inRepeat(scope) { let s = scope; while (s) { if (s.isRepeat) return true; s = s.parent; } return false; }
+  inRepeat(scope) {
+    let s = scope;
+    while (s) {
+      if (s.isRepeat) return true;
+      s = s.parent;
+    }
+    return false;
+  }
 
   stateKey(node, scope, prefix, name) {
     if (name) {
@@ -310,7 +369,7 @@ class RenderCtx {
     const def = this.flag(node, 'default', scope, false);
     const value = toBool(this.readValue(key, def));
     this.bindField(node, scope, prefix, name, value);
-    const display = this.applyFormatter(node, scope, value, closed ? '' : (value ? 'yes' : 'no'));
+    const display = this.applyFormatter(node, scope, value, closed ? '' : value ? 'yes' : 'no');
     const field = { t: 'field', kind: 'toggle', id: key, name, value, display, closed, label: name };
     this.emit(field);
     return field;
@@ -335,10 +394,16 @@ class RenderCtx {
         const display = this.applyFormatter(node, scope, value, value);
         const validate = this.validateValue(node, scope, value);
         this.emit({
-          t: 'field', kind: n === 'formtext' ? 'text' : 'paragraph', id: key, name, value, display,
+          t: 'field',
+          kind: n === 'formtext' ? 'text' : 'paragraph',
+          id: key,
+          name,
+          value,
+          display,
           cols: Number(toStr(this.setting(node, 'cols', scope, ''))) || undefined,
           rows: Number(toStr(this.setting(node, 'rows', scope, ''))) || undefined,
-          placeholder: name, error: validate,
+          placeholder: name,
+          error: validate,
         });
         return;
       }
@@ -380,7 +445,14 @@ class RenderCtx {
           display = this.applyFormatter(node, scope, formatted, '');
         } else display = multiple ? value.map(fmtItem).join(', ') : fmtItem(value);
         this.emit({
-          t: 'field', kind: 'menu', id: key, name, value, display, options, multiple,
+          t: 'field',
+          kind: 'menu',
+          id: key,
+          name,
+          value,
+          display,
+          options,
+          multiple,
           optionLabels: itemFmt ? options.map(fmtItem) : null,
           cols: Number(toStr(this.setting(node, 'cols', scope, ''))) || undefined,
         });
@@ -393,7 +465,8 @@ class RenderCtx {
         const hasDate = /[DdLl]|MM?M?M?|YY/.test(format.replace(/\[[^\]]*]/g, '').replace(/LTS?/g, ''));
         const hasTime = /[Hhkms]|LT|LLL|lll/.test(format.replace(/\[[^\]]*]/g, ''));
         const mode = hasDate && hasTime ? 'datetime' : hasTime ? 'time' : 'date';
-        const toIso = (d) => mode === 'time' ? formatDate(d, 'HH:mm') : mode === 'date' ? formatDate(d, 'YYYY-MM-DD') : formatDate(d, 'YYYY-MM-DDTHH:mm');
+        const toIso = (d) =>
+          mode === 'time' ? formatDate(d, 'HH:mm') : mode === 'date' ? formatDate(d, 'YYYY-MM-DD') : formatDate(d, 'YYYY-MM-DDTHH:mm');
         const parseBound = (v) => {
           if (v === undefined || v === '') return undefined;
           const s = toStr(v);
@@ -418,7 +491,10 @@ class RenderCtx {
         this.emit({ t: 'field', kind: 'date', id: key, name, value: iso, display, mode, format, start, end, error });
         return;
       }
-      case 'formtoggle': { this.renderToggle(node, scope, prefix, false); return; }
+      case 'formtoggle': {
+        this.renderToggle(node, scope, prefix, false);
+        return;
+      }
       case 'cursor': {
         this.cursorCount++;
         if (this.cursorCount > 1) throw new FormulaError('A snippet can only have one {cursor}');
@@ -442,7 +518,8 @@ class RenderCtx {
       }
       case 'click': {
         this.emit({
-          t: 'action', action: 'click',
+          t: 'action',
+          action: 'click',
           selector: toStr(this.setting(node, 'selector', scope, '')),
           xpath: toStr(this.setting(node, 'xpath', scope, '')),
           maxdelay: parseDuration(toStr(this.setting(node, 'maxdelay', scope, '1s'))),
@@ -476,13 +553,21 @@ class RenderCtx {
       }
       case 'image': {
         const src = this.pos(node, 0, scope, '') || toStr(this.setting(node, 'src', scope, ''));
-        this.emit({ t: 'image', src, width: toStr(this.setting(node, 'width', scope, '')), height: toStr(this.setting(node, 'height', scope, '')), alt: toStr(this.setting(node, 'alt', scope, '')) });
+        this.emit({
+          t: 'image',
+          src,
+          width: toStr(this.setting(node, 'width', scope, '')),
+          height: toStr(this.setting(node, 'height', scope, '')),
+          alt: toStr(this.setting(node, 'alt', scope, '')),
+        });
         return;
       }
-      case 'urlload': return this.renderUrlLoad(node, scope);
+      case 'urlload':
+        return this.renderUrlLoad(node, scope);
       case 'urlsend': {
         this.emit({
-          t: 'action', action: 'urlsend',
+          t: 'action',
+          action: 'urlsend',
           url: this.pos(node, 0, scope, '') || toStr(this.setting(node, 'url', scope, '')),
           method: toStr(this.setting(node, 'method', scope, 'POST')),
           body: toStr(this.setting(node, 'body', scope, '')),
@@ -492,7 +577,10 @@ class RenderCtx {
       }
       default: {
         const v = this.cmdValue(node, scope);
-        if (v && typeof v === 'object' && v.segment) { this.emit(v.segment); return; }
+        if (v && typeof v === 'object' && v.segment) {
+          this.emit(v.segment);
+          return;
+        }
         this.emit({ t: 'text', v: toStr(v) });
       }
     }
@@ -516,7 +604,13 @@ class RenderCtx {
       if (r === 'email' && value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Enter a valid email address';
       if (r === 'url' && value.trim() && !/^https?:\/\/\S+$/i.test(value)) return 'Enter a full web address, starting https://';
       if (r === 'phone' && value.trim() && !/^[+()\d\s-]{6,}$/.test(value)) return 'Enter a valid phone number';
-      if (r.startsWith('regex:')) { try { if (!new RegExp(r.slice(6)).test(value)) return 'This value is not in the expected format'; } catch { /* ignore */ } }
+      if (r.startsWith('regex:')) {
+        try {
+          if (!new RegExp(r.slice(6)).test(value)) return 'This value is not in the expected format';
+        } catch {
+          /* ignore */
+        }
+      }
     }
     return undefined;
   }
@@ -542,10 +636,20 @@ class RenderCtx {
     }
     const entry = { status: 'pending' };
     c.set(key, entry);
-    Promise.resolve().then(loader).then(
-      (value) => { entry.status = 'done'; entry.value = value; this.env.onAsync && this.env.onAsync(); },
-      (err) => { entry.status = 'error'; entry.error = (err && err.message) || String(err); this.env.onAsync && this.env.onAsync(); },
-    );
+    Promise.resolve()
+      .then(loader)
+      .then(
+        (value) => {
+          entry.status = 'done';
+          entry.value = value;
+          this.env.onAsync && this.env.onAsync();
+        },
+        (err) => {
+          entry.status = 'error';
+          entry.error = (err && err.message) || String(err);
+          this.env.onAsync && this.env.onAsync();
+        },
+      );
     throw Object.assign(new Error('pending'), { pending: true, label });
   }
 
@@ -557,7 +661,10 @@ class RenderCtx {
     const key = `urlload:${method}:${url}:${body}:${JSON.stringify(headers)}`;
     const assignAll = (res) => {
       if (!isDict(res)) return;
-      for (const [k, v] of res) { scope.root().vars.set(k.toLowerCase(), v); this.discovered.set(k.toLowerCase(), v); }
+      for (const [k, v] of res) {
+        scope.root().vars.set(k.toLowerCase(), v);
+        this.discovered.set(k.toLowerCase(), v);
+      }
     };
     if (!this.env.fetch) throw new FormulaError('{urlload} is not available here');
     const entry = this.state.cache.get(key);
@@ -584,7 +691,10 @@ class RenderCtx {
     const root = scope.root();
     const ctx = {
       ...this.formulaCtx,
-      onGlobalAssign: (name, v) => { this.state.values.set(name, v); root.vars.set(name, v); },
+      onGlobalAssign: (name, v) => {
+        this.state.values.set(name, v);
+        root.vars.set(name, v);
+      },
     };
     return runBlock(code, root, ctx);
   }
@@ -598,7 +708,7 @@ class RenderCtx {
         const pattern = toStr(this.setting(node, 'pattern', scope, ''));
         const shift = toStr(this.setting(node, 'shift', scope, ''));
         const locale = toStr(this.setting(node, 'locale', scope, '')) || this.locale();
-        let d = at !== '' ? parseDate(toStr(at), pattern || null, locale) : (this.env.now ? this.env.now() : new Date());
+        let d = at !== '' ? parseDate(toStr(at), pattern || null, locale) : this.env.now ? this.env.now() : new Date();
         if (Number.isNaN(d.getTime())) throw new FormulaError(`Could not read the date "${toStr(at)}"`);
         if (shift) d = shiftDate(d, shift);
         return formatDate(d, fmt, locale);
@@ -641,14 +751,18 @@ class RenderCtx {
       }
       case 'import': {
         const sc = this.pos(node, 0, scope, '');
-        const target = findByShortcut(this.library, sc) || (this.library.snippets || []).find((s) => s.id === sc || (s.name && s.name.toLowerCase() === sc.toLowerCase()));
+        const target =
+          findByShortcut(this.library, sc) ||
+          (this.library.snippets || []).find((s) => s.id === sc || (s.name && s.name.toLowerCase() === sc.toLowerCase()));
         if (!target) throw new FormulaError(`No snippet has the shortcut "${sc}"`);
         if (this.importDepth > 8) throw new FormulaError('Snippets import each other in a loop');
         this.importDepth++;
         try {
           const nodes = parseCached(target.content || '', { html: !!target.rich });
           this.renderNodes(nodes, scope, `${''}i${target.id}/`);
-        } finally { this.importDepth--; }
+        } finally {
+          this.importDepth--;
+        }
         return { segment: { t: 'text', v: '' } };
       }
       default: {
@@ -657,7 +771,9 @@ class RenderCtx {
           const enabled = this.env.packs ? this.env.packs[pack.pack] === true : true;
           if (!enabled) throw new FormulaError(`Turn on the ${pack.packName} command pack to use {${n}}`);
           return pack.run({
-            node, scope, ctx: this,
+            node,
+            scope,
+            ctx: this,
             pos: (i, d) => this.pos(node, i, scope, d),
             setting: (k, d) => this.setting(node, k, scope, d),
             stable: (fn) => {
@@ -685,7 +801,10 @@ function collectOuterNames(nodes, out = new Set(), inRepeat = false) {
     if (n.k === 'cmd' && !inRepeat && n.named?.name && n.name.startsWith('form')) out.add(n.named.name.raw.toLowerCase());
     if (n.k === 'block' && !inRepeat && n.cmd.named?.name) out.add(n.cmd.named.name.raw.toLowerCase());
     if (n.k === 'formula' && n.assign && !inRepeat) out.add(n.assign);
-    if (n.k === 'if') { n.branches.forEach((b) => collectOuterNames(b.body, out, inRepeat)); if (n.elseBody) collectOuterNames(n.elseBody, out, inRepeat); }
+    if (n.k === 'if') {
+      n.branches.forEach((b) => collectOuterNames(b.body, out, inRepeat));
+      if (n.elseBody) collectOuterNames(n.elseBody, out, inRepeat);
+    }
     if (n.k === 'repeat') collectOuterNames(n.body, out, true);
     if (n.k === 'block') collectOuterNames(n.body, out, inRepeat);
   }
@@ -706,7 +825,8 @@ export function renderSnippet(snippet, opts = {}) {
     const scope = new Scope(null, rootVars);
     ctx.renderNodes(nodes, scope, '');
     result = { segments: applyTrim(ctx.segments), pending: ctx.pending, vars: scope.vars, ctx };
-    const changed = ctx.discovered.size !== seed.size || [...ctx.discovered].some(([k, v]) => !seed.has(k) || repr(seed.get(k)) !== repr(v));
+    const changed =
+      ctx.discovered.size !== seed.size || [...ctx.discovered].some(([k, v]) => !seed.has(k) || repr(seed.get(k)) !== repr(v));
     const hadUnknown = ctx.segments.some((s) => s.t === 'error' && /^Unknown name/.test(s.msg));
     seed = ctx.discovered;
     if (!changed || !hadUnknown) break;
@@ -740,7 +860,10 @@ function applyTrim(segs) {
       if (s.left) {
         for (let i = out.length - 1; i >= 0; i--) {
           const p = out[i];
-          if (p.t !== 'text') { if (p.t === 'cursor' || p.t === 'notestart' || p.t === 'noteend') continue; break; }
+          if (p.t !== 'text') {
+            if (p.t === 'cursor' || p.t === 'notestart' || p.t === 'noteend') continue;
+            break;
+          }
           p.v = p.html ? p.v.replace(/(\s|&nbsp;|<br\s*\/?>)+$/i, '') : p.v.replace(/\s+$/, '');
           if (p.v !== '') break;
         }
@@ -765,8 +888,14 @@ export function segmentsToText(segs) {
   let out = '';
   let noteDepth = 0;
   for (const s of segs) {
-    if (s.t === 'notestart') { if (!s.insert) noteDepth++; continue; }
-    if (s.t === 'noteend') { if (noteDepth) noteDepth--; continue; }
+    if (s.t === 'notestart') {
+      if (!s.insert) noteDepth++;
+      continue;
+    }
+    if (s.t === 'noteend') {
+      if (noteDepth) noteDepth--;
+      continue;
+    }
     if (noteDepth) continue;
     if (s.t === 'text') out += s.html ? stripHtml(s.v) : s.v;
     else if (s.t === 'field') out += s.display ?? '';
@@ -778,23 +907,47 @@ export function segmentsToText(segs) {
 export function buildInsertion(result) {
   const rich = result.rich;
   const steps = [];
-  let text = '', html = '', cursorText = -1, cursorHtml = -1;
+  let text = '',
+    html = '',
+    cursorText = -1,
+    cursorHtml = -1;
   let noteDepth = 0;
   let linkUrl = null;
   const flush = () => {
     if (text !== '' || html !== '') {
-      steps.push({ type: 'insert', text, html: rich ? html : null, cursorBack: cursorText >= 0 ? text.length - cursorText : 0, hasCursor: cursorText >= 0, cursorHtmlIndex: cursorHtml });
+      steps.push({
+        type: 'insert',
+        text,
+        html: rich ? html : null,
+        cursorBack: cursorText >= 0 ? text.length - cursorText : 0,
+        hasCursor: cursorText >= 0,
+        cursorHtmlIndex: cursorHtml,
+      });
     }
-    text = ''; html = ''; cursorText = -1; cursorHtml = -1;
+    text = '';
+    html = '';
+    cursorText = -1;
+    cursorHtml = -1;
   };
   for (const s of result.segments) {
-    if (s.t === 'notestart') { if (!s.insert) noteDepth++; continue; }
-    if (s.t === 'noteend') { if (noteDepth) noteDepth--; continue; }
+    if (s.t === 'notestart') {
+      if (!s.insert) noteDepth++;
+      continue;
+    }
+    if (s.t === 'noteend') {
+      if (noteDepth) noteDepth--;
+      continue;
+    }
     if (noteDepth) continue;
     switch (s.t) {
       case 'text':
-        if (s.html) { html += s.v; text += stripHtml(s.v); }
-        else { html += escapeHtml(s.v).replace(/\n/g, '<br>'); text += s.v; }
+        if (s.html) {
+          html += s.v;
+          text += stripHtml(s.v);
+        } else {
+          html += escapeHtml(s.v).replace(/\n/g, '<br>');
+          text += s.v;
+        }
         break;
       case 'field':
         if (s.kind === 'toggle' && s.closed) break;
@@ -802,16 +955,32 @@ export function buildInsertion(result) {
         text += s.display ?? '';
         break;
       case 'error':
-        if (s.user && !s.block) { const m = `[Error - ${s.msg}]`; text += m; html += escapeHtml(m); }
+        if (s.user && !s.block) {
+          const m = `[Error - ${s.msg}]`;
+          text += m;
+          html += escapeHtml(m);
+        }
         break;
-      case 'cursor': cursorText = text.length; cursorHtml = html.length; break;
-      case 'linkstart': linkUrl = s.url; html += `<a href="${escapeHtml(s.url)}"${s.newWindow ? ' target="_blank"' : ''}>`; break;
-      case 'linkend': if (linkUrl !== null) html += '</a>'; linkUrl = null; break;
+      case 'cursor':
+        cursorText = text.length;
+        cursorHtml = html.length;
+        break;
+      case 'linkstart':
+        linkUrl = s.url;
+        html += `<a href="${escapeHtml(s.url)}"${s.newWindow ? ' target="_blank"' : ''}>`;
+        break;
+      case 'linkend':
+        if (linkUrl !== null) html += '</a>';
+        linkUrl = null;
+        break;
       case 'image':
         html += `<img src="${escapeHtml(s.src)}"${s.width ? ` width="${escapeHtml(s.width)}"` : ''}${s.height ? ` height="${escapeHtml(s.height)}"` : ''} alt="${escapeHtml(s.alt || '')}">`;
         if (!rich) text += s.src;
         break;
-      case 'action': flush(); steps.push({ type: s.action, ...s }); break;
+      case 'action':
+        flush();
+        steps.push({ type: s.action, ...s });
+        break;
     }
   }
   flush();

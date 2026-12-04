@@ -29,12 +29,17 @@ for (const arch of ['x64', 'arm64']) {
   if (!existsSync(dest) || update || sha256(dest) !== known.sha256?.[arch]) {
     const tmp = mkdtempSync(join(tmpdir(), 'arc-koffi-'));
     try {
-      const out = execFileSync(npm, ['pack', `@koromix/koffi-win32-${arch}@${version}`, '--pack-destination', tmp, '--json', '--silent'], { encoding: 'utf8', shell: process.platform === 'win32' });
+      const out = execFileSync(npm, ['pack', `@koromix/koffi-win32-${arch}@${version}`, '--pack-destination', tmp, '--json', '--silent'], {
+        encoding: 'utf8',
+        shell: process.platform === 'win32',
+      });
       const tgz = join(tmp, JSON.parse(out)[0].filename);
       execFileSync('tar', ['-xzf', tgz, '-C', tmp]);
       mkdirSync(join(root, 'build', 'koffi', `win32_${arch}`), { recursive: true });
       copyFileSync(join(tmp, 'package', `win32_${arch}`, 'koffi.node'), dest);
-    } finally { rmSync(tmp, { recursive: true, force: true }); }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   }
   hashes[arch] = sha256(dest);
   if (!update && hashes[arch] !== known.sha256?.[arch]) {

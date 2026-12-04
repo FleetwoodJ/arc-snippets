@@ -14,7 +14,11 @@ function tap(key, modifiers = [], times = 1) {
 
 function saveClipboard() {
   const formats = clipboard.availableFormats();
-  return { text: clipboard.readText(), html: formats.some((f) => f.includes('html')) ? clipboard.readHTML() : '', image: formats.some((f) => f.startsWith('image/')) ? clipboard.readImage() : null };
+  return {
+    text: clipboard.readText(),
+    html: formats.some((f) => f.includes('html')) ? clipboard.readHTML() : '',
+    image: formats.some((f) => f.startsWith('image/')) ? clipboard.readImage() : null,
+  };
 }
 function restoreClipboard(saved) {
   if (!saved) return;
@@ -22,18 +26,31 @@ function restoreClipboard(saved) {
   if (saved.text) data.text = saved.text;
   if (saved.html) data.html = saved.html;
   if (saved.image && !saved.image.isEmpty()) data.image = saved.image;
-  if (Object.keys(data).length) clipboard.write(data); else clipboard.clear();
+  if (Object.keys(data).length) clipboard.write(data);
+  else clipboard.clear();
 }
 
 export async function deleteChars(n) {
-  if (n > 0) { tap(K.Backspace, [], n); await sleep(30 + n * 4); }
+  if (n > 0) {
+    tap(K.Backspace, [], n);
+    await sleep(30 + n * 4);
+  }
 }
 
 /**
  * steps: from core buildInsertion. opts: { restoreClipboard, notify(msg) }.
  * Returns the number of characters inserted.
  */
-export async function runSteps(steps, { restoreClipboard: restore = true, notify = () => {}, checkUrl = () => { throw new Error('Not allowed'); } } = {}) {
+export async function runSteps(
+  steps,
+  {
+    restoreClipboard: restore = true,
+    notify = () => {},
+    checkUrl = () => {
+      throw new Error('Not allowed');
+    },
+  } = {},
+) {
   const saved = restore ? saveClipboard() : null;
   let chars = 0;
   let pasted = false;
@@ -55,16 +72,23 @@ export async function runSteps(steps, { restoreClipboard: restore = true, notify
       }
     } else if (step.type === 'key') {
       const c = parseCombo(step.combo, isMac ? 'mac' : 'win');
-      if (c) { tap(c.key, c.modifiers); await sleep(40); }
-      else notify(`Could not press "${step.combo}"`);
+      if (c) {
+        tap(c.key, c.modifiers);
+        await sleep(40);
+      } else notify(`Could not press "${step.combo}"`);
     } else if (step.type === 'wait') {
       await sleep(Math.min(Number(step.ms) || 0, 60000));
     } else if (step.type === 'urlsend') {
       try {
         checkUrl(step.url);
-        fetch(step.url, { method: step.method || 'POST', headers: step.headers || {}, body: step.method === 'GET' ? undefined : step.body })
-          .catch((e) => notify(`Could not send to ${step.url}: ${e.message}`));
-      } catch { notify(`Did not send to ${step.url}: that web address is not allowed. Allow it in the snippet's form first.`); }
+        fetch(step.url, {
+          method: step.method || 'POST',
+          headers: step.headers || {},
+          body: step.method === 'GET' ? undefined : step.body,
+        }).catch((e) => notify(`Could not send to ${step.url}: ${e.message}`));
+      } catch {
+        notify(`Did not send to ${step.url}: that web address is not allowed. Allow it in the snippet's form first.`);
+      }
     } else if (step.type === 'click') {
       notify('{click} works in Chrome and Edge with the extension. It was skipped here.');
     }

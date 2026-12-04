@@ -1,6 +1,17 @@
 // Arc Snippets extension service worker: storage, clipboard, desktop sync,
 // shared library links, right-click menu, address bar search and the search hotkey.
-import { emptyLibrary, normaliseLibrary, recordUsage, saveSnippet, applySharedUpdate, uid, EXPORT_KIND, checkSnippetUrl, hostOf, withoutDeviceSecrets } from '../core/library.js';
+import {
+  emptyLibrary,
+  normaliseLibrary,
+  recordUsage,
+  saveSnippet,
+  applySharedUpdate,
+  uid,
+  EXPORT_KIND,
+  checkSnippetUrl,
+  hostOf,
+  withoutDeviceSecrets,
+} from '../core/library.js';
 import { searchSnippets } from '../core/matcher.js';
 
 const SYNC = 'http://127.0.0.1:47321';
@@ -17,7 +28,9 @@ async function getLib() {
   await chrome.storage.local.set({ library: fresh });
   return fresh;
 }
-async function setLib(lib) { await chrome.storage.local.set({ library: lib }); }
+async function setLib(lib) {
+  await chrome.storage.local.set({ library: lib });
+}
 
 // Older versions could keep an Anthropic API key here. AI drafting is now desktop-only, so remove it.
 chrome.storage.local.remove('aiKey');
@@ -25,14 +38,27 @@ chrome.storage.local.remove('aiKey');
 // Serialise read-modify-write so two tabs recording usage at once do not lose an update.
 let chain = Promise.resolve();
 function mutate(fn) {
-  chain = chain.then(async () => { const lib = await getLib(); fn(lib); lib.updatedAt = Date.now(); await setLib(lib); return lib; }).catch((e) => console.error(e));
+  chain = chain
+    .then(async () => {
+      const lib = await getLib();
+      fn(lib);
+      lib.updatedAt = Date.now();
+      await setLib(lib);
+      return lib;
+    })
+    .catch((e) => console.error(e));
   return chain;
 }
 
 /* ---------- clipboard via an offscreen document ---------- */
 async function readClipboard() {
   const has = await chrome.offscreen.hasDocument?.();
-  if (!has) await chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['CLIPBOARD'], justification: 'Read the clipboard for {clipboard} in snippets' });
+  if (!has)
+    await chrome.offscreen.createDocument({
+      url: 'offscreen.html',
+      reasons: ['CLIPBOARD'],
+      justification: 'Read the clipboard for {clipboard} in snippets',
+    });
   return chrome.runtime.sendMessage({ target: 'offscreen', type: 'read-clipboard' });
 }
 
@@ -50,8 +76,14 @@ async function fetchUrl({ url, method = 'GET', headers = {}, body }) {
 }
 
 /* ---------- desktop sync ---------- */
-async function desktopState() { return (await chrome.storage.local.get('desktop')).desktop || {}; }
-async function setDesktopState(patch) { const d = { ...(await desktopState()), ...patch }; await chrome.storage.local.set({ desktop: d }); return d; }
+async function desktopState() {
+  return (await chrome.storage.local.get('desktop')).desktop || {};
+}
+async function setDesktopState(patch) {
+  const d = { ...(await desktopState()), ...patch };
+  await chrome.storage.local.set({ desktop: d });
+  return d;
+}
 
 let syncing = false;
 let lastSyncedJson = '';
@@ -61,7 +93,11 @@ async function syncDesktop() {
   syncing = true;
   try {
     const lib = await getLib();
-    const res = await fetch(`${SYNC}/v1/library`, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-arc-token': d.token }, body: JSON.stringify(withoutDeviceSecrets(lib)) });
+    const res = await fetch(`${SYNC}/v1/library`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'x-arc-token': d.token },
+      body: JSON.stringify(withoutDeviceSecrets(lib)),
+    });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return setDesktopState({ connected: false, error: data.error || `The desktop app answered ${res.status}` });
     const merged = normaliseLibrary(data);
@@ -70,11 +106,16 @@ async function syncDesktop() {
     // links to shared libraries stay per device; shared files on disk belong to the desktop app
     merged.subscriptions = lib.subscriptions;
     const json = JSON.stringify(merged);
-    if (json !== JSON.stringify(lib)) { lastSyncedJson = json; await setLib(merged); }
+    if (json !== JSON.stringify(lib)) {
+      lastSyncedJson = json;
+      await setLib(merged);
+    }
     return setDesktopState({ connected: true, error: '', lastSync: Date.now() });
   } catch {
     return setDesktopState({ connected: false, error: 'The desktop app is not running, or is not reachable.' });
-  } finally { syncing = false; }
+  } finally {
+    syncing = false;
+  }
 }
 
 let syncTimer = null;
@@ -99,13 +140,27 @@ async function syncShared() {
       sub.error = '';
       if (changes.length) {
         const at = Date.now();
-        lib.notifications = [...changes.map((text) => ({ id: uid('n_'), text: `${sub.name}: ${text}`, at, read: false })), ...lib.notifications].slice(0, 200);
-        if (lib.settings.notifyOnSharedChanges) chrome.notifications?.create({ type: 'basic', iconUrl: 'icons/icon-128.png', title: 'Arc Snippets', message: `${sub.name}: ${changes.slice(0, 3).join('; ')}` });
+        lib.notifications = [
+          ...changes.map((text) => ({ id: uid('n_'), text: `${sub.name}: ${text}`, at, read: false })),
+          ...lib.notifications,
+        ].slice(0, 200);
+        if (lib.settings.notifyOnSharedChanges)
+          chrome.notifications?.create({
+            type: 'basic',
+            iconUrl: 'icons/icon-128.png',
+            title: 'Arc Snippets',
+            message: `${sub.name}: ${changes.slice(0, 3).join('; ')}`,
+          });
       }
-    } catch (e) { sub.error = e.message; }
+    } catch (e) {
+      sub.error = e.message;
+    }
     changed = true;
   }
-  if (changed) { lib.updatedAt = Date.now(); await setLib(lib); }
+  if (changed) {
+    lib.updatedAt = Date.now();
+    await setLib(lib);
+  }
 }
 
 /* ---------- messages ---------- */
@@ -116,23 +171,40 @@ const handlers = {
   'allow-host': async (m) => {
     const host = hostOf('https://' + String(m.host || '')) === String(m.host || '').toLowerCase() ? String(m.host).toLowerCase() : '';
     if (!host) throw new Error('That is not a web address');
-    await mutate((lib) => { if (!lib.settings.allowedHosts.includes(host)) lib.settings.allowedHosts = [...lib.settings.allowedHosts, host]; });
+    await mutate((lib) => {
+      if (!lib.settings.allowedHosts.includes(host)) lib.settings.allowedHosts = [...lib.settings.allowedHosts, host];
+    });
     return true;
   },
-  'record-usage': async (m) => { await mutate((lib) => { const s = lib.snippets.find((x) => x.id === m.snippetId); if (s) recordUsage(lib, s, m.chars || 0); }); return true; },
+  'record-usage': async (m) => {
+    await mutate((lib) => {
+      const s = lib.snippets.find((x) => x.id === m.snippetId);
+      if (s) recordUsage(lib, s, m.chars || 0);
+    });
+    return true;
+  },
   'open-dashboard': (m) => chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') + (m.route ? '#/' + m.route : '') }),
   'sync-shared': () => syncShared(),
-  'desktop-connect': async (m) => { await setDesktopState({ token: m.token.trim().toUpperCase() }); return syncDesktop(); },
+  'desktop-connect': async (m) => {
+    await setDesktopState({ token: m.token.trim().toUpperCase() });
+    return syncDesktop();
+  },
   'desktop-status': () => desktopState(),
   'desktop-disconnect': () => chrome.storage.local.set({ desktop: {} }).then(() => ({})),
-  notify: (m) => chrome.notifications?.create({ type: 'basic', iconUrl: 'icons/icon-128.png', title: 'Arc Snippets', message: String(m.message) }),
+  notify: (m) =>
+    chrome.notifications?.create({ type: 'basic', iconUrl: 'icons/icon-128.png', title: 'Arc Snippets', message: String(m.message) }),
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.target === 'offscreen') return false;
   const h = handlers[msg?.type];
   if (!h) return false;
-  Promise.resolve().then(() => h(msg, sender)).then((value) => sendResponse({ value }), (e) => sendResponse({ error: e.message || String(e) }));
+  Promise.resolve()
+    .then(() => h(msg, sender))
+    .then(
+      (value) => sendResponse({ value }),
+      (e) => sendResponse({ error: e.message || String(e) }),
+    );
   return true;
 });
 
@@ -147,13 +219,21 @@ function setupMenus() {
 }
 
 chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === 'insert' && tab) chrome.tabs.sendMessage(tab.id, { type: 'open-assistant' }, { frameId: info.frameId }).catch(() => {});
+  if (info.menuItemId === 'insert' && tab)
+    chrome.tabs.sendMessage(tab.id, { type: 'open-assistant' }, { frameId: info.frameId }).catch(() => {});
   if (info.menuItemId === 'dashboard') handlers['open-dashboard']({});
   if (info.menuItemId === 'from-selection') {
     const id = uid('s_');
     await mutate((lib) => {
       const folder = lib.folders.find((f) => !f.readOnly) || lib.folders[0];
-      saveSnippet(lib, { id, folderId: folder.id, name: info.selectionText.slice(0, 40), shortcut: '', content: info.selectionText, rich: false });
+      saveSnippet(lib, {
+        id,
+        folderId: folder.id,
+        name: info.selectionText.slice(0, 40),
+        shortcut: '',
+        content: info.selectionText,
+        rich: false,
+      });
     });
     const lib = await getLib();
     const s = lib.snippets.find((x) => x.id === id);
@@ -171,7 +251,12 @@ chrome.omnibox?.setDefaultSuggestion({ description: 'Search your Arc Snippets sn
 chrome.omnibox?.onInputChanged.addListener(async (text, suggest) => {
   const lib = await getLib();
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  suggest(searchSnippets(lib, text, 6).map((r) => ({ content: 'snippet:' + r.snippet.id, description: `<match>${esc(r.snippet.name)}</match> <dim>${esc(r.snippet.shortcut || '')}</dim>` })));
+  suggest(
+    searchSnippets(lib, text, 6).map((r) => ({
+      content: 'snippet:' + r.snippet.id,
+      description: `<match>${esc(r.snippet.name)}</match> <dim>${esc(r.snippet.shortcut || '')}</dim>`,
+    })),
+  );
 });
 chrome.omnibox?.onInputEntered.addListener(async (text) => {
   const lib = await getLib();
@@ -188,5 +273,11 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   chrome.alarms?.create('shared', { periodInMinutes: 15 });
   if (reason === 'install') handlers['open-dashboard']({ route: 'help/start' });
 });
-chrome.runtime.onStartup.addListener(() => { setupMenus(); syncDesktop(); });
-chrome.alarms?.onAlarm.addListener((a) => { if (a.name === 'sync') syncDesktop(); if (a.name === 'shared') syncShared(); });
+chrome.runtime.onStartup.addListener(() => {
+  setupMenus();
+  syncDesktop();
+});
+chrome.alarms?.onAlarm.addListener((a) => {
+  if (a.name === 'sync') syncDesktop();
+  if (a.name === 'shared') syncShared();
+});

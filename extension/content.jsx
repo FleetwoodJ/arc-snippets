@@ -21,26 +21,46 @@ function main() {
   let index = [];
   let inserting = false;
 
-  const ask = (msg) => new Promise((resolve, reject) => {
-    try {
-      chrome.runtime.sendMessage(msg, (res) => {
-        if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
-        if (res && res.error) return reject(new Error(res.error));
-        resolve(res && 'value' in res ? res.value : res);
-      });
-    } catch (e) { reject(e); } // extension was reloaded: this page needs a refresh
-  });
+  const ask = (msg) =>
+    new Promise((resolve, reject) => {
+      try {
+        chrome.runtime.sendMessage(msg, (res) => {
+          if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+          if (res && res.error) return reject(new Error(res.error));
+          resolve(res && 'value' in res ? res.value : res);
+        });
+      } catch (e) {
+        reject(e);
+      } // extension was reloaded: this page needs a refresh
+    });
 
-  const setLib = (l) => { lib = normaliseLibrary(l); index = buildIndex(lib); };
-  chrome.storage.local.get('library').then(({ library }) => { if (library) setLib(library); else ask({ type: 'get-library' }).then(setLib).catch(() => {}); });
-  chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.library?.newValue) setLib(changes.library.newValue); });
+  const setLib = (l) => {
+    lib = normaliseLibrary(l);
+    index = buildIndex(lib);
+  };
+  chrome.storage.local.get('library').then(({ library }) => {
+    if (library) setLib(library);
+    else
+      ask({ type: 'get-library' })
+        .then(setLib)
+        .catch(() => {});
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.library?.newValue) setLib(changes.library.newValue);
+  });
 
   const blocked = () => {
     if (!lib || !lib.settings.expansionEnabled) return true;
     const host = location.hostname.toLowerCase();
     // Google Docs and Slides draw on a canvas; the desktop app types into them instead
     if (host === 'docs.google.com' && /^\/(document|presentation|drawings)\//.test(location.pathname)) return true;
-    return (lib.settings.siteBlocklist || []).some((d) => { d = d.toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); return d && (host === d || host.endsWith('.' + d)); });
+    return (lib.settings.siteBlocklist || []).some((d) => {
+      d = d
+        .toLowerCase()
+        .replace(/^https?:\/\//, '')
+        .replace(/\/.*$/, '');
+      return d && (host === d || host.endsWith('.' + d));
+    });
   };
 
   /* ---------- editable fields ---------- */
@@ -48,7 +68,8 @@ function main() {
   function editableOf(el) {
     if (!el) return null;
     if (el.tagName === 'TEXTAREA') return el.readOnly || el.disabled ? null : el;
-    if (el.tagName === 'INPUT') return TEXT_TYPES.has((el.getAttribute('type') || '').toLowerCase()) && !el.readOnly && !el.disabled ? el : null;
+    if (el.tagName === 'INPUT')
+      return TEXT_TYPES.has((el.getAttribute('type') || '').toLowerCase()) && !el.readOnly && !el.disabled ? el : null;
     const host = el.closest && el.closest('[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]');
     return host && host.isContentEditable ? host : null;
   }
@@ -83,8 +104,19 @@ function main() {
   function restoreCaret(c) {
     if (!c || !c.el) return;
     c.el.focus({ preventScroll: true });
-    if (isField(c.el)) { try { c.el.setSelectionRange(c.start, c.end); } catch { /* ignore */ } return; }
-    if (c.range) { const sel = document.getSelection(); sel.removeAllRanges(); sel.addRange(c.range); }
+    if (isField(c.el)) {
+      try {
+        c.el.setSelectionRange(c.start, c.end);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    if (c.range) {
+      const sel = document.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(c.range);
+    }
   }
 
   function deleteBefore(el, n) {
@@ -92,7 +124,10 @@ function main() {
     if (isField(el)) {
       const end = el.selectionStart;
       el.setSelectionRange(Math.max(0, end - n), end);
-      if (!document.execCommand('delete')) { el.setRangeText('', Math.max(0, end - n), end, 'end'); el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); }
+      if (!document.execCommand('delete')) {
+        el.setRangeText('', Math.max(0, end - n), end, 'end');
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
+      }
       return;
     }
     const sel = document.getSelection();
@@ -121,29 +156,61 @@ function main() {
 
   function moveCaretBack(el, n) {
     if (n <= 0) return;
-    if (isField(el)) { const p = Math.max(0, el.selectionStart - n); el.setSelectionRange(p, p); return; }
+    if (isField(el)) {
+      const p = Math.max(0, el.selectionStart - n);
+      el.setSelectionRange(p, p);
+      return;
+    }
     const sel = document.getSelection();
     for (let i = 0; i < n; i++) sel.modify('move', 'backward', 'character');
   }
 
   /* ---------- autopilot ---------- */
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const KEYMAP = { enter: ['Enter', 13], return: ['Enter', 13], tab: ['Tab', 9], esc: ['Escape', 27], escape: ['Escape', 27], space: [' ', 32], backspace: ['Backspace', 8], delete: ['Delete', 46],
-    up: ['ArrowUp', 38], down: ['ArrowDown', 40], left: ['ArrowLeft', 37], right: ['ArrowRight', 39], home: ['Home', 36], end: ['End', 35], pageup: ['PageUp', 33], pagedown: ['PageDown', 34] };
+  const KEYMAP = {
+    enter: ['Enter', 13],
+    return: ['Enter', 13],
+    tab: ['Tab', 9],
+    esc: ['Escape', 27],
+    escape: ['Escape', 27],
+    space: [' ', 32],
+    backspace: ['Backspace', 8],
+    delete: ['Delete', 46],
+    up: ['ArrowUp', 38],
+    down: ['ArrowDown', 40],
+    left: ['ArrowLeft', 37],
+    right: ['ArrowRight', 39],
+    home: ['Home', 36],
+    end: ['End', 35],
+    pageup: ['PageUp', 33],
+    pagedown: ['PageDown', 34],
+  };
 
   function focusables() {
-    return [...document.querySelectorAll('input, textarea, select, button, a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])')]
-      .filter((e) => !e.disabled && e.tabIndex >= 0 && e.offsetParent !== null);
+    return [
+      ...document.querySelectorAll('input, textarea, select, button, a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])'),
+    ].filter((e) => !e.disabled && e.tabIndex >= 0 && e.offsetParent !== null);
   }
 
   async function pressKey(combo) {
     const parts = combo.split(/\s*[+-]\s*(?=.)/);
     const name = parts.pop();
-    const mods = new Set(parts.map((p) => ({ control: 'ctrl', command: 'cmd', meta: 'cmd', option: 'alt' }[p] || p)));
+    const mods = new Set(parts.map((p) => ({ control: 'ctrl', command: 'cmd', meta: 'cmd', option: 'alt' })[p] || p));
     const [key, keyCode] = KEYMAP[name] || [name.length === 1 ? name : name, name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0];
     const target = deepActive() || document.body;
-    const init = { key, code: key.length === 1 ? 'Key' + key.toUpperCase() : key, keyCode, which: keyCode, bubbles: true, cancelable: true, composed: true,
-      ctrlKey: mods.has('ctrl'), shiftKey: mods.has('shift'), altKey: mods.has('alt'), metaKey: mods.has('cmd') };
+    const init = {
+      key,
+      code: key.length === 1 ? 'Key' + key.toUpperCase() : key,
+      keyCode,
+      which: keyCode,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      ctrlKey: mods.has('ctrl'),
+      shiftKey: mods.has('shift'),
+      altKey: mods.has('alt'),
+      metaKey: mods.has('cmd'),
+    };
     const down = target.dispatchEvent(new KeyboardEvent('keydown', init));
     if (key.length === 1 || key === 'Enter') target.dispatchEvent(new KeyboardEvent('keypress', init));
     target.dispatchEvent(new KeyboardEvent('keyup', init));
@@ -167,13 +234,26 @@ function main() {
   async function clickStep(step) {
     const until = Date.now() + (step.maxdelay || 1000);
     let el = findTarget(step);
-    while (!el && Date.now() < until) { await sleep(100); el = findTarget(step); }
-    if (!el) { ask({ type: 'notify', message: `{click}: nothing on the page matches ${step.selector || step.xpath}` }).catch(() => {}); return; }
+    while (!el && Date.now() < until) {
+      await sleep(100);
+      el = findTarget(step);
+    }
+    if (!el) {
+      ask({ type: 'notify', message: `{click}: nothing on the page matches ${step.selector || step.xpath}` }).catch(() => {});
+      return;
+    }
     el.scrollIntoView({ block: 'nearest' });
     el.focus && el.focus();
-    for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
+    for (const t of ['pointerdown', 'mousedown', 'pointerup', 'mouseup'])
+      el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window }));
     el.click();
-    if (editableOf(el) && isField(el) && (step.select === 'yes' || step.select === 'ifneeded')) { try { el.setSelectionRange(el.value.length, el.value.length); } catch { /* ignore */ } }
+    if (editableOf(el) && isField(el) && (step.select === 'yes' || step.select === 'ifneeded')) {
+      try {
+        el.setSelectionRange(el.value.length, el.value.length);
+      } catch {
+        /* ignore */
+      }
+    }
   }
 
   async function runSteps(el, steps) {
@@ -186,10 +266,15 @@ function main() {
         insertText(target, step.text, step.html);
         chars += step.text.length;
         if (step.hasCursor) moveCaretBack(target, step.cursorBack);
-      } else if (step.type === 'key') { await pressKey(step.combo); await sleep(30); }
-      else if (step.type === 'wait') await sleep(Math.min(step.ms || 0, 60000));
-      else if (step.type === 'click') { await clickStep(step); await sleep(50); }
-      else if (step.type === 'urlsend') ask({ type: 'fetch', req: { url: step.url, method: step.method, headers: step.headers, body: step.body } }).catch(() => {});
+      } else if (step.type === 'key') {
+        await pressKey(step.combo);
+        await sleep(30);
+      } else if (step.type === 'wait') await sleep(Math.min(step.ms || 0, 60000));
+      else if (step.type === 'click') {
+        await clickStep(step);
+        await sleep(50);
+      } else if (step.type === 'urlsend')
+        ask({ type: 'fetch', req: { url: step.url, method: step.method, headers: step.headers, body: step.body } }).catch(() => {});
     }
     return chars;
   }
@@ -198,11 +283,16 @@ function main() {
   function siteData(type, opts) {
     const pick = (el) => (type === 'html' ? el.innerHTML : (el.innerText ?? el.textContent ?? '').trim());
     switch (type) {
-      case 'url': return location.href;
-      case 'domain': return location.hostname;
-      case 'title': return document.title;
-      case 'selection': return String(document.getSelection() || '');
-      case 'text': case 'html': {
+      case 'url':
+        return location.href;
+      case 'domain':
+        return location.hostname;
+      case 'title':
+        return document.title;
+      case 'selection':
+        return String(document.getSelection() || '');
+      case 'text':
+      case 'html': {
         let els;
         if (opts.xpath) {
           const r = document.evaluate(opts.xpath, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
@@ -212,17 +302,22 @@ function main() {
         if (!els.length) return { error: `Nothing on the page matches ${opts.selector || opts.xpath}` };
         return pick(els[0]);
       }
-      default: return { error: `{site: ${type}} is not something Arc Snippets can read` };
+      default:
+        return { error: `{site: ${type}} is not something Arc Snippets can read` };
     }
   }
   function packHook(name) {
     if (name === 'gmail-name' || name === 'gmail-email') {
-      const chip = document.querySelector('div[role="dialog"] span[email], .aoD span[email], div[name="to"] span[email], [data-hovercard-id][email]');
+      const chip = document.querySelector(
+        'div[role="dialog"] span[email], .aoD span[email], div[name="to"] span[email], [data-hovercard-id][email]',
+      );
       if (!chip) return '';
       return name === 'gmail-email' ? chip.getAttribute('email') : (chip.getAttribute('name') || chip.textContent || '').trim();
     }
     if (name === 'linkedin-name') {
-      const el = document.querySelector('.msg-entity-lockup__entity-title, .msg-overlay-bubble-header__title, main h1, h1.text-heading-xlarge');
+      const el = document.querySelector(
+        '.msg-entity-lockup__entity-title, .msg-overlay-bubble-header__title, main h1, h1.text-heading-xlarge',
+      );
       return el ? el.textContent.trim() : '';
     }
     return '';
@@ -251,7 +346,12 @@ function main() {
     if (!document.getElementById('arc-snippets-fonts')) {
       const st = document.createElement('style');
       st.id = 'arc-snippets-fonts';
-      st.textContent = [400, 600, 700, 900].map((w) => `@font-face{font-family:"ArcSnippetsInter";font-weight:${w};font-display:swap;src:url("${chrome.runtime.getURL(`fonts/inter-${w}.woff2`)}") format("woff2")}`).join('');
+      st.textContent = [400, 600, 700, 900]
+        .map(
+          (w) =>
+            `@font-face{font-family:"ArcSnippetsInter";font-weight:${w};font-display:swap;src:url("${chrome.runtime.getURL(`fonts/inter-${w}.woff2`)}") format("woff2")}`,
+        )
+        .join('');
       (document.head || document.documentElement).appendChild(st);
     }
     const host = document.createElement('arc-snippets-overlay');
@@ -271,7 +371,8 @@ function main() {
   function openOverlay(node) {
     const o = ensureOverlay();
     const t = lib.settings.theme;
-    if (t === 'system') o.host.removeAttribute('data-theme'); else o.host.setAttribute('data-theme', t);
+    if (t === 'system') o.host.removeAttribute('data-theme');
+    else o.host.setAttribute('data-theme', t);
     o.host.style.display = 'block';
     render(node, o.mount);
   }
@@ -284,18 +385,36 @@ function main() {
       if (match?.delimiter) steps = [...steps, { type: 'insert', text: match.delimiter, html: null, cursorBack: 0, hasCursor: false }];
       const chars = await runSteps(caret.el, sanitizeSteps(steps));
       ask({ type: 'record-usage', snippetId: snippet.id, chars }).catch(() => {});
-    } finally { setTimeout(() => { inserting = false; }, 50); }
+    } finally {
+      setTimeout(() => {
+        inserting = false;
+      }, 50);
+    }
   }
 
   function showForm(snippet, trigger, caret, match) {
     const state = newState();
     const close = () => closeOverlay(caret);
     openOverlay(
-      <div class="ab-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div
+        class="ab-overlay"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) close();
+        }}
+      >
         <div class="ab-panel" role="dialog" aria-modal="true" aria-label={snippet.name}>
-          <FormView snippet={snippet} library={lib} env={env()} trigger={trigger} state={state}
+          <FormView
+            snippet={snippet}
+            library={lib}
+            env={env()}
+            trigger={trigger}
+            state={state}
             onCancel={close}
-            onInsert={(steps) => { closeOverlay(null); finishInsert(caret, match, steps, snippet); }} />
+            onInsert={(steps) => {
+              closeOverlay(null);
+              finishInsert(caret, match, steps, snippet);
+            }}
+          />
         </div>
       </div>,
     );
@@ -303,8 +422,13 @@ function main() {
 
   function useSnippet(snippet, trigger, caret, match) {
     let result = null;
-    try { result = renderSnippet(snippet, { state: newState(), env: { ...env(), onAsync: () => {} }, library: lib, trigger }); } catch { /* show the form with the error */ }
-    if (result && !result.hasForm && canInsert(result) && !unapprovedHosts(result, lib.settings).length) finishInsert(caret, match, buildInsertion(result), snippet);
+    try {
+      result = renderSnippet(snippet, { state: newState(), env: { ...env(), onAsync: () => {} }, library: lib, trigger });
+    } catch {
+      /* show the form with the error */
+    }
+    if (result && !result.hasForm && canInsert(result) && !unapprovedHosts(result, lib.settings).length)
+      finishInsert(caret, match, buildInsertion(result), snippet);
     else showForm(snippet, trigger, caret, match);
   }
 
@@ -314,35 +438,54 @@ function main() {
     const caret = el ? saveCaret(el) : null;
     const close = () => closeOverlay(caret);
     openOverlay(
-      <div class="ab-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div
+        class="ab-overlay"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) close();
+        }}
+      >
         <div class="ab-panel assistant" role="dialog" aria-modal="true" aria-label="Search snippets">
-          <Assistant library={lib} search={searchSnippets} onClose={close}
-            onOpenDashboard={() => { close(); ask({ type: 'open-dashboard', route: 'snippets' }); }}
+          <Assistant
+            library={lib}
+            search={searchSnippets}
+            onClose={close}
+            onOpenDashboard={() => {
+              close();
+              ask({ type: 'open-dashboard', route: 'snippets' });
+            }}
             hotkeyLabel={/Mac/.test(navigator.platform) ? 'Cmd + Shift + Space' : 'Ctrl + Shift + Space'}
             onChoose={(s) => {
               closeOverlay(null);
               const folder = lib.folders.find((f) => f.id === s.folderId);
-              if (!caret && !(folder?.outsideTextBoxes)) { ask({ type: 'notify', message: 'Click into a text box first, then search again.' }).catch(() => {}); return; }
+              if (!caret && !folder?.outsideTextBoxes) {
+                ask({ type: 'notify', message: 'Click into a text box first, then search again.' }).catch(() => {});
+                return;
+              }
               useSnippet(s, s.shortcut, caret || { el: null }, null);
-            }} />
+            }}
+          />
         </div>
       </div>,
     );
   }
 
   /* ---------- typing ---------- */
-  document.addEventListener('input', (e) => {
-    // only real typing: a page cannot trigger snippets with made-up input events
-    if (!e.isTrusted || inserting || !lib || !index.length) return;
-    if (e.inputType && !e.inputType.startsWith('insert')) return;
-    const el = editableOf(e.composedPath()[0]);
-    if (!el || blocked()) return;
-    const before = textBeforeCaret(el);
-    if (!before) return;
-    const m = matchShortcut(index, before);
-    if (!m) return;
-    useSnippet(m.snippet, m.trigger, saveCaret(el), m);
-  }, true);
+  document.addEventListener(
+    'input',
+    (e) => {
+      // only real typing: a page cannot trigger snippets with made-up input events
+      if (!e.isTrusted || inserting || !lib || !index.length) return;
+      if (e.inputType && !e.inputType.startsWith('insert')) return;
+      const el = editableOf(e.composedPath()[0]);
+      if (!el || blocked()) return;
+      const before = textBeforeCaret(el);
+      if (!before) return;
+      const m = matchShortcut(index, before);
+      if (!m) return;
+      useSnippet(m.snippet, m.trigger, saveCaret(el), m);
+    },
+    true,
+  );
 
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg?.type === 'open-assistant') {

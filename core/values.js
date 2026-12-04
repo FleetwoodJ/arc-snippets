@@ -94,7 +94,8 @@ export function equals(a, b) {
 
 export function compare(a, b) {
   if (looksNumeric(a) && looksNumeric(b)) return toNum(a) - toNum(b);
-  const sa = toStr(a), sb = toStr(b);
+  const sa = toStr(a),
+    sb = toStr(b);
   return sa < sb ? -1 : sa > sb ? 1 : 0;
 }
 

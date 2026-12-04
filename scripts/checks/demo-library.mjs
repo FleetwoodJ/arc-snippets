@@ -9,9 +9,24 @@ export function demoLibrary() {
   const now = Date.now();
   const folderId = lib.folders[0].id;
   lib.folders[0].name = 'Service desk';
-  const mk = (name, shortcut, content, rich = false) => ({ id: uid('s_'), folderId, name, shortcut, content, rich, created: now, updated: now, history: [], comments: [] });
+  const mk = (name, shortcut, content, rich = false) => ({
+    id: uid('s_'),
+    folderId,
+    name,
+    shortcut,
+    content,
+    rich,
+    created: now,
+    updated: now,
+    history: [],
+    comments: [],
+  });
   lib.snippets.push(
-    mk('Ticket update', '/tkt', 'Hi {formtext: name=first name; default=there},\n\nAn update on ticket {formtext: name=ticket; default=T0001}: {formmenu: we are investigating; a fix is scheduled; this is resolved; name=status}.\n\nNext update by {time: dddd D MMMM; shift=+2B}.\n\nKind regards,\n{user: name}'),
+    mk(
+      'Ticket update',
+      '/tkt',
+      'Hi {formtext: name=first name; default=there},\n\nAn update on ticket {formtext: name=ticket; default=T0001}: {formmenu: we are investigating; a fix is scheduled; this is resolved; name=status}.\n\nNext update by {time: dddd D MMMM; shift=+2B}.\n\nKind regards,\n{user: name}',
+    ),
     mk('Thank you', '/ty', 'Thank you for getting in touch.'),
     mk('Due date', '/dt', 'Due {time: D MMMM YYYY; shift=+3B}'),
     mk('Bold line', '/rb', '<p><b>Bold</b> text</p>', true),

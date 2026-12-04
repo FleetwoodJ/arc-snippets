@@ -41,7 +41,11 @@ test('an update is only offered when the release is newer', () => {
 });
 
 test('downloads must come from the Arc Snippets repository', () => {
-  const evil = { ...release, html_url: 'https://evil.example/x', assets: [{ ...release.assets[0], browser_download_url: 'https://evil.example/a.dmg' }] };
+  const evil = {
+    ...release,
+    html_url: 'https://evil.example/x',
+    assets: [{ ...release.assets[0], browser_download_url: 'https://evil.example/a.dmg' }],
+  };
   const r = readRelease(evil, '1.2.0', { os: 'mac', arch: 'arm64' });
   assert.equal(r.download, null);
   assert.equal(r.page, `${base}/latest`);

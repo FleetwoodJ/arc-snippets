@@ -19,12 +19,15 @@
     "dist:all": "npm run build && node scripts/fetch-koffi.mjs && electron-builder --mac --win --publish never && node scripts/zip-extension.mjs && node scripts/tidy-release.mjs",
     "install:mac": "node scripts/install-mac.mjs",
     "release": "node scripts/publish.mjs",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "typecheck": "node scripts/checks/typecheck.mjs",
+    "format": "prettier --write \"core/**/*.js\" \"ui/**/*.{js,jsx,css}\" \"desktop/**/*.js\" \"extension/**/*.{js,jsx,css}\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"core/**/*.js\" \"ui/**/*.{js,jsx,css}\" \"desktop/**/*.js\" \"extension/**/*.{js,jsx,css}\" \"scripts/**/*.mjs\""
   },
   "build": {
     "appId": "uk.co.arcsystems.arcsnippets",
     "productName": "Arc Snippets",
-    "copyright": "Copyright © 2026 Arc (U.K.) Systems Ltd",
+    "copyright": "Copyright \u00a9 2026 Arc (U.K.) Systems Ltd",
     "directories": {
       "output": "release",
       "buildResources": "assets/build"
@@ -160,12 +163,15 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
+    "@types/node": "^26.6.11",
     "archiver": "^8.0.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "koffi": "^3.4.0",
     "preact": "^11.2.0",
-    "sharp": "^0.35.6"
+    "prettier": "^3.10.2",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2"
   }
 }

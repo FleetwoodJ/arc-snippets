@@ -13,16 +13,27 @@ export function useLibrary() {
 
   useEffect(() => {
     let off;
-    loadLibrary().then((l) => { libRef.current = l; setLib({ ...l }); });
+    loadLibrary().then((l) => {
+      libRef.current = l;
+      setLib({ ...l });
+    });
     off = platform.onChange((incoming) => {
       if (dirty.current) return; // our own pending save wins; the host merges
       const l = normaliseLibrary(incoming);
       libRef.current = l;
       setLib({ ...l });
     });
-    const flush = () => { if (dirty.current && libRef.current) { platform.save(libRef.current); dirty.current = false; } };
+    const flush = () => {
+      if (dirty.current && libRef.current) {
+        platform.save(libRef.current);
+        dirty.current = false;
+      }
+    };
     window.addEventListener('beforeunload', flush);
-    return () => { off && off(); window.removeEventListener('beforeunload', flush); };
+    return () => {
+      off && off();
+      window.removeEventListener('beforeunload', flush);
+    };
   }, []);
 
   const update = useCallback((mutate, { immediate = false } = {}) => {
@@ -33,8 +44,12 @@ export function useLibrary() {
     setLib({ ...l });
     dirty.current = true;
     clearTimeout(timer.current);
-    const save = () => { platform.save(libRef.current); dirty.current = false; };
-    if (immediate) save(); else timer.current = setTimeout(save, 400);
+    const save = () => {
+      platform.save(libRef.current);
+      dirty.current = false;
+    };
+    if (immediate) save();
+    else timer.current = setTimeout(save, 400);
   }, []);
 
   return [lib, update];
@@ -51,11 +66,22 @@ export function useHashRoute() {
   return route;
 }
 
-export const go = (...parts) => { location.hash = '#/' + parts.filter((p) => p !== undefined && p !== null && p !== '').map(encodeURIComponent).join('/'); };
+export const go = (...parts) => {
+  location.hash =
+    '#/' +
+    parts
+      .filter((p) => p !== undefined && p !== null && p !== '')
+      .map(encodeURIComponent)
+      .join('/');
+};
 
 export function useToast() {
   const [msg, setMsg] = useState(null);
   const t = useRef();
-  const show = useCallback((m) => { setMsg(m); clearTimeout(t.current); t.current = setTimeout(() => setMsg(null), 3200); }, []);
+  const show = useCallback((m) => {
+    setMsg(m);
+    clearTimeout(t.current);
+    t.current = setTimeout(() => setMsg(null), 3200);
+  }, []);
   return [msg, show];
 }

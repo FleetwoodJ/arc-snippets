@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const src = join(root, 'build/extension');
-if (!existsSync(join(src, 'manifest.json'))) { console.error('Run npm run build first'); process.exit(1); }
+if (!existsSync(join(src, 'manifest.json'))) {
+  console.error('Run npm run build first');
+  process.exit(1);
+}
 mkdirSync(join(root, 'release'), { recursive: true });
 const file = join(root, 'release', `Arc-Snippets-extension-${version}.zip`);
 const out = createWriteStream(file);

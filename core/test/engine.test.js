@@ -8,12 +8,27 @@ import { buildIndex, matchShortcut, findConflicts } from '../matcher.js';
 import { emptyLibrary, mergeLibraries, exportFolders, importFolders, saveSnippet } from '../library.js';
 
 const NOW = new Date(2026, 11, 3, 14, 5, 9); // Thu 3 Dec 2026 14:05:09
-const env = { now: () => new Date(NOW), locale: 'en-GB', clipboard: 'Order #12345 for Jane', user: { name: 'Sam Patel', email: 'sam@example.com', props: { team: 'Service desk' } } };
+const env = {
+  now: () => new Date(NOW),
+  locale: 'en-GB',
+  clipboard: 'Order #12345 for Jane',
+  user: { name: 'Sam Patel', email: 'sam@example.com', props: { team: 'Service desk' } },
+};
 
 function out(content, opts = {}) {
-  const r = renderSnippet({ id: 's1', content, shortcut: '/t', rich: !!opts.rich }, { env, state: opts.state, library: opts.library, trigger: opts.trigger });
+  const r = renderSnippet(
+    { id: 's1', content, shortcut: '/t', rich: !!opts.rich },
+    { env, state: opts.state, library: opts.library, trigger: opts.trigger },
+  );
   const steps = buildInsertion(r);
-  return { text: steps.filter((s) => s.type === 'insert').map((s) => s.text).join(''), r, steps };
+  return {
+    text: steps
+      .filter((s) => s.type === 'insert')
+      .map((s) => s.text)
+      .join(''),
+    r,
+    steps,
+  };
 }
 
 test('plain text and escapes', () => {
@@ -82,7 +97,8 @@ test('formula can use a field defined later', () => {
 });
 
 test('multiple menu, formatter, itemformatter', () => {
-  const t = '{formmenu: Item A; Item B; multiple=yes; default=Item A; itemformatter=item -> upper(item); formatter=items -> join(items, "; ") if count(items) > 0 else "None"}';
+  const t =
+    '{formmenu: Item A; Item B; multiple=yes; default=Item A; itemformatter=item -> upper(item); formatter=items -> join(items, "; ") if count(items) > 0 else "None"}';
   assert.equal(out(t).text, 'ITEM A');
   const state = newState();
   state.values.set('#' + parseTemplate(t)[0].id, []);
@@ -125,7 +141,11 @@ test('notes, cursor, clipboard, user, snippet', () => {
   assert.equal(out('{=extractregex({clipboard}, "#(\\\\d+)")}').text, '12345');
   assert.equal(out('{user: name} / {user: team}').text, 'Sam Patel / Service desk');
   assert.equal(out('{snippet: trigger}', { trigger: '/T' }).text, '/T');
-  assert.equal(out('{if: {snippet: trigger} = upper({snippet: trigger}); trim=yes} LOUD {else: trim=yes} quiet {endif: trim=yes}', { trigger: '/T' }).text, 'LOUD');
+  assert.equal(
+    out('{if: {snippet: trigger} = upper({snippet: trigger}); trim=yes} LOUD {else: trim=yes} quiet {endif: trim=yes}', { trigger: '/T' })
+      .text,
+    'LOUD',
+  );
 });
 
 test('import', () => {
@@ -145,7 +165,8 @@ test('autopilot actions split insertion', () => {
 test('error command and validation', () => {
   const r = out('{formtext: name=first}{if: first = ""}{error: Enter a name; block=yes}{endif}');
   assert.equal(canInsert(r.r), false);
-  const s = newState(); s.values.set('first', 'Ann');
+  const s = newState();
+  s.values.set('first', 'Ann');
   assert.equal(canInsert(out('{formtext: name=first}{if: first = ""}{error: Enter a name; block=yes}{endif}', { state: s }).r), true);
   const v = out('{formtext: name=e; default=bad; validate=["email"]}');
   assert.equal(canInsert(v.r), false);
@@ -163,7 +184,11 @@ test('run and button', () => {
 });
 
 test('code blocks with for, if and try', () => {
-  const snippet = { id: 'c', content: '{run: total = 0\nfor x in [1, 2, 3]\n  if x > 1\n    total = total + x\n  endif\nendfor\ntry\n  error("bad")\ncatcherror\n  msg = "caught"\nendtry}{=total} {=msg}' };
+  const snippet = {
+    id: 'c',
+    content:
+      '{run: total = 0\nfor x in [1, 2, 3]\n  if x > 1\n    total = total + x\n  endif\nendfor\ntry\n  error("bad")\ncatcherror\n  msg = "caught"\nendtry}{=total} {=msg}',
+  };
   const r = renderSnippet(snippet, { env, state: newState() });
   assert.equal(buildInsertion(r)[0].text, '5 caught');
 });
@@ -183,7 +208,8 @@ test('formdate', () => {
   const r = out('{formdate: DD/MM/YYYY; name=d}');
   assert.equal(r.text, '03/12/2026');
   assert.equal(r.r.fields[0].mode, 'date');
-  const s = newState(); s.values.set('d', '2027-01-05');
+  const s = newState();
+  s.values.set('d', '2027-01-05');
   assert.equal(out('{formdate: DD/MM/YYYY; name=d} {=d}', { state: s }).text, '05/01/2027 05/01/2027');
   const t = out('{formdate: HH:mm; default={time: HH:mm}}');
   assert.equal(t.r.fields[0].mode, 'time');
@@ -217,7 +243,11 @@ test('date helpers', () => {
 
 test('shortcut matching', () => {
   const lib = {
-    folders: [{ id: 'a', trigger: 'start' }, { id: 'b', trigger: 'both' }, { id: 'c', trigger: 'anywhere' }],
+    folders: [
+      { id: 'a', trigger: 'start' },
+      { id: 'b', trigger: 'both' },
+      { id: 'c', trigger: 'anywhere' },
+    ],
     snippets: [
       { id: '1', folderId: 'a', shortcut: '/ty' },
       { id: '2', folderId: 'a', shortcut: '/tyx' },
@@ -265,7 +295,10 @@ test('a fresh install has no snippets and every command pack off', () => {
 
 test('formulas work without any pack', () => {
   const lib = emptyLibrary();
-  const vat = { id: 'v', content: 'Net: {formtext: name=net; default=100}\nVAT: {=net * 20 / 100; format=$,.2f}\nTotal: {=net * 1.2; format=$,.2f}' };
+  const vat = {
+    id: 'v',
+    content: 'Net: {formtext: name=net; default=100}\nVAT: {=net * 20 / 100; format=$,.2f}\nTotal: {=net * 1.2; format=$,.2f}',
+  };
   const text = buildInsertion(renderSnippet(vat, { env, library: lib }))[0].text;
   assert.match(text, /VAT: £20\.00/);
   assert.match(text, /Total: £120\.00/);
@@ -273,10 +306,18 @@ test('formulas work without any pack', () => {
 
 test('import reads folders of text and html snippets', () => {
   const lib = emptyLibrary();
-  const file = { version: 7, folders: [{ name: 'Team', snippets: [
-    { name: 'Plain', shortcut: '/p', type: 'text', text: 'Hello {cursor}', html: '<p>ignored</p>' },
-    { name: 'Rich', shortcut: '/r', type: 'html', text: 'Bold', html: '<p style="x" data-mce-style="x"><b>Bold</b></p>' },
-  ] }] };
+  const file = {
+    version: 7,
+    folders: [
+      {
+        name: 'Team',
+        snippets: [
+          { name: 'Plain', shortcut: '/p', type: 'text', text: 'Hello {cursor}', html: '<p>ignored</p>' },
+          { name: 'Rich', shortcut: '/r', type: 'html', text: 'Bold', html: '<p style="x" data-mce-style="x"><b>Bold</b></p>' },
+        ],
+      },
+    ],
+  };
   const ids = importFolders(lib, file, { cleanHtml: (h) => h.replace(/ data-mce-style="[^"]*"/g, '') });
   assert.equal(ids.length, 1);
   const [plain, rich] = lib.snippets;
