@@ -94,6 +94,8 @@ const SAFE_IMAGE = /^data:image\/(png|gif|jpe?g|webp);base64,[a-z0-9+/=\s]+$/i;
 
 // Exported for the unit tests.
 export function cleanUrl(name, value) {
+  // Control characters are removed on purpose: browsers ignore them, so they could hide javascript: and the like.
+  // eslint-disable-next-line no-control-regex
   const v = value.trim().replace(/[\u0000-\u001F\u007F\s]+/g, '');
   // Browsers read a backslash as a slash, so "/\host/x" would reach another computer: in the desktop app
   // that is a Windows network path (file://host/x), which can hand over the person's Windows sign-in.

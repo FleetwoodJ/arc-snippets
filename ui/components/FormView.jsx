@@ -193,7 +193,7 @@ function foldCursors(nodes) {
 }
 
 function Nodes({ nodes, rich, onChange, onButton, autoFocus, firstFieldId }) {
-  return foldCursors(nodes).map((n, i) => {
+  return foldCursors(nodes).map((n) => {
     if (n.kind === 'note') {
       const s = n.seg;
       if (!s.preview) return null;
@@ -290,7 +290,7 @@ export function FormView({
   insertLabel = 'Insert',
   onResult,
 }) {
-  const [ver, setVer] = useState(0);
+  const [, setVer] = useState(0); // bumped to draw the form again
   const stateRef = useRef(externalState || newState());
   useEffect(() => {
     if (externalState) stateRef.current = externalState;

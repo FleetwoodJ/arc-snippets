@@ -364,7 +364,7 @@ function CommentsDialog({ snippet, author, onAdd, onClose }) {
   );
 }
 
-function AiDialog({ lib, onUse, onClose, toast }) {
+function AiDialog({ lib, onUse, onClose }) {
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
@@ -868,7 +868,6 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
       {dialog?.kind === 'ai' && (
         <AiDialog
           lib={lib}
-          toast={toast}
           onClose={() => setDialog(null)}
           onUse={(t) => {
             set({ content: draft.rich ? escapeHtml(t).replace(/\n/g, '<br>') : t });

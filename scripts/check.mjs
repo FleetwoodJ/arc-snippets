@@ -1,7 +1,7 @@
 // npm run check: everything worth knowing before a release.
-//   1. unit tests   2. a full type check   3. a fresh build
-//   4. every dashboard page and the popup in the desktop runtime
-//   5. the browser extension in Google Chrome (skipped if Chrome is not installed)
+//   1. unit tests   2. a full type check   3. the linter   4. a fresh build
+//   5. every dashboard page and the popup in the desktop runtime
+//   6. the browser extension in Google Chrome (skipped if Chrome is not installed)
 // Uses made-up data only, in throwaway profiles that are deleted afterwards.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
@@ -38,6 +38,14 @@ step('the type check finds no problems', () => {
   const { real } = typecheck(root);
   if (real.length) throw new Error(real.slice(0, 3).join(' | '));
 });
+// The linter: likely mistakes such as unused variables, misspelt names and code that can never run.
+step('the linter finds no problems', () =>
+  execFileSync(process.execPath, [join(root, 'node_modules', 'eslint', 'bin', 'eslint.js'), '.'], {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: 'pipe',
+  }),
+);
 step('the app builds', () => execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs')], { cwd: root, stdio: 'pipe' }));
 
 // A script that does not parse makes the runtime show an error box and wait, so check it first.

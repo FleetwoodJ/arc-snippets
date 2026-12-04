@@ -162,7 +162,7 @@ const NAME_RE = /^\s*(=|`[^`]+`|[A-Za-z][\w-]*)/;
 
 let nextId = 1;
 
-function parseCommand(body, cmdStartOffset) {
+function parseCommand(body) {
   // body excludes the outer braces
   const m = NAME_RE.exec(body);
   if (!m) return null;
@@ -240,7 +240,7 @@ function lex(src, { html = false, setting = false } = {}) {
       if (end > 0) {
         let body = src.slice(i + 1, end - 1);
         if (html) body = decodeEntities(body.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''));
-        const node = parseCommand(body, i);
+        const node = parseCommand(body);
         if (node) {
           flush();
           node.id = nextId++;

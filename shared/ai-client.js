@@ -18,15 +18,21 @@ export async function draftWithClaude({ apiKey, model, system, prompt }) {
       messages: [{ role: 'user', content: prompt }],
     });
   } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) throw new Error('Your Anthropic API key was not accepted. Check it in Settings.');
-    if (error instanceof Anthropic.RateLimitError) throw new Error('Too many requests right now. Try again in a minute.');
-    if (error instanceof Anthropic.BadRequestError) throw new Error(`The request was rejected: ${error.message}`);
-    if (error instanceof Anthropic.APIConnectionError) throw new Error('Could not reach the Anthropic API. Check your connection.');
-    if (error instanceof Anthropic.APIError) throw new Error(`Anthropic API error ${error.status}: ${error.message}`);
+    if (error instanceof Anthropic.AuthenticationError)
+      throw new Error('Your Anthropic API key was not accepted. Check it in Settings.', { cause: error });
+    if (error instanceof Anthropic.RateLimitError) throw new Error('Too many requests right now. Try again in a minute.', { cause: error });
+    if (error instanceof Anthropic.BadRequestError) throw new Error(`The request was rejected: ${error.message}`, { cause: error });
+    if (error instanceof Anthropic.APIConnectionError)
+      throw new Error('Could not reach the Anthropic API. Check your connection.', { cause: error });
+    if (error instanceof Anthropic.APIError) throw new Error(`Anthropic API error ${error.status}: ${error.message}`, { cause: error });
     throw error;
   }
   if (response.stop_reason === 'refusal') throw new Error('Claude declined to draft this template. Try describing it differently.');
-  const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
+  const text = response.content
+    .filter((b) => b.type === 'text')
+    .map((b) => b.text)
+    .join('')
+    .trim();
   if (!text) throw new Error('No draft came back. Try again.');
   return text;
 }

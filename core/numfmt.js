@@ -108,7 +108,7 @@ export function formatNumber(value, spec, locale = 'en-GB') {
       body = precision !== undefined ? trimZeros(x.toPrecision(precision)) : String(Number(x.toPrecision(12)));
   }
   if (trim) body = trimZeros(body);
-  if (Number(body) === 0 && !/[1-9]/.test(body)) negative = false && negative;
+  if (Number(body) === 0 && !/[1-9]/.test(body)) negative = false; // no minus sign on zero
 
   let [intPart, frac] = body.split('.');
   if (comma) intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, group);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { useLibrary, useHashRoute, useToast, go } from './store.js';
+import { useLibrary, useHashRoute, useToast } from './store.js';
 import { Icon } from './ui.jsx';
 import { DialogHost } from './dialogs.jsx';
 import { Palette } from './Palette.jsx';

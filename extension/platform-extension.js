@@ -25,6 +25,7 @@ window.arcPlatform = {
     } catch (e) {
       throw new Error(
         /quota/i.test(e?.message || '') ? 'The browser has no room left for your snippets.' : 'The browser would not store your snippets.',
+        { cause: e },
       );
     }
   },
