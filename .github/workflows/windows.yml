@@ -26,4 +26,6 @@ jobs:
       - name: Full check
         run: npm run check
       - name: Desktop app starts on Windows
+        # runs even when the full check fails, so both sets of results are always seen
+        if: success() || failure()
         run: node scripts/checks/start-check.mjs

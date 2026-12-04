@@ -81,12 +81,14 @@ app
       await win.webContents.executeJavaScript(`document.querySelector('.theme-toggle').click(); 1`);
       await sleep(900);
       return win.webContents.executeJavaScript(
-        `({ checked: String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode'), bg: getComputedStyle(document.body).backgroundColor, saved: JSON.parse(localStorage.getItem('arc-snippets-library')).settings.theme })`,
+        `({ checked: String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode'), bg: getComputedStyle(document.body).backgroundColor, token: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), attr: document.documentElement.dataset.theme || '', saved: JSON.parse(localStorage.getItem('arc-snippets-library')).settings.theme })`,
       );
     };
     const before = await win.webContents.executeJavaScript(
       `String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode')`,
     );
+    // Windows High Contrast replaces page colours on purpose, so there only the theme setting itself is checked.
+    const forced = await win.webContents.executeJavaScript(`matchMedia('(forced-colors: active)').matches`);
     const a = await themeAfterClick();
     const b = await themeAfterClick();
     const darkFirst = before === 'false' ? a : b,
@@ -95,12 +97,12 @@ app
       'light and dark button changes the theme and remembers it',
       darkFirst.checked === 'true' &&
         ['dark', 'system'].includes(darkFirst.saved) &&
-        darkFirst.bg === 'rgb(48, 42, 50)' &&
+        (forced || darkFirst.bg === 'rgb(48, 42, 50)') &&
         lightAfter.checked === 'false' &&
         ['light', 'system'].includes(lightAfter.saved) &&
         lightAfter.saved !== darkFirst.saved &&
-        lightAfter.bg === 'rgb(255, 255, 255)',
-      JSON.stringify({ before, a, b }),
+        (forced || lightAfter.bg === 'rgb(255, 255, 255)'),
+      JSON.stringify({ forced, before, a, b }),
     );
 
     // A failed save is shown, and the message goes once saving works again.
@@ -205,6 +207,36 @@ app
     await sleep(500);
     const order = await win.webContents.executeJavaScript(`[...${stored}.folders].sort((a, b) => a.order - b.order).map((f) => f.name)`);
     check('Alt+Down moves a folder down the list', order[0] === 'Second folder', JSON.stringify(order));
+
+    // Resizing: the arrow keys widen the snippet list and the snippet pane, the sizes are remembered,
+    // and double-clicking puts them back.
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + `#/snippets/${first.folderId}/${first.id}`);
+    await sleep(700);
+    const sizes = await win.webContents.executeJavaScript(`(async () => {
+      const wait = () => new Promise((r) => setTimeout(r, 150));
+      const key = (el, k) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+      const [tree, split] = document.querySelectorAll('.resizer');
+      const listWidth = () => Math.round(document.querySelector('.tree').getBoundingClientRect().width);
+      const paneWidth = () => Math.round(document.querySelector('.split.resizable .pane').getBoundingClientRect().width);
+      const before = { list: listWidth(), pane: paneWidth() };
+      key(tree, 'ArrowRight'); await wait(); key(tree, 'ArrowRight'); await wait();
+      key(split, 'ArrowLeft'); await wait();
+      const after = { list: listWidth(), pane: paneWidth(), savedList: localStorage.getItem('arc-tree-width'), savedSplit: localStorage.getItem('arc-editor-split') };
+      tree.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); split.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await wait();
+      const reset = { list: listWidth(), savedList: localStorage.getItem('arc-tree-width'), savedSplit: localStorage.getItem('arc-editor-split') };
+      return { before, after, reset, names: [tree.getAttribute('aria-label'), split.getAttribute('aria-label')] };
+    })()`);
+    check(
+      'the snippet list and the snippet pane can be resized from the keyboard, are remembered, and reset on double-click',
+      sizes.after.list === sizes.before.list + 40 &&
+        sizes.after.pane < sizes.before.pane &&
+        sizes.after.savedList === '340' &&
+        sizes.after.savedSplit === '45' &&
+        sizes.reset.list === sizes.before.list &&
+        sizes.reset.savedList === null &&
+        sizes.reset.savedSplit === null,
+      JSON.stringify(sizes),
+    );
 
     // Search: Ctrl+K opens it, typing a shortcut finds the snippet, Enter opens it.
     await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/analytics');
