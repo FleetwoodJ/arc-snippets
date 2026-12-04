@@ -470,14 +470,17 @@ export function Assistant({ library, search, onChoose, onClose, onOpenDashboard,
   const preview = (s) =>
     (s.content || '')
       .replace(/<[^>]+>/g, ' ')
-      .replace(/\{[^}]*\}/g, '…')
+      .replace(/\{[^}]*\}/g, previewOf)
       .replace(/\s+/g, ' ')
+      .replace(/(…\s*)+/g, '… ')
       .trim()
       .slice(0, 140);
   return (
     <div class="ab-assist ab-root">
       <div class="ab-assist-search">
-        <span class="ab-assist-dot" aria-hidden="true" />
+        <svg class="ab-assist-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" />
+        </svg>
         <input
           ref={inputRef}
           value={q}
@@ -526,4 +529,21 @@ export function Assistant({ library, search, onChoose, onClose, onOpenDashboard,
       </div>
     </div>
   );
+}
+
+// What a command looks like in a one-line preview: a field shows its default (or first choice, or its
+// name), commands that insert nothing are left out, and anything else is an ellipsis.
+const SILENT = /^(end\w*|if|elseif|else|note|key|wait|click|repeat|cursor|site|urlsend)$/;
+function previewOf(cmd) {
+  const m = cmd.match(/^\{\s*(=|[\w-]+)\s*:?([\s\S]*)\}$/);
+  if (!m) return '…';
+  const [, id, rest] = m;
+  if (SILENT.test(id)) return ' ';
+  const parts = rest
+    .split(/(?<!\\);/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const setting = (key) => parts.find((p) => new RegExp(`^${key}\\s*=`).test(p))?.replace(/^[\w ]+=\s*/, '');
+  if (!id.startsWith('form')) return '…';
+  return setting('default') || parts.find((p) => !/^[\w ]+=/.test(p)) || setting('name') || '…';
 }

@@ -18,6 +18,7 @@ function greeting(name) {
 export function HomePage({ lib, update, toast }) {
   const p = getPlatform();
   const count = lib.snippets.length;
+  const recent = [...lib.snippets].sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 3);
   const newSnippet = () => {
     const folder = lib.folders.find((f) => !f.readOnly) || lib.folders[0];
     const id = uid('s_');
@@ -43,12 +44,25 @@ export function HomePage({ lib, update, toast }) {
             Your snippets
           </h2>
           {count ? (
-            <p class="home-count">
-              <span class="v">{fmtInt(count)}</span>
-              <span class="muted small">
-                {count === 1 ? 'snippet' : 'snippets'} in {lib.folders.length} {lib.folders.length === 1 ? 'folder' : 'folders'}
-              </span>
-            </p>
+            <>
+              <p class="home-count">
+                <span class="v">{fmtInt(count)}</span>
+                <span class="muted small">
+                  {count === 1 ? 'snippet' : 'snippets'} in {lib.folders.length} {lib.folders.length === 1 ? 'folder' : 'folders'}
+                </span>
+              </p>
+              <div class="home-recent">
+                <h3 class="muted small">Recently changed</h3>
+                <ul>
+                  {recent.map((s) => (
+                    <li>
+                      <a href={`#/snippets/${s.folderId}/${s.id}`}>{s.name || 'Untitled snippet'}</a>
+                      {s.shortcut && <span class="mono small muted">{s.shortcut}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
           ) : (
             <p class="muted small">
               No snippets yet. Make one, or see the three steps in <a href="#/help/start">Get started</a>.

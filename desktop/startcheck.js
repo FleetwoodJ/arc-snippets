@@ -10,10 +10,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const report = (r) => {
   console.log('ARC_START_CHECK ' + JSON.stringify(r));
+  // Stop the keyboard listener first, as a normal quit does: a key event arriving while the app
+  // closes would otherwise stop it with a crash report.
+  try {
+    uIOhook.stop();
+  } catch {
+    /* not running */
+  }
   app.exit(r.every((x) => x.ok) ? 0 : 1);
 };
 
-export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregroundApp, addSnippet }) {
+export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregroundApp, addSnippet, setTheme, frameTheme }) {
   const fail = (e) => report([{ name: 'the app runs without an uncaught error', ok: false, detail: String(e?.stack || e).slice(0, 400) }]);
   process.on('uncaughtException', fail);
   process.on('unhandledRejection', fail);
@@ -81,6 +88,14 @@ export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregr
         }
       });
     }
+    await check('the window frame follows the Light and Dark setting', async () => {
+      const seen = [];
+      for (const theme of ['dark', 'light', 'system']) {
+        setTheme(theme);
+        seen.push(frameTheme());
+      }
+      return seen.join() === 'dark,light,system' || seen.join();
+    });
     await check('the dashboard opens and draws', async () => {
       showDashboard();
       const wc = getDashboard().webContents;

@@ -7,6 +7,7 @@
 //      otherwise show up in Launchpad and Spotlight as extra Arc Snippets apps.
 import { readdirSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { listPackage } from '@electron/asar';
 
@@ -32,6 +33,22 @@ for (const name of unpacked) {
   if (!mac) need.push(join('koffi', `win32_${name.includes('arm64') ? 'arm64' : 'x64'}`, 'koffi.node'));
   for (const f of need) if (!existsSync(join(resources, f))) problems.push(`${name} is missing ${f}`);
   if (mac && existsSync(join(resources, 'koffi'))) problems.push(`${name} contains koffi, which only Windows needs`);
+  // The app is called Arc Snippets everywhere: no file or helper app may carry the runtime's name.
+  // (The Mac runtime framework is loaded by its name, so it is the one exception.)
+  const top = mac ? join(dir, name, 'Arc Snippets.app', 'Contents') : join(dir, name);
+  const named = [
+    ...readdirSync(top),
+    ...readdirSync(resources).map((n) => 'Resources/' + n),
+    ...(mac ? readdirSync(join(top, 'Frameworks')).map((n) => 'Frameworks/' + n) : []),
+  ].filter((n) => /electron/i.test(n) && !/^Frameworks\/Electron Framework\.framework$/.test(n));
+  if (named.length) problems.push(`${name} has files named after the runtime: ${named.join(', ')}`);
+  if (!existsSync(join(resources, 'licenses', 'runtime-MIT.txt'))) problems.push(`${name} is missing licenses/runtime-MIT.txt`);
+  if (mac && process.platform === 'darwin')
+    for (const helper of readdirSync(join(top, 'Frameworks')).filter((n) => n.endsWith('.app'))) {
+      const plist = join(top, 'Frameworks', helper, 'Contents', 'Info.plist');
+      const inner = execFileSync('plutil', ['-extract', 'CFBundleName', 'raw', plist], { encoding: 'utf8' }).trim();
+      if (/electron/i.test(inner)) problems.push(`${name}: ${helper} is still called ${inner}`);
+    }
 }
 if (strays.size) problems.unshift(`the packed app contains files that should not ship: ${[...strays].join(', ')}`);
 

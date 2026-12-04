@@ -6,13 +6,14 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runtimePath } from './runtime.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-// The Electron program itself, not the electron.cmd wrapper, which Windows will not start without a shell.
-const electron = createRequire(import.meta.url)('electron');
+// The runtime program itself, not the electron.cmd wrapper, which Windows will not start without a shell.
+// On a Mac, a copy named Arc Snippets (see runtime.mjs).
+const electron = runtimePath(root);
 const data = mkdtempSync(join(tmpdir(), 'arc-start-check-'));
 // --hidden starts in the tray, as at sign-in, so the check decides what opens.
 const run = spawnSync(electron, ['.', '--hidden'], {

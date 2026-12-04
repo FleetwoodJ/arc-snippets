@@ -35,7 +35,7 @@ export async function buildDiagnostics(lib) {
     `${PRODUCT_NAME} ${p.version || 'development'}`,
     `Where: ${where}`,
     d
-      ? `System: ${d.os} ${d.osVersion} ${d.arch}, Electron ${d.electron}`
+      ? `System: ${d.os} ${d.osVersion} ${d.arch}, runtime ${d.electron}`
       : `Browser: ${navigator.userAgent.match(/(Edg|Chrome)\/[\d.]+/g)?.join(', ') || navigator.userAgent.slice(0, 120)}`,
     `Library: ${lib.snippets.length} snippets in ${lib.folders.length} folders, ${shared.length} shared libraries${
       shared.some((x) => x.error) ? ` (${shared.filter((x) => x.error).length} with a problem)` : ''

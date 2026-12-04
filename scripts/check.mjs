@@ -1,15 +1,15 @@
 // npm run check: everything worth knowing before a release.
 //   1. unit tests   2. a full type check   3. a fresh build
-//   4. every dashboard page and the popup in Electron
+//   4. every dashboard page and the popup in the desktop runtime
 //   5. the browser extension in Google Chrome (skipped if Chrome is not installed)
 // Uses made-up data only, in throwaway profiles that are deleted afterwards.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromeCheck } from './checks/chrome-check.mjs';
 import { typecheck } from './checks/typecheck.mjs';
+import { runtimePath } from './checks/runtime.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const results = [];
@@ -44,8 +44,9 @@ step('the app builds', () => execFileSync(process.execPath, [join(root, 'scripts
 step('the Electron check script parses', () =>
   execFileSync(process.execPath, ['--check', join(root, 'scripts', 'checks', 'electron-check.mjs')], { stdio: 'pipe' }),
 );
-// The Electron program itself, not the electron.cmd wrapper, which Windows will not start without a shell.
-const electron = createRequire(import.meta.url)('electron');
+// The runtime program itself, not the electron.cmd wrapper, which Windows will not start without a shell.
+// On a Mac, a copy named Arc Snippets (see checks/runtime.mjs).
+const electron = runtimePath(root);
 const parses = results.at(-1).ok;
 const run = !parses
   ? { stdout: '', stderr: 'skipped: the script does not parse' }

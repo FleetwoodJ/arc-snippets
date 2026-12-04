@@ -1,7 +1,7 @@
 {
   "name": "arc-snippets",
   "productName": "Arc Snippets",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "description": "Arc Snippets: snippets and smart templates that type for you in any app. Free, no limits.",
   "author": { "name": "Arc (U.K.) Systems Ltd" },
   "license": "SEE LICENSE IN LICENSE",
@@ -29,6 +29,7 @@
     "extraMetadata": { "author": { "name": "Arc (U.K.) Systems Ltd", "url": null } },
     "productName": "Arc Snippets",
     "copyright": "Copyright \u00a9 2026 Arc (U.K.) Systems Ltd",
+    "afterPack": "scripts/after-pack.cjs",
     "directories": {
       "output": "release",
       "buildResources": "assets/build"

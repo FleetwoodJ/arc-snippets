@@ -845,13 +845,13 @@ textarea.input {
   color: var(--muted);
 }
 .tile {
-  background: var(--arc-dark);
+  /* Arc dark in light mode, a raised surface in dark mode, so the tiles look solid in both */
+  background: var(--tile);
   color: var(--white);
   border-radius: var(--radius);
   padding: 18px 20px;
-}
-.tile {
-  border: 1px solid var(--edge);
+  /* transparent, so it shows only under Windows High Contrast */
+  border: 1px solid transparent;
 }
 .tile .v {
   font: 900 30px/1.1 var(--font);
@@ -2171,4 +2171,72 @@ a.link-card h3 {
 }
 a.ab-btn {
   text-decoration: none;
+}
+
+/* On narrow windows (a laptop at 125% or 150% scaling) the snippet list takes less room, so the editor
+   keeps enough width to work in. */
+@media (max-width: 1000px) {
+  .workspace {
+    grid-template-columns: minmax(200px, min(var(--tree-w, 300px), 36%)) minmax(0, 1fr);
+  }
+}
+
+/* History, Comments and More stay together when the snippet name needs the room */
+.editor-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* Guide: a heading row for each group of commands */
+.tbl tr.group-row th {
+  text-align: left;
+  font: 700 13px/1.3 var(--font);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--surface-alt);
+  padding: 10px 12px;
+  border-bottom: 0;
+}
+.tbl tbody + tbody tr.group-row th {
+  border-top: 12px solid var(--bg);
+}
+
+/* Home: the three most recently changed snippets */
+.home-recent h3 {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.home-recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.home-recent li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.home-recent a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card.narrow {
+  max-width: 520px;
+}
+/* the try box grows to the height of the card beside it */
+.home-top .card > div:last-child:has(> textarea.tryit) {
+  flex: 1;
+  display: flex;
+}
+.home-top textarea.tryit {
+  flex: 1;
+  min-height: 96px;
+  max-width: none;
 }

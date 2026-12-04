@@ -28,6 +28,7 @@
   --strong-ink: var(--white);
   --switch-on: var(--arc-dark);
   --edge: transparent;
+  --tile: var(--arc-dark);
   --arrow-stroke: var(--arc-dark);
   --radius: 10px;
   color-scheme: light;
@@ -52,6 +53,7 @@
     --strong-ink: var(--arc-dark);
     --switch-on: var(--arc-green);
     --edge: var(--line-strong);
+    --tile: var(--surface-alt);
     --arrow-stroke: transparent;
     color-scheme: dark;
   }
@@ -74,6 +76,7 @@
   --strong-ink: var(--arc-dark);
   --switch-on: var(--arc-green);
   --edge: var(--line-strong);
+  --tile: var(--surface-alt);
   --arrow-stroke: transparent;
   color-scheme: dark;
 }

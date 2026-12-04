@@ -65,6 +65,7 @@ app
 
     const first = lib.snippets[0];
     const unnamed = [];
+    const headings = [];
     for (const route of [...ROUTES, `snippets/${first.folderId}/${first.id}`]) {
       errors.length = 0;
       await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/' + route);
@@ -73,8 +74,11 @@ app
       const name = route.startsWith('snippets/') ? 'snippets/<snippet>' : route;
       check(`dashboard #/${name} renders without errors`, text > 50 && errors.length === 0, errors.slice(0, 2).join(' | '));
       unnamed.push(...(await win.webContents.executeJavaScript(UNNAMED)).map((x) => `#/${name}: ${x}`));
+      const h1s = await win.webContents.executeJavaScript(`document.querySelectorAll('h1').length`);
+      if (h1s !== 1 && route !== 'print') headings.push(`#/${name}: ${h1s}`);
     }
     check('every field, button and link has a name screen readers can read', unnamed.length === 0, unnamed.slice(0, 4).join(' | '));
+    check('every page has one main heading', headings.length === 0, headings.join(' | '));
 
     // The light or dark button by the logo: changes the page colours straight away and is remembered.
     await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/snippets');

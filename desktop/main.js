@@ -15,6 +15,7 @@ import {
   systemPreferences,
   Notification,
   safeStorage,
+  nativeTheme,
 } from 'electron';
 import { join } from 'node:path';
 import { readFileSync, existsSync, watchFile, unwatchFile, accessSync, constants as fsc } from 'node:fs';
@@ -97,6 +98,14 @@ function loadLib() {
   charMap = makeCharMap(lib.settings.keyboardLayout);
 }
 
+// The window frame (the title bar on Windows and macOS) follows the theme chosen in Settings.
+function applyTheme() {
+  const t = lib.settings.theme;
+  const source = t === 'light' || t === 'dark' ? t : 'system';
+  if (nativeTheme.themeSource !== source) nativeTheme.themeSource = source;
+}
+const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#302A32' : '#FFFFFF');
+
 let saveTimer = null;
 let saveError = ''; // why the last save failed, or '' when saving works
 function saveLib() {
@@ -155,6 +164,7 @@ function setLib(next, { from = null, broadcast = true } = {}) {
   if (prev.settings.keyboardLayout !== lib.settings.keyboardLayout) charMap = makeCharMap(lib.settings.keyboardLayout);
   if (prev.settings.assistantHotkey !== lib.settings.assistantHotkey) registerHotkey();
   if (prev.settings.launchAtLogin !== lib.settings.launchAtLogin) applyLoginItem();
+  applyTheme();
   updateTray();
   writeSharedLibraries();
   watchSharedLibraries();
@@ -200,7 +210,7 @@ function showDashboard(route) {
       minHeight: 600,
       show: false,
       title: PRODUCT_NAME,
-      backgroundColor: '#302A32',
+      backgroundColor: windowBackground(),
       icon: join(ICONS, 'icon-256.png'),
       autoHideMenuBar: true,
       webPreferences: webPrefs,
@@ -909,6 +919,7 @@ app.on('will-quit', () => {
 
 app.whenReady().then(() => {
   loadLib();
+  applyTheme();
   loadPairing();
   registerIpc();
   tray = new Tray(trayImage());
@@ -963,6 +974,11 @@ app.whenReady().then(() => {
       hookRunning: () => hookRunning,
       foregroundApp,
       addSnippet: (s) => mutate((l) => saveSnippet(l, { id: uid('s_'), folderId: l.folders[0].id, name: 'Check', rich: false, ...s })),
+      setTheme: (theme) =>
+        mutate((l) => {
+          l.settings.theme = theme;
+        }),
+      frameTheme: () => nativeTheme.themeSource,
     });
 });
 

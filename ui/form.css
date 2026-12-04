@@ -165,6 +165,8 @@
   padding: 4px 7px;
   vertical-align: baseline;
   max-width: 100%;
+  /* room for the focus outline, so punctuation straight after a field stays visible */
+  margin: 0 3px;
 }
 .ab-field:focus {
   outline: 2px solid var(--focus);
@@ -405,12 +407,14 @@ select.ab-field {
   background: transparent;
   color: var(--ink);
 }
-.ab-assist-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--arc-green);
+.ab-assist-icon {
+  width: 18px;
+  height: 18px;
   flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 .ab-assist-list {
   list-style: none;

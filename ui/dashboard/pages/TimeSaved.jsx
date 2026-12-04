@@ -118,8 +118,17 @@ export function TimeSaved({ lib, update, toast }) {
           <div class="l">Characters typed for you</div>
         </div>
         <div class="tile">
-          <div class="v">{s.hours.toFixed(1)}</div>
-          <div class="l">Hours saved</div>
+          {s.hours < 1 ? (
+            <>
+              <div class="v">{Math.round(s.hours * 60)}</div>
+              <div class="l">{Math.round(s.hours * 60) === 1 ? 'Minute saved' : 'Minutes saved'}</div>
+            </>
+          ) : (
+            <>
+              <div class="v">{s.hours.toFixed(1)}</div>
+              <div class="l">Hours saved</div>
+            </>
+          )}
         </div>
         <div class="tile">
           <div class="v">{fmtMoney(s.money, lib.settings.currency)}</div>

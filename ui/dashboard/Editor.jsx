@@ -615,13 +615,15 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
           <span class="save-state" aria-live="polite">
             {readOnly ? '' : saveState === 'saving' ? 'Saving' : saveState === 'saved' ? 'Saved' : ''}
           </span>
-          <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'history' })} title="Change history">
-            History{draft.history?.length ? ` (${draft.history.length})` : ''}
-          </button>
-          <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'comments' })}>
-            Comments{draft.comments?.length ? ` (${draft.comments.length})` : ''}
-          </button>
-          <MoreMenu items={[['Duplicate', onDuplicate], !readOnly && ['Delete snippet', onDelete, true]]} />
+          <span class="editor-actions">
+            <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'history' })} title="Change history">
+              History{draft.history?.length ? ` (${draft.history.length})` : ''}
+            </button>
+            <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'comments' })}>
+              Comments{draft.comments?.length ? ` (${draft.comments.length})` : ''}
+            </button>
+            <MoreMenu items={[['Duplicate', onDuplicate], !readOnly && ['Delete snippet', onDelete, true]]} />
+          </span>
         </div>
         <div class="editor-meta">
           <label class="lbl">

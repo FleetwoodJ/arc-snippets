@@ -161,31 +161,40 @@ function Guide() {
             <th>Example</th>
           </tr>
         </thead>
-        <tbody>
-          {list.map((c) => (
-            <tr>
-              <td>
-                <strong>{c.label}</strong>
-                <div class="mono small muted">{c.id === '=' ? '{=...}' : `{${c.id}}`}</div>
-              </td>
-              <td>
-                {c.desc}
-                {c.fields.length > 0 && (
-                  <div class="small muted gap-top-xs">
-                    Settings:{' '}
-                    {c.fields
-                      .filter((f) => !f.key.startsWith('_'))
-                      .map((f) => f.key)
-                      .join(', ') || 'positional value only'}
-                  </div>
-                )}
-              </td>
-              <td>
-                <code class="pre-wrap">{c.example}</code>
-              </td>
+        {COMMAND_GROUPS.filter((g) => list.some((c) => c.group === g.id)).map((g) => (
+          <tbody>
+            <tr class="group-row">
+              <th colSpan={3} scope="colgroup">
+                {g.label}
+              </th>
             </tr>
-          ))}
-        </tbody>
+            {list
+              .filter((c) => c.group === g.id)
+              .map((c) => (
+                <tr>
+                  <td>
+                    <strong>{c.label}</strong>
+                    <div class="mono small muted">{c.id === '=' ? '{=...}' : `{${c.id}}`}</div>
+                  </td>
+                  <td>
+                    {c.desc}
+                    {c.fields.length > 0 && (
+                      <div class="small muted gap-top-xs">
+                        Settings:{' '}
+                        {c.fields
+                          .filter((f) => !f.key.startsWith('_'))
+                          .map((f) => f.key)
+                          .join(', ') || 'positional value only'}
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <code class="pre-wrap">{c.example}</code>
+                  </td>
+                </tr>
+              ))}
+          </tbody>
+        ))}
       </table>
       <Section id="dates">Dates</Section>
       <div class="grid cols-2">
@@ -237,7 +246,7 @@ function Guide() {
           ))}
         </tbody>
       </table>
-      <div class="card gap-top">
+      <div class="card gap-top narrow">
         <h3>Number formats</h3>
         <p class="muted small">
           For <code>{'{=...; format=...}'}</code>

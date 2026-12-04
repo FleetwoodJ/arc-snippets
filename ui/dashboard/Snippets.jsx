@@ -346,6 +346,8 @@ export function SnippetsPage({ lib, update, route, toast }) {
 
   return (
     <div class="workspace" ref={workspace} style={{ '--tree-w': `${treeWidth}px` }}>
+      {/* The page heading, for screen readers; the snippet name below is an editable field. */}
+      <h1 class="sr-only">Snippets</h1>
       <aside class="tree" aria-label="Folders and snippets">
         <div class="tree-head">
           <input

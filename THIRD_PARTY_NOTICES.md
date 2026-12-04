@@ -4,7 +4,7 @@ Arc Snippets includes the components below. Each is licensed under its own terms
 
 ## In the desktop app
 
-→ **Electron 45** and **Chromium.** MIT licence, plus the Chromium licences. The installers include their full notices as `LICENSE.electron.txt` and `LICENSES.chromium.html` next to the app.
+→ **Electron 45** and **Chromium.** MIT licence, plus the Chromium licences. The installers include their full notices as `licenses/runtime-MIT.txt` and `LICENSES.chromium.html` next to the app.
 
 → **libuiohook**, by Alexander Barker, used to see shortcuts as you type. GNU Lesser General Public License version 3 (`licenses/LGPL-3.0.txt`, which builds on `licenses/GPL-3.0.txt`).
 Arc Snippets uses libuiohook through uiohook-napi, which compiles it into the file `uiohook-napi.node` in the app's `resources/app.asar.unpacked/node_modules/uiohook-napi/prebuilds` folder. You may replace that file with your own build of libuiohook and uiohook-napi. The source code is at https://github.com/kwhat/libuiohook, and the exact version Arc Snippets ships is the one inside uiohook-napi 1.5.5 at https://github.com/SnosMe/uiohook-napi and https://www.npmjs.com/package/uiohook-napi/v/1.5.5. If those links stop working, ask Arc (U.K.) Systems Ltd for a copy of the source.
