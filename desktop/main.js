@@ -14,22 +14,18 @@ import {
   screen,
   systemPreferences,
   Notification,
-  safeStorage,
   nativeTheme,
 } from 'electron';
 import { join, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFileSync, existsSync, watchFile, unwatchFile, accessSync, constants as fsc } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { uIOhook } from 'uiohook-napi';
 import {
   normaliseLibrary,
   emptyLibrary,
   recordUsage,
-  applySharedUpdate,
-  sharedPayload,
   mergeLibraries,
   uid,
-  EXPORT_KIND,
   PRODUCT_NAME,
   checkSnippetUrl,
   hostOf,
@@ -48,6 +44,9 @@ import { runStartCheck } from './startcheck.js';
 import { readJson, writeJson, writeFileAtomic, newToken } from './storage.js';
 import { startSyncServer } from './syncserver.js';
 import { findExpanders } from './expanders.js';
+import { storeAiKey, readAiKey } from './aikey.js';
+import { fetchUrl } from './network.js';
+import { initSharedLibraries, syncAllShared, writeSharedLibraries, watchSharedLibraries, pickSharedLibrary } from './shared.js';
 import { checkForUpdates, installUpdate, openReleasePage, updateState, onUpdateChange, startUpdateChecks } from './updater.js';
 
 const isMac = process.platform === 'darwin';
@@ -79,8 +78,14 @@ let pairing = null;
 let extensionSeenAt = 0;
 let registeredHotkey = null;
 let popupContext = null; // { app, deleteCount, delimiter, snippetId }
-const sharedWritten = new Map(); // subscription id -> last payload json written
-const watched = new Set();
+
+// The shared libraries module (shared.js) works on the library through these.
+initSharedLibraries({
+  lib: () => lib,
+  setLib: (next) => setLib(next),
+  notify: (message, kind) => notify(message, kind),
+  dashboard: () => dashboard,
+});
 
 /* ---------------- library ---------------- */
 function loadLib() {
@@ -136,25 +141,6 @@ function saveFailureText(e) {
       ? 'Windows is blocking the file. Check Controlled folder access or your antivirus.'
       : 'The app is not allowed to write its file.';
   return 'The file could not be written.';
-}
-
-/* ---------------- AI key, encrypted with the system keychain (macOS) or DPAPI (Windows) ---------------- */
-function storeAiKey(key) {
-  if (!key) {
-    writeJson('secrets.json', {});
-    return;
-  }
-  if (!safeStorage.isEncryptionAvailable()) throw new Error('This computer cannot encrypt the key, so it was not saved.');
-  writeJson('secrets.json', { aiKey: safeStorage.encryptString(key).toString('base64') });
-}
-function readAiKey() {
-  const enc = readJson('secrets.json', {})?.aiKey;
-  if (!enc) return '';
-  try {
-    return safeStorage.decryptString(Buffer.from(enc, 'base64'));
-  } catch {
-    return '';
-  }
 }
 
 /** Replace the library (from a window or the extension) and react to setting changes. */
@@ -620,189 +606,11 @@ function notify(message, kind = 'problem') {
   if (Notification.isSupported()) new Notification({ title: PRODUCT_NAME, body: String(message), silent: true }).show();
 }
 
-/* ---------------- network ---------------- */
-// Electron's net.fetch would send the dashboard's cookies; Node's fetch sends none.
-/** @param {{ url: string, method?: string, headers?: Record<string, string>, body?: any }} request */
-async function fetchUrl({ url, method = 'GET', headers = {}, body }) {
-  if (!/^https?:\/\//i.test(url)) throw new Error('Only http and https addresses can be loaded');
-  const res = await fetch(url, { method, headers, body: method === 'GET' || method === 'HEAD' ? undefined : body, redirect: 'follow' });
-  return { body: await res.text(), status: res.status };
-}
-
 // {urlload} and {urlsend} in snippets may only contact hosts the user has allowed.
 const checkUrl = (url) => checkSnippetUrl(lib.settings, url);
 async function snippetFetch(req) {
   checkUrl(req?.url);
   return fetchUrl(req);
-}
-
-/* ---------------- shared libraries ---------------- */
-function readSharedFile(path) {
-  const data = JSON.parse(readFileSync(path, 'utf8'));
-  if (!data || data.kind !== EXPORT_KIND) throw new Error('This is not an Arc Snippets library file');
-  return data;
-}
-
-function canWrite(path) {
-  try {
-    accessSync(path, fsc.W_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function pullShared(sub, data) {
-  const changes = applySharedUpdate(lib, sub, data);
-  sub.error = '';
-  if (changes.length) {
-    const at = Date.now();
-    lib.notifications = [
-      ...changes.map((text) => ({ id: uid('n_'), text: `${sub.name}: ${text}`, at, read: false })),
-      ...lib.notifications,
-    ].slice(0, 200);
-    if (changes.length)
-      notify(`${sub.name}: ${changes.slice(0, 3).join('; ')}${changes.length > 3 ? ` and ${changes.length - 3} more` : ''}`, 'info');
-  }
-  sharedWritten.set(sub.id, JSON.stringify(sharedPayload(lib, sub).folders));
-  return changes;
-}
-
-function syncFileSub(sub) {
-  try {
-    pullShared(sub, readSharedFile(sub.path));
-  } catch (e) {
-    sub.error = existsSync(sub.path) ? e.message : 'File not found. Is the shared drive connected?';
-  }
-}
-
-async function syncUrlSub(sub) {
-  try {
-    const r = await fetchUrl({ url: sub.url });
-    if (r.status >= 400) throw new Error(`The link answered ${r.status}`);
-    const data = JSON.parse(r.body);
-    if (data.kind !== EXPORT_KIND) throw new Error('That link is not an Arc Snippets library file');
-    pullShared(sub, data);
-  } catch (e) {
-    sub.error = e.message;
-  }
-}
-
-async function syncAllShared() {
-  for (const sub of lib.subscriptions) {
-    if (sub.path) syncFileSub(sub);
-    else if (sub.url) await syncUrlSub(sub);
-  }
-  lib.updatedAt = Date.now();
-  setLib(lib);
-}
-
-/** Owners and editors: write our copy of shared folders back to the file when it changed. */
-function writeSharedLibraries() {
-  for (const sub of lib.subscriptions) {
-    if (!sub.path || sub.role === 'viewer') continue;
-    const payload = sharedPayload(lib, sub);
-    const key = JSON.stringify(payload.folders);
-    if (sharedWritten.get(sub.id) === key) continue;
-    try {
-      // take in anyone else's changes first, newest edit wins per snippet
-      if (existsSync(sub.path)) applySharedUpdate(lib, sub, readSharedFile(sub.path));
-      const merged = sharedPayload(lib, sub);
-      writeFileAtomic(sub.path, JSON.stringify(merged, null, 2));
-      sharedWritten.set(sub.id, JSON.stringify(merged.folders));
-      sub.lastSync = Date.now();
-      sub.error = '';
-    } catch (e) {
-      sub.error = 'Could not save to the shared file: ' + e.message;
-    }
-  }
-}
-
-function watchSharedLibraries() {
-  const paths = new Set(lib.subscriptions.filter((s) => s.path).map((s) => s.path));
-  for (const p of watched)
-    if (!paths.has(p)) {
-      unwatchFile(p);
-      watched.delete(p);
-    }
-  for (const p of paths) {
-    if (watched.has(p)) continue;
-    watched.add(p);
-    // polling works on network drives and OneDrive / SharePoint sync folders, where change events are unreliable
-    watchFile(p, { interval: 4000 }, (cur, prev) => {
-      if (cur.mtimeMs === prev.mtimeMs) return;
-      const sub = lib.subscriptions.find((s) => s.path === p);
-      if (!sub) return;
-      let data;
-      try {
-        data = readSharedFile(p);
-      } catch {
-        return;
-      }
-      if (JSON.stringify(data.folders) === sharedWritten.get(sub.id)) return; // our own write
-      pullShared(sub, data);
-      lib.updatedAt = Date.now();
-      setLib(lib);
-    });
-  }
-}
-
-async function pickSharedLibrary(mode, opts = {}) {
-  const parent = BrowserWindow.getFocusedWindow() || dashboard;
-  if (mode === 'create') {
-    const r = await dialog.showSaveDialog(parent, {
-      title: 'Save the shared library',
-      buttonLabel: 'Save shared library',
-      defaultPath: join(app.getPath('documents'), `${(opts.name || 'Team snippets').replace(/[\\/:*?"<>|]/g, '')}.arcsnippets.json`),
-      filters: [{ name: 'Arc Snippets library', extensions: ['json'] }],
-    });
-    if (r.canceled || !r.filePath) return null;
-    const sub = { id: uid('sub_'), name: opts.name || 'Team snippets', path: r.filePath, role: 'owner', lastSync: Date.now() };
-    lib.subscriptions.push(sub);
-    for (const f of lib.folders)
-      if ((opts.folderIds || []).includes(f.id)) {
-        f.subscriptionId = sub.id;
-        f.readOnly = false;
-      }
-    const payload = sharedPayload(lib, sub);
-    writeFileAtomic(sub.path, JSON.stringify(payload, null, 2));
-    sharedWritten.set(sub.id, JSON.stringify(payload.folders));
-    lib.updatedAt = Date.now();
-    setLib(lib);
-    return { name: r.filePath.split(/[\\/]/).pop() };
-  }
-  const r = await dialog.showOpenDialog(parent, {
-    title: 'Connect to a shared library',
-    properties: ['openFile'],
-    filters: [{ name: 'Arc Snippets library', extensions: ['json'] }],
-  });
-  if (r.canceled || !r.filePaths[0]) return null;
-  const path = r.filePaths[0];
-  if (lib.subscriptions.some((s) => s.path === path)) return { name: path.split(/[\\/]/).pop() };
-  let data;
-  try {
-    data = readSharedFile(path);
-  } catch (e) {
-    dialog.showErrorBox(PRODUCT_NAME, e.message);
-    return null;
-  }
-  const sub = {
-    id: uid('sub_'),
-    name:
-      data.name ||
-      path
-        .split(/[\\/]/)
-        .pop()
-        .replace(/\.arcsnippets\.json$|\.json$/, ''),
-    path,
-    role: canWrite(path) ? 'editor' : 'viewer',
-    lastSync: 0,
-  };
-  lib.subscriptions.push(sub);
-  pullShared(sub, data);
-  lib.updatedAt = Date.now();
-  setLib(lib);
-  return { name: sub.name };
 }
 
 /* ---------------- extension pairing ---------------- */
@@ -1013,6 +821,12 @@ app.whenReady().then(() => {
           l.settings.theme = theme;
         }),
       systemTheme: () => nativeTheme.themeSource,
+      addSharedLibrary: (path) =>
+        mutate((l) => {
+          l.subscriptions.push({ id: uid('sub_'), name: 'Check team', path, role: 'viewer', lastSync: 0 });
+        }),
+      syncShared: () => syncAllShared(),
+      library: () => lib,
       extensionConnected,
       shortcuts: () => lib.snippets.map((s) => s.shortcut),
       focusApp,

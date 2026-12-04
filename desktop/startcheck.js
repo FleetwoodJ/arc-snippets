@@ -51,6 +51,9 @@ export function runStartCheck({
   extensionConnected,
   shortcuts,
   focusApp,
+  addSharedLibrary,
+  syncShared,
+  library,
 }) {
   const fail = (e) => report([{ name: 'the app runs without an uncaught error', ok: false, detail: String(e?.stack || e).slice(0, 400) }]);
   process.on('uncaughtException', fail);
@@ -190,6 +193,47 @@ export function runStartCheck({
         seen.push(systemTheme());
       }
       return seen.join() === 'system,system,system' || seen.join();
+    });
+    await check('a shared library file is read, and a change to it arrives', async () => {
+      const file = join(data, 'check-team.arcsnippets.json');
+      const write = (content) =>
+        writeFileSync(
+          file,
+          JSON.stringify({
+            kind: 'arc-snippets-folder',
+            version: 1,
+            folders: [
+              {
+                id: 'f_check_team',
+                name: 'Check team',
+                snippets: [
+                  {
+                    id: 's_check_team',
+                    folderId: 'f_check_team',
+                    name: 'Team',
+                    shortcut: '/team',
+                    content,
+                    rich: false,
+                    updated: Date.now(),
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+      const text = () => library().snippets.find((x) => x.id === 's_check_team')?.content;
+      write('First text');
+      addSharedLibrary(file);
+      await syncShared();
+      if (text() !== 'First text') return `after connecting, the snippet says ${JSON.stringify(text())}`;
+      await sleep(1100); // so the file's change time moves on
+      write('Second text');
+      // The file is checked every 4 seconds, as change events are unreliable on network drives.
+      for (let i = 0; i < 30; i++) {
+        await sleep(500);
+        if (text() === 'Second text') return true;
+      }
+      return `the change to the file did not arrive (the snippet says ${JSON.stringify(text())})`;
     });
     await check('the dashboard opens and draws', async () => {
       showDashboard();
