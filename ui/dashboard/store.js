@@ -78,10 +78,16 @@ export const go = (...parts) => {
 export function useToast() {
   const [msg, setMsg] = useState(null);
   const t = useRef();
+  // toast('Saved') or toast({ text: 'Snippet deleted', action: { label: 'Undo', run } })
   const show = useCallback((m) => {
-    setMsg(m);
+    const next = typeof m === 'string' ? { text: m } : m;
+    setMsg(next);
     clearTimeout(t.current);
-    t.current = setTimeout(() => setMsg(null), 3200);
+    t.current = setTimeout(() => setMsg(null), next.action ? 8000 : 3200);
   }, []);
-  return [msg, show];
+  const hide = useCallback(() => {
+    clearTimeout(t.current);
+    setMsg(null);
+  }, []);
+  return [msg, show, hide];
 }

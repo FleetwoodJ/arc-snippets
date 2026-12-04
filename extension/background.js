@@ -11,6 +11,7 @@ import {
   checkSnippetUrl,
   hostOf,
   withoutDeviceSecrets,
+  notifyAllowed,
 } from '../core/library.js';
 import { searchSnippets } from '../core/matcher.js';
 
@@ -144,7 +145,7 @@ async function syncShared() {
           ...changes.map((text) => ({ id: uid('n_'), text: `${sub.name}: ${text}`, at, read: false })),
           ...lib.notifications,
         ].slice(0, 200);
-        if (lib.settings.notifyOnSharedChanges)
+        if (notifyAllowed(lib.settings, 'info'))
           chrome.notifications?.create({
             type: 'basic',
             iconUrl: 'icons/icon-128.png',
@@ -191,8 +192,11 @@ const handlers = {
   },
   'desktop-status': () => desktopState(),
   'desktop-disconnect': () => chrome.storage.local.set({ desktop: {} }).then(() => ({})),
-  notify: (m) =>
-    chrome.notifications?.create({ type: 'basic', iconUrl: 'icons/icon-128.png', title: 'Arc Snippets', message: String(m.message) }),
+  notify: async (m) => {
+    const { library } = await chrome.storage.local.get('library');
+    if (!notifyAllowed(library?.settings, 'problem')) return;
+    chrome.notifications?.create({ type: 'basic', iconUrl: 'icons/icon-128.png', title: 'Arc Snippets', message: String(m.message) });
+  },
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

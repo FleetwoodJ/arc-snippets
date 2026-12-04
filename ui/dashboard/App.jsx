@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useLibrary, useHashRoute, useToast, go } from './store.js';
 import { Icon } from './ui.jsx';
+import { DialogHost } from './dialogs.jsx';
+import { getPlatform } from '../platform.js';
 import { SnippetsPage } from './Snippets.jsx';
 import { AnalyticsPage } from './pages/Analytics.jsx';
 import { SharingPage, PrintPage } from './pages/Sharing.jsx';
@@ -40,13 +42,28 @@ const NavSwitch = ({ icon, label, checked, onChange, title }) => (
   </button>
 );
 
+// Desktop app only: whether shortcuts can work (macOS permission, keyboard listener running).
+function useShortcutHealth() {
+  const d = getPlatform().desktop;
+  const [health, setHealth] = useState(null);
+  useEffect(() => {
+    if (!d?.status) return undefined;
+    const check = () => d.status().then((s) => setHealth({ ok: s.hookRunning !== false && (s.os !== 'mac' || s.accessibility) }), () => {});
+    check();
+    const t = setInterval(check, 5000);
+    return () => clearInterval(t);
+  }, []);
+  return health;
+}
+
 const MOVED = { templates: 'snippets', home: 'help/start', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/packs' };
 
 export function App() {
   const [lib, update] = useLibrary();
   const route = useHashRoute();
-  const [toastMsg, toast] = useToast();
+  const [toastMsg, toast, hideToast] = useToast();
   const systemDark = useSystemDark();
+  const health = useShortcutHealth();
 
   useEffect(() => {
     if (!lib) return;
@@ -78,6 +95,7 @@ export function App() {
   const page = route[0] || 'snippets';
   const Page = PAGES[page];
   const unread = lib.notifications.filter((n) => !n.read).length;
+  const broken = lib.subscriptions.filter((s) => s.error).length;
   const active = page === 'print' ? 'sharing' : page;
   const on = lib.settings.expansionEnabled;
   const theme = lib.settings.theme;
@@ -93,11 +111,27 @@ export function App() {
         {NAV.map(([id, label]) => (
           <a href={'#/' + id} class={active === id ? 'active' : ''} aria-current={active === id ? 'page' : undefined}>
             <Icon name={id} />
-            <span>{label}</span>
-            {id === 'sharing' && unread > 0 && <span class="badge">{unread}</span>}
+            <span class="nav-label">{label}</span>
+            {id === 'sharing' && broken > 0 && (
+              <span class="badge bad" title="A shared library needs attention">
+                !<span class="sr-only"> A shared library needs attention</span>
+              </span>
+            )}
+            {id === 'sharing' && !broken && unread > 0 && (
+              <span class="badge">
+                {unread}
+                <span class="sr-only"> new changes</span>
+              </span>
+            )}
           </a>
         ))}
         <div class="spacer" />
+        {health && !health.ok && (
+          <a class="nav-alert" href="#/help/start">
+            <span class="nav-alert-dot" aria-hidden="true" />
+            <span class="nav-label">Shortcuts are not working. Fix this</span>
+          </a>
+        )}
         <div class="nav-foot">
           <NavSwitch
             icon="power"
@@ -134,11 +168,26 @@ export function App() {
           <Page lib={lib} update={update} route={route} toast={toast} />
         )}
       </main>
-      {toastMsg && (
-        <div class="toast" role="status">
-          {toastMsg}
-        </div>
-      )}
+      {/* Always present, so screen readers announce each new message */}
+      <div class="toast-region" role="status" aria-live="polite">
+        {toastMsg && (
+          <div class="toast">
+            <span>{toastMsg.text}</span>
+            {toastMsg.action && (
+              <button
+                class="toast-action"
+                onClick={() => {
+                  hideToast();
+                  toastMsg.action.run();
+                }}
+              >
+                {toastMsg.action.label}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <DialogHost />
     </div>
   );
 }

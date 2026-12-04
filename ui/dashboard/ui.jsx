@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 
+let modalCount = 0;
 export function Modal({ title, children, foot, onClose, wide }) {
   const ref = useRef();
+  const headId = useMemo(() => 'modal-title-' + ++modalCount, []);
   useEffect(() => {
     const prev = document.activeElement;
     const el = ref.current?.querySelector('input, textarea, select, button:not(.x)');
@@ -10,6 +12,25 @@ export function Modal({ title, children, foot, onClose, wide }) {
       if (e.key === 'Escape') {
         e.stopPropagation();
         onClose && onClose();
+      }
+      // Keep Tab inside the dialog
+      if (e.key === 'Tab' && ref.current) {
+        const items = [...ref.current.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+          (x) => !x.disabled && x.offsetParent !== null,
+        );
+        if (!items.length) return;
+        const first = items[0],
+          last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        } else if (!ref.current.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener('keydown', onKey);
@@ -25,9 +46,9 @@ export function Modal({ title, children, foot, onClose, wide }) {
         if (e.target === e.currentTarget && onClose) onClose();
       }}
     >
-      <div class={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div class={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby={headId} ref={ref}>
         <div class="modal-head">
-          <h2>{title}</h2>
+          <h2 id={headId}>{title}</h2>
           {onClose && (
             <button class="x" aria-label="Close" onClick={onClose}>
               ×

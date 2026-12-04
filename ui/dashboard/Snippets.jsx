@@ -3,7 +3,8 @@ import { Editor } from './Editor.jsx';
 import { Modal } from './ui.jsx';
 import { go } from './store.js';
 import { findConflicts, searchSnippets } from '../../core/matcher.js';
-import { uid, saveSnippet, deleteSnippet, deleteFolder, exportFolders } from '../../core/library.js';
+import { uid, saveSnippet, deleteSnippet, deleteFolder, restoreDeleted, exportFolders } from '../../core/library.js';
+import { askText } from './dialogs.jsx';
 import { getPlatform } from '../platform.js';
 import { importFromFile } from './importer.js';
 
@@ -31,12 +32,23 @@ function FolderDialog({ lib, folder, update, onClose, toast }) {
     const data = exportFolders(lib, [folder.id]);
     await getPlatform().saveFile(`${folder.name.replace(/[^\w -]/g, '')}.arcsnippets.json`, JSON.stringify(data, null, 2));
   };
+  // No "are you sure": the toast offers Undo instead.
   const del = () => {
-    if (!confirm(`Delete "${folder.name}" and its ${count} snippet${count === 1 ? '' : 's'}? This cannot be undone.`)) return;
+    const gone = { folder: { ...folder }, snippets: lib.snippets.filter((s) => s.folderId === folder.id).map((s) => ({ ...s })) };
     update((l) => deleteFolder(l, folder.id), { immediate: true });
     onClose();
     go('snippets');
-    toast('Folder deleted');
+    toast({
+      text: `Deleted "${folder.name}" and its ${count} snippet${count === 1 ? '' : 's'}`,
+      action: {
+        label: 'Undo',
+        run: () => {
+          let ids = {};
+          update((l) => (ids = restoreDeleted(l, gone)), { immediate: true });
+          go('snippets', ids[folder.id]);
+        },
+      },
+    });
   };
   return (
     <Modal
@@ -135,8 +147,8 @@ export function SnippetsPage({ lib, update, route, toast }) {
     });
     go('snippets', target.id, id);
   };
-  const newFolder = () => {
-    const name = prompt('Folder name', 'New folder');
+  const newFolder = async () => {
+    const name = await askText({ title: 'New folder', label: 'Folder name', value: 'New folder', confirmLabel: 'Create folder' });
     if (!name) return;
     const id = uid('f_');
     update(
@@ -176,10 +188,20 @@ export function SnippetsPage({ lib, update, route, toast }) {
     toast('Snippet duplicated');
   };
   const del = () => {
-    if (!confirm(`Delete "${snippet.name}"? This cannot be undone.`)) return;
+    const gone = { ...snippet };
     update((l) => deleteSnippet(l, snippet.id), { immediate: true });
     go('snippets', snippet.folderId);
-    toast('Snippet deleted');
+    toast({
+      text: `Deleted "${snippet.name || 'Untitled snippet'}"`,
+      action: {
+        label: 'Undo',
+        run: () => {
+          let ids = {};
+          update((l) => (ids = restoreDeleted(l, { snippets: [gone] })), { immediate: true });
+          go('snippets', gone.folderId, ids[gone.id]);
+        },
+      },
+    });
   };
   const toggle = (id) => {
     const n = new Set(closed);

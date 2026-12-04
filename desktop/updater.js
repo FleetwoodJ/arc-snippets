@@ -202,7 +202,7 @@ export async function installUpdate() {
 }
 
 /** Checks shortly after launch and then once a day, and tells the user once about each new version. */
-export function startUpdateChecks({ enabled, onOpen }) {
+export function startUpdateChecks({ enabled, mayNotify = () => true, onOpen }) {
   const run = async () => {
     if (!enabled()) return;
     const s = await checkForUpdates();
@@ -210,7 +210,7 @@ export function startUpdateChecks({ enabled, onOpen }) {
     const seen = readJson('updates.json', {});
     if (seen.notified === s.latest) return;
     writeJson('updates.json', { notified: s.latest });
-    if (!Notification.isSupported()) return;
+    if (!Notification.isSupported() || !mayNotify()) return;
     const n = new Notification({ title: PRODUCT_NAME, body: `Version ${s.latest} is ready. Click to update.`, silent: true });
     n.on('click', onOpen);
     n.show();

@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS = {
   ai: { model: 'claude-opus-5-5', hasKey: false }, // the key itself is kept outside the library, on each device
   siteBlocklist: [], // extension: hostnames where expansion is off
   allowedHosts: [], // web hosts that {urlload} and {urlsend} may contact, approved by the user
-  notifyOnSharedChanges: true,
+  notifications: 'all', // 'all', 'problems' (only things that went wrong or need you) or 'off'
   checkUpdates: true, // desktop: look for new versions on the public releases page
 };
 
@@ -68,6 +68,9 @@ export function normaliseLibrary(lib) {
     ? out.settings.allowedHosts.filter((h) => typeof h === 'string')
     : [];
   delete out.settings.ai.apiKey;
+  if (!['all', 'problems', 'off'].includes(out.settings.notifications)) out.settings.notifications = 'all';
+  if (lib.settings?.notifyOnSharedChanges === false && !lib.settings?.notifications) out.settings.notifications = 'problems';
+  delete out.settings.notifyOnSharedChanges;
   delete out.settings.insertMethod;
   delete out.settings.showTrayIcon;
   return out;
@@ -380,6 +383,41 @@ export function deleteSnippet(lib, id) {
   lib.snippets = lib.snippets.filter((s) => s.id !== id);
   lib.deleted = [...(lib.deleted || []), id].slice(-2000);
   lib.updatedAt = Date.now();
+}
+
+/**
+ * Puts back deleted snippets, and the folder they were in, for Undo. They get new ids, because the
+ * deletion may already have reached the desktop app, the extension or a shared library, and those
+ * would delete the old ids again. Usage counts move to the new ids. Returns { oldId: newId }.
+ */
+export function restoreDeleted(lib, { folder = null, snippets = [] }) {
+  const ids = {};
+  const now = Date.now();
+  let folderId = null;
+  if (folder) {
+    folderId = uid('f_');
+    ids[folder.id] = folderId;
+    lib.folders.push({ ...folder, id: folderId, updated: now });
+  }
+  for (const s of snippets) {
+    const id = uid('s_');
+    ids[s.id] = id;
+    const home = folderId || (lib.folders.some((f) => f.id === s.folderId) ? s.folderId : lib.folders.find((f) => !f.readOnly)?.id);
+    lib.snippets.push({ ...s, id, folderId: home, updated: now });
+    const used = lib.usage?.perSnippet?.[s.id];
+    if (used) {
+      lib.usage.perSnippet[id] = used;
+      delete lib.usage.perSnippet[s.id];
+    }
+  }
+  lib.updatedAt = now;
+  return ids;
+}
+
+/** Whether a system notification may show. kind is 'problem' (something went wrong or needs you) or 'info'. */
+export function notifyAllowed(settings, kind) {
+  const level = settings?.notifications || 'all';
+  return kind === 'problem' ? level !== 'off' : level === 'all';
 }
 
 export function deleteFolder(lib, id) {

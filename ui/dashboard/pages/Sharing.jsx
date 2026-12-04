@@ -6,6 +6,7 @@ import { exportFolders, uid, PRODUCT_NAME } from '../../../core/library.js';
 import { stripHtml } from '../../../core/render.js';
 import { getPlatform } from '../../platform.js';
 import { importFromFile } from '../importer.js';
+import { ask, askText } from '../dialogs.jsx';
 
 export function SharingPage({ lib, update, toast }) {
   const p = getPlatform();
@@ -26,8 +27,15 @@ export function SharingPage({ lib, update, toast }) {
     toast('Exported');
   };
   const doImport = () => importFromFile(update, toast);
-  const subscribeUrl = () => {
-    const url = prompt('Web address of a shared library file (.arcsnippets.json), for example a SharePoint or intranet link');
+  const subscribeUrl = async () => {
+    const url = await askText({
+      title: 'Subscribe to a web link',
+      message: 'Your copy updates whenever the file at this address changes. You can read the snippets but not change them.',
+      label: 'Web address of the library file (.arcsnippets.json)',
+      placeholder: 'https://',
+      confirmLabel: 'Subscribe',
+      validate: (v) => (/^https?:\/\/\S+$/i.test(v.trim()) ? '' : 'Start with https://, or http:// for an intranet address'),
+    });
     if (!url) return;
     update(
       (l) => {
@@ -110,8 +118,14 @@ export function SharingPage({ lib, update, toast }) {
                   <td>
                     <button
                       class="ab-btn small ghost"
-                      onClick={() => {
-                        if (confirm('Disconnect this library? Its folders are removed from your snippets.'))
+                      onClick={async () => {
+                        const ok = await ask({
+                          title: `Disconnect ${s.name}?`,
+                          message: 'Its folders are removed from your snippets. The shared file itself is not changed, so you can connect again later.',
+                          confirmLabel: 'Disconnect',
+                          danger: true,
+                        });
+                        if (ok)
                           update(
                             (l) => {
                               l.folders

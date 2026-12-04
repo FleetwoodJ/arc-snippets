@@ -7,6 +7,7 @@ import { newState, stripHtml, escapeHtml } from '../../core/render.js';
 import { getPlatform } from '../platform.js';
 import { buildEnv } from '../env.js';
 import { saveSnippet } from '../../core/library.js';
+import { ask, askText } from './dialogs.jsx';
 import { Modal } from './ui.jsx';
 import { aiSystemPrompt } from './ai.js';
 
@@ -437,6 +438,8 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
   const taRef = useRef();
   const richRef = useRef();
   const saveTimer = useRef();
+  const pending = useRef(null); // the latest edit, until it is written
+  const [saveState, setSaveState] = useState(''); // '', 'saving' or 'saved'
   const savedSel = useRef(null);
 
   useEffect(() => {
@@ -444,12 +447,25 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
     stateRef.current = newState();
     setPreviewKey((k) => k + 1);
   }, [snippet.id]);
-  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  // Write the latest edit now, rather than lose it when another snippet is opened.
+  const flush = () => {
+    clearTimeout(saveTimer.current);
+    const next = pending.current;
+    if (!next) return;
+    pending.current = null;
+    update((l) => saveFns.save(l, next, lib.profile?.name), { immediate: true });
+  };
+  useEffect(() => flush, []);
 
   const commit = (next) => {
     setDraft(next);
+    pending.current = next;
+    setSaveState('saving');
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => update((l) => saveFns.save(l, next, lib.profile?.name)), 500);
+    saveTimer.current = setTimeout(() => {
+      flush();
+      setSaveState('saved');
+    }, 500);
   };
   const set = (patch) => {
     if (!readOnly) commit({ ...draft, ...patch });
@@ -486,9 +502,15 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
     } else if (taRef.current) savedSel.current = { start: taRef.current.selectionStart, end: taRef.current.selectionEnd };
   };
 
-  const toggleRich = () => {
+  const toggleRich = async () => {
     if (draft.rich) {
-      if (!confirm('Switch to plain text? Formatting such as bold, links and images will be removed.')) return;
+      const ok = await ask({
+        title: 'Switch to plain text?',
+        message: 'Formatting such as bold, links, tables and images will be removed.',
+        confirmLabel: 'Switch to plain text',
+        danger: true,
+      });
+      if (!ok) return;
       set({ rich: false, content: stripHtml(draft.content) });
     } else {
       set({ rich: true, content: escapeHtml(draft.content).replace(/\n/g, '<br>') });
@@ -496,15 +518,35 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
   };
   const fmt = (cmd, arg) => {
     richRef.current?.focus();
+    // A dialog may have taken the selection away: put it back where it was
+    if (savedSel.current instanceof Range && richRef.current?.contains(savedSel.current.startContainer)) {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedSel.current);
+    }
     document.execCommand(cmd, false, arg);
     set({ content: richRef.current.innerHTML });
   };
-  const addLink = () => {
-    const url = prompt('Link address');
+  const addLink = async () => {
+    const url = await askText({
+      title: 'Add a link',
+      label: 'Link address',
+      placeholder: 'https://',
+      confirmLabel: 'Add link',
+      validate: (v) => (/^(https?:|mailto:|tel:)/i.test(v.trim()) ? '' : 'Start with https://, mailto: or tel:'),
+    });
     if (url) fmt('createLink', url);
   };
   const addImage = async () => {
-    const choice = prompt('Image address (leave blank to choose a file)');
+    const choice = await askText({
+      title: 'Add an image',
+      label: 'Image address',
+      message: 'Paste the address of an image, or leave this blank to choose a file.',
+      placeholder: 'https://',
+      confirmLabel: 'Continue',
+      required: false,
+    });
+    if (choice === null) return;
     if (choice) return fmt('insertImage', choice);
     const input = document.createElement('input');
     input.type = 'file';
@@ -543,6 +585,9 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
             readOnly={readOnly}
             onInput={(e) => set({ name: e.currentTarget.value })}
           />
+          <span class="save-state" aria-live="polite">
+            {readOnly ? '' : saveState === 'saving' ? 'Saving' : saveState === 'saved' ? 'Saved' : ''}
+          </span>
           <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'history' })} title="Change history">
             History{draft.history?.length ? ` (${draft.history.length})` : ''}
           </button>

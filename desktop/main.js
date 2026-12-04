@@ -33,6 +33,7 @@ import {
   hostOf,
   unapprovedHosts,
   withoutDeviceSecrets,
+  notifyAllowed,
 } from '../core/library.js';
 import { buildIndex, matchShortcut } from '../core/matcher.js';
 import { renderSnippet, buildInsertion, canInsert, newState } from '../core/render.js';
@@ -130,7 +131,7 @@ function setLib(next, { from = null, broadcast = true } = {}) {
   if (prev.settings.keyboardLayout !== lib.settings.keyboardLayout) charMap = makeCharMap(lib.settings.keyboardLayout);
   if (prev.settings.assistantHotkey !== lib.settings.assistantHotkey) registerHotkey();
   if (prev.settings.launchAtLogin !== lib.settings.launchAtLogin) applyLoginItem();
-  if (prev.settings.expansionEnabled !== lib.settings.expansionEnabled) updateTray();
+  updateTray();
   writeSharedLibraries();
   watchSharedLibraries();
   if (broadcast)
@@ -472,19 +473,31 @@ function trayImage() {
   return img;
 }
 
+let trayKey = '';
 function updateTray() {
   if (!tray) return;
   const on = lib.settings.expansionEnabled;
   const hk = (lib.settings.assistantHotkey || '').replace('CommandOrControl', isMac ? 'Cmd' : 'Ctrl');
-  tray.setToolTip(`${PRODUCT_NAME}: ${on ? 'shortcuts on' : 'paused'}`);
+  const broken = lib.subscriptions.filter((s) => s.error);
+  // Rebuild only when something shown in the menu has changed
+  const key = JSON.stringify([on, hk, updateState().status, updateState().latest, broken.map((s) => s.name)]);
+  if (key === trayKey) return;
+  trayKey = key;
+  tray.setToolTip(`${PRODUCT_NAME}: ${on ? 'shortcuts on' : 'paused'}${broken.length ? '. A shared library needs attention' : ''}`);
   tray.setContextMenu(
     Menu.buildFromTemplate([
+      ...(broken.length
+        ? [
+            { label: `${broken.length === 1 ? broken[0].name : 'Shared libraries'}: problem. Open Sharing`, click: () => showDashboard('sharing') },
+            { type: 'separator' },
+          ]
+        : []),
       { label: 'Open Arc Snippets', click: () => showDashboard() },
       { label: `Search snippets${hk ? `  (${hk})` : ''}`, click: () => openAssistant() },
       { label: 'New snippet', click: () => showDashboard('snippets') },
       { type: 'separator' },
       updateState().status === 'available'
-        ? { label: `Update to version ${updateState().latest}...`, click: () => showDashboard('settings/general') }
+        ? { label: `Update to version ${updateState().latest}...`, click: () => showDashboard('settings/app') }
         : {
             label: 'Check for updates',
             click: () =>
@@ -495,6 +508,7 @@ function updateTray() {
                     : s.status === 'current'
                       ? `You have the latest version, ${s.current}.`
                       : s.error,
+                  'problem', // an answer to a click, so it shows unless notifications are off
                 ),
               ),
           },
@@ -524,7 +538,10 @@ function requestAccessibility() {
   shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
 }
 
-function notify(message) {
+// kind: 'problem' for things that went wrong or need the person, 'info' for news such as shared changes.
+// Settings, General, Notifications decides which show.
+function notify(message, kind = 'problem') {
+  if (!message || !notifyAllowed(lib?.settings, kind)) return;
   if (Notification.isSupported()) new Notification({ title: PRODUCT_NAME, body: String(message), silent: true }).show();
 }
 
@@ -568,8 +585,8 @@ function pullShared(sub, data) {
       ...changes.map((text) => ({ id: uid('n_'), text: `${sub.name}: ${text}`, at, read: false })),
       ...lib.notifications,
     ].slice(0, 200);
-    if (lib.settings.notifyOnSharedChanges && changes.length)
-      notify(`${sub.name}: ${changes.slice(0, 3).join('; ')}${changes.length > 3 ? ` and ${changes.length - 3} more` : ''}`);
+    if (changes.length)
+      notify(`${sub.name}: ${changes.slice(0, 3).join('; ')}${changes.length > 3 ? ` and ${changes.length - 3} more` : ''}`, 'info');
   }
   sharedWritten.set(sub.id, JSON.stringify(sharedPayload(lib, sub).folders));
   return changes;
@@ -868,7 +885,11 @@ app.whenReady().then(() => {
     updateTray();
     if (dashboard && !dashboard.isDestroyed()) dashboard.webContents.send('updates:changed', s);
   });
-  startUpdateChecks({ enabled: () => lib.settings.checkUpdates !== false, onOpen: () => showDashboard('settings/general') });
+  startUpdateChecks({
+    enabled: () => lib.settings.checkUpdates !== false,
+    mayNotify: () => notifyAllowed(lib.settings, 'info'),
+    onOpen: () => showDashboard('settings/app'),
+  });
   startSyncServer({
     token: () => pairing.token,
     version: app.getVersion(),

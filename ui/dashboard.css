@@ -1027,6 +1027,23 @@ pre.block {
   color: var(--ink);
 }
 
+.toast-action {
+  background: none;
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  margin-left: 4px;
+  padding: 2px 0 2px 12px;
+  color: var(--white);
+  font: 700 13px/1.2 var(--font);
+  text-decoration: underline;
+  text-decoration-color: var(--arc-green);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.toast-action:focus-visible {
+  outline: 2px solid var(--arc-green);
+  outline-offset: 2px;
+}
 .toast {
   position: fixed;
   bottom: 22px;
@@ -1102,10 +1119,30 @@ pre.block {
   .app {
     grid-template-columns: 64px 1fr;
   }
-  .nav a span,
+  /* Labels are hidden from view but still read out, so each icon keeps its name */
+  .nav-label,
   .brand span,
   .nav-switch-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .nav a {
+    position: relative;
+    justify-content: center;
+  }
+  .nav .badge {
+    position: absolute;
+    top: 3px;
+    right: 6px;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  .nav-alert {
+    justify-content: center;
   }
   .nav-switch {
     flex-direction: column;
@@ -1372,4 +1409,81 @@ textarea.tryit {
 }
 .preview-pane .ab-form-body {
   flex: 1 1 auto;
+}
+
+.gap-top {
+  margin-top: 12px;
+}
+.copy-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.copy-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.copy-list li > span {
+  display: grid;
+  gap: 2px;
+}
+.save-state {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 52px;
+  text-align: right;
+}
+
+/* Visually hidden, still read by screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.nav .badge.bad {
+  background: var(--red);
+  color: var(--white);
+}
+.nav-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 76, 81, 0.6);
+  color: var(--white);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.nav-alert:hover {
+  background: rgba(255, 76, 81, 0.12);
+}
+.nav-alert-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+  flex: none;
+}
+
+.select.narrow {
+  width: auto;
+  min-width: 170px;
+  flex: none;
 }

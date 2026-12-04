@@ -4,6 +4,7 @@ import { H1 } from '../ui.jsx';
 import { usageSummary } from '../../../core/library.js';
 import { getPlatform } from '../../platform.js';
 import { fmtMoney, fmtInt } from './common.jsx';
+import { ask } from '../dialogs.jsx';
 
 function BarChart({ series, label }) {
   const [hover, setHover] = useState(null);
@@ -188,8 +189,14 @@ export function AnalyticsPage({ lib, update }) {
         </button>
         <button
           class="ab-btn ghost small"
-          onClick={() => {
-            if (confirm('Clear all usage statistics? This cannot be undone.'))
+          onClick={async () => {
+            const ok = await ask({
+              title: 'Clear usage statistics?',
+              message: 'Every count on this page goes back to zero. Your snippets are not changed. This cannot be undone.',
+              confirmLabel: 'Clear statistics',
+              danger: true,
+            });
+            if (ok)
               update((l) => {
                 l.usage = { daily: {}, perSnippet: {} };
               });

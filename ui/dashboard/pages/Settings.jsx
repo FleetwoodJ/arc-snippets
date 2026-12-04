@@ -5,10 +5,14 @@ import { PACKS } from '../../../core/packs.js';
 import { normaliseLibrary, emptyLibrary, PRODUCT_NAME } from '../../../core/library.js';
 import { getPlatform } from '../../platform.js';
 import { Tabs, modKey } from './common.jsx';
+import { ask, tell } from '../dialogs.jsx';
+import { keepCopy, listCopies, getCopy } from '../safety.js';
 
 // AI drafting is in the desktop app only, so elsewhere that tab is just about web addresses.
+// The desktop app and the extension each get a tab of their own settings; the web preview has none.
 const settingsTabs = (kind) => [
   ['general', 'General'],
+  ...(kind === 'desktop' ? [['app', 'Desktop app']] : kind === 'extension' ? [['app', 'Browser extension']] : []),
   ['profile', 'Profile'],
   ['packs', 'Command packs'],
   ['ai', kind === 'desktop' ? 'AI and web' : 'Web addresses'],
@@ -28,6 +32,13 @@ export function SettingsPage({ lib, update, route, toast }) {
       <H1>Settings</H1>
       <Tabs base="settings" tabs={tabs} current={tab} />
       {tab === 'general' && <GeneralSettings lib={lib} set={set} toast={toast} />}
+      {tab === 'app' && p.kind === 'desktop' && (
+        <>
+          {p.updates && <UpdatesPanel lib={lib} set={set} />}
+          <DesktopSettings lib={lib} set={set} toast={toast} />
+        </>
+      )}
+      {tab === 'app' && p.kind === 'extension' && <ExtensionSettings lib={lib} set={set} toast={toast} />}
       {tab === 'profile' && <ProfileSettings lib={lib} update={update} />}
       {tab === 'packs' && <PacksSettings lib={lib} update={update} />}
       {tab === 'ai' && (
@@ -132,15 +143,108 @@ function GeneralSettings({ lib, set, toast }) {
         </div>
       </section>
 
-      {p.updates && <UpdatesPanel lib={lib} set={set} />}
-      {p.kind === 'desktop' && <DesktopSettings lib={lib} set={set} toast={toast} />}
-      {p.kind === 'extension' && <ExtensionSettings lib={lib} set={set} toast={toast} />}
+      {p.kind !== 'web' && (
+        <section class="panel">
+          <div class="panel-row">
+            <div>
+              <h3 id="notify-label">Notifications</h3>
+              <p class="muted small">
+                Problems are things that went wrong or need you, such as a shortcut that clashes. Other notifications are updates and
+                changes to shared libraries.
+              </p>
+            </div>
+            <select
+              class="select narrow"
+              aria-labelledby="notify-label"
+              value={s.notifications}
+              onChange={(e) => set({ notifications: e.currentTarget.value })}
+            >
+              <option value="all">Show all</option>
+              <option value="problems">Problems only</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+        </section>
+      )}
     </>
   );
 }
 
 function DataSettings({ lib, update, toast }) {
   const p = getPlatform();
+  const [copies, setCopies] = useState(null);
+  const refresh = () => listCopies().then(setCopies);
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  // Swaps in a whole library, keeping a copy of the current one first. The AI key and allowed web
+  // addresses are this device's own choices, so they are kept.
+  const replaceWith = async (data, reason, done) => {
+    await keepCopy(lib, reason);
+    update(
+      (l) => {
+        Object.keys(l).forEach((k) => delete l[k]);
+        Object.assign(l, data, { settings: { ...data.settings, ai: lib.settings.ai, allowedHosts: lib.settings.allowedHosts } });
+      },
+      { immediate: true },
+    );
+    toast(done);
+    refresh();
+  };
+
+  const restoreFile = async () => {
+    const f = await p.openFile('.json');
+    if (!f) return;
+    let data;
+    try {
+      data = normaliseLibrary(JSON.parse(f.text));
+    } catch (e) {
+      tell({ title: 'Could not read that backup', message: e.message });
+      return;
+    }
+    const ok = await ask({
+      title: 'Replace your library with this backup?',
+      message: `Your library is replaced with the ${data.snippets.length} snippets in ${f.name}. A copy of your current library is kept below, under Automatic copies.`,
+      confirmLabel: 'Restore backup',
+      danger: true,
+    });
+    if (ok) replaceWith(data, 'Before restoring ' + f.name, 'Backup restored');
+  };
+
+  const putBack = async (c) => {
+    const ok = await ask({
+      title: 'Put this copy back?',
+      message: `Your library is replaced with the copy from ${when(c.at)}, which has ${c.snippets} snippets. A copy of your current library is kept first.`,
+      confirmLabel: 'Put back',
+      danger: true,
+    });
+    if (!ok) return;
+    const data = await getCopy(c.at);
+    if (data) replaceWith(normaliseLibrary(data), 'Before putting back an earlier copy', 'Copy put back');
+  };
+
+  const reset = async () => {
+    const ok = await ask({
+      title: 'Start again?',
+      message: 'Every snippet, folder and setting on this device is deleted. A copy is kept below, under Automatic copies, in case you change your mind.',
+      confirmLabel: 'Delete everything',
+      danger: true,
+    });
+    if (!ok) return;
+    await keepCopy(lib, 'Before starting again');
+    if (lib.settings.ai.hasKey && p.setAiKey) p.setAiKey('').catch(() => {});
+    update(
+      (l) => {
+        const fresh = emptyLibrary();
+        Object.keys(l).forEach((k) => delete l[k]);
+        Object.assign(l, fresh);
+      },
+      { immediate: true },
+    );
+    refresh();
+  };
+
   return (
     <>
       <section class="panel">
@@ -149,62 +253,47 @@ function DataSettings({ lib, update, toast }) {
           Your library is stored on this device and is only sent anywhere if you share it. A backup holds every snippet and setting
           {p.kind === 'desktop' ? ', but never your AI key' : ''}.
         </p>
-        <div class="row" style="margin-top:12px">
+        <div class="row gap-top">
           <button
             class="ab-btn ghost"
             onClick={() => p.saveFile(`arc-snippets-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(lib, null, 2))}
           >
             Download full backup
           </button>
-          <button
-            class="ab-btn ghost"
-            onClick={async () => {
-              const f = await p.openFile('.json');
-              if (!f) return;
-              try {
-                const data = normaliseLibrary(JSON.parse(f.text));
-                if (!confirm('Replace your whole library with this backup?')) return;
-                update(
-                  (l) => {
-                    Object.keys(l).forEach((k) => delete l[k]);
-                    Object.assign(l, data, {
-                      settings: { ...data.settings, ai: lib.settings.ai, allowedHosts: lib.settings.allowedHosts },
-                    });
-                  },
-                  { immediate: true },
-                );
-                toast('Backup restored');
-              } catch (e) {
-                alert('Could not read that backup: ' + e.message);
-              }
-            }}
-          >
+          <button class="ab-btn ghost" onClick={restoreFile}>
             Restore a backup
           </button>
         </div>
       </section>
       <section class="panel">
+        <h3>Automatic copies</h3>
+        <p class="muted small">Kept on this device before a restore, an import or starting again. The last five are kept.</p>
+        {copies && copies.length === 0 && <p class="empty-note">None yet.</p>}
+        {copies && copies.length > 0 && (
+          <ul class="copy-list">
+            {copies.map((c) => (
+              <li>
+                <span>
+                  <strong>{c.reason}</strong>
+                  <span class="muted small">
+                    {when(c.at)} · {c.snippets} snippet{c.snippets === 1 ? '' : 's'}
+                  </span>
+                </span>
+                <button class="ab-btn small ghost" onClick={() => putBack(c)}>
+                  Put back
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <section class="panel">
         <div class="panel-row">
           <div>
             <h3>Start again</h3>
-            <p class="muted small">Deletes every snippet, folder and setting on this device. This cannot be undone.</p>
+            <p class="muted small">Deletes every snippet, folder and setting on this device.</p>
           </div>
-          <button
-            class="ab-btn danger"
-            onClick={() => {
-              if (confirm('Delete every snippet and setting and start again? This cannot be undone.')) {
-                if (lib.settings.ai.hasKey && p.setAiKey) p.setAiKey('').catch(() => {});
-              } else return;
-              update(
-                (l) => {
-                  const fresh = emptyLibrary();
-                  Object.keys(l).forEach((k) => delete l[k]);
-                  Object.assign(l, fresh);
-                },
-                { immediate: true },
-              );
-            }}
-          >
+          <button class="ab-btn danger" onClick={reset}>
             Reset everything
           </button>
         </div>
@@ -212,6 +301,8 @@ function DataSettings({ lib, update, toast }) {
     </>
   );
 }
+
+const when = (at) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function AiSettings({ lib, set, toast }) {
   const p = getPlatform();
@@ -225,7 +316,7 @@ function AiSettings({ lib, set, toast }) {
       setKey('');
       toast(value ? 'API key saved' : 'API key removed');
     } catch (e) {
-      alert(e.message);
+      tell({ title: 'Could not save the key', message: e.message });
     } finally {
       setBusy(false);
     }
