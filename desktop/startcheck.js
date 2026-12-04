@@ -11,7 +11,8 @@ import { uIOhook, UiohookKey as K } from 'uiohook-napi';
 import { saveClipboard, restoreClipboard, writeSnippet } from './inserter.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// A plain text window, for systems without Notepad. Saves its text to ARC_TEXT_WINDOW_FILE on every change.
+// A plain text window, for systems without Notepad. Saves its text to ARC_TEXT_WINDOW_FILE on every change,
+// and its window handle next to it, so the check can bring it to the front.
 const TEXT_WINDOW = [
   'Add-Type -AssemblyName System.Windows.Forms',
   '$f = New-Object System.Windows.Forms.Form',
@@ -22,7 +23,7 @@ const TEXT_WINDOW = [
   "$t.Dock = 'Fill'",
   '$t.Add_TextChanged({ [IO.File]::WriteAllText($env:ARC_TEXT_WINDOW_FILE, $t.Text) })',
   '$f.Controls.Add($t)',
-  '$f.Add_Shown({ $f.Activate(); [void]$t.Focus() })',
+  "$f.Add_Shown({ [IO.File]::WriteAllText($env:ARC_TEXT_WINDOW_FILE + '.window', [string]$f.Handle); $f.Activate(); [void]$t.Focus() })",
   '[void][System.Windows.Forms.Application]::Run($f)',
 ].join('; ');
 const SHELL_PANELS = /^(SearchHost|SearchApp|WWAHost|ShellExperienceHost|StartMenuExperienceHost)$/i;
@@ -49,6 +50,7 @@ export function runStartCheck({
   frameTheme,
   extensionConnected,
   shortcuts,
+  focusApp,
 }) {
   const fail = (e) => report([{ name: 'the app runs without an uncaught error', ok: false, detail: String(e?.stack || e).slice(0, 400) }]);
   process.on('uncaughtException', fail);
@@ -122,6 +124,7 @@ export function runStartCheck({
               env: { ...process.env, ARC_TEXT_WINDOW_FILE: saved },
             }),
           read: async () => (existsSync(saved) ? readFileSync(saved, 'utf8') : ''),
+          window: () => (existsSync(saved + '.window') ? readFileSync(saved + '.window', 'utf8').trim() : null),
         },
       ];
       const original = await saveClipboard();
@@ -135,8 +138,16 @@ export function runStartCheck({
             for (let i = 0; i < 20 && !editor.front.test(front?.name || ''); i++) {
               await sleep(500);
               front = await foregroundApp();
+              if (i < 4) continue;
               // A Windows panel (Search, Start, a sign-in prompt) in front keeps the app behind it: close it.
-              if (i >= 4 && SHELL_PANELS.test(front?.name || '')) uIOhook.keyTap(K.Escape);
+              if (SHELL_PANELS.test(front?.name || '')) uIOhook.keyTap(K.Escape);
+              // Windows lets an app bring another window to the front just after a key press, as the
+              // app does after a form. Used where a new window is left behind the desktop.
+              const id = editor.window?.();
+              if (id) {
+                uIOhook.keyTap(K.Alt);
+                await focusApp({ id });
+              }
             }
             if (!editor.front.test(front?.name || '')) {
               missed.push(`${editor.name} did not come to the front (front: ${JSON.stringify(front)})`);

@@ -111,7 +111,7 @@ check('the installed app passes the start check', start.status === 0, (start.std
 
 // 5. Uninstall. The uninstaller hands over to a copy of itself, so wait for the files to go.
 run(uninstaller, ['/S']);
-const gone = await waitFor(() => !existsSync(exe), 60_000);
+const gone = await waitFor(() => !existsSync(exe) && !existsSync(shortcut), 60_000);
 check('it uninstalls silently', gone, `${exe} is still there`);
 check('the Start menu shortcut is removed', !existsSync(shortcut), shortcut);
 check('uninstalling keeps the snippets (the data folder)', existsSync(marker), marker);

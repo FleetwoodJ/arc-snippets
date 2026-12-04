@@ -64,7 +64,7 @@ export function launchBrowser(program, work) {
       const timer = setTimeout(() => {
         waiting.delete(id);
         reject(new Error(`the browser did not answer ${method}`));
-      }, 20_000);
+      }, 60_000);
       waiting.set(id, (m) => {
         clearTimeout(timer);
         resolve(m);

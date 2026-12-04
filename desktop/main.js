@@ -995,6 +995,7 @@ app.whenReady().then(() => {
       frameTheme: () => nativeTheme.themeSource,
       extensionConnected,
       shortcuts: () => lib.snippets.map((s) => s.shortcut),
+      focusApp,
     });
 });
 
