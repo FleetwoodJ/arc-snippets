@@ -1,7 +1,7 @@
-// Update checks. New versions are published as GitHub releases on a public, installers-only repository.
+// Update checks. New versions are published as GitHub releases on the public Arc Snippets repository.
 // This module only reads release data; downloading and installing happen in the desktop app.
 
-export const UPDATE_REPO = 'FleetwoodJ/arc-snippets-releases';
+export const UPDATE_REPO = 'FleetwoodJ/arc-snippets';
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 const DOWNLOAD_PREFIX = `https://github.com/${UPDATE_REPO}/releases/`;
 
@@ -19,12 +19,12 @@ export function compareVersions(a, b) {
 /** The installer name for this computer, matched against the release's file names. */
 export function assetPattern({ os, arch, portable }) {
   if (os === 'mac') return arch === 'arm64' ? /-mac-apple-silicon\.dmg$/ : /-mac-intel\.dmg$/;
-  if (os === 'win') return portable ? /-windows-portable\.exe$/ : /^Arc-Snippets-Setup-.*-windows\.exe$/;
+  if (os === 'win') return portable ? /-windows-portable\.exe$/ : arch === 'arm64' ? /^Arc-Snippets-Setup-.*-windows-arm64\.exe$/ : /^Arc-Snippets-Setup-.*-windows-x64\.exe$/;
   return null;
 }
 
 /**
- * Reads GitHub's latest-release answer. Only download links on the releases repository are accepted,
+ * Reads GitHub's latest-release answer. Only download links on the Arc Snippets repository are accepted,
  * so a tampered answer cannot point the app at another site.
  */
 export function readRelease(release, current, device) {

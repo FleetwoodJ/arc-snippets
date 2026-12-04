@@ -9,6 +9,11 @@ body { background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -w
 em, i { font-style: normal; }
 .popup { height: 100%; display: flex; flex-direction: column; border-top: 3px solid var(--arc-green); }
 .popup > * { flex: 1; min-height: 0; }
+/* Forms take their natural height; the window is sized to match, up to a maximum, then the body scrolls. */
+.popup.form { height: auto; max-height: 100%; }
+.popup.form > * { flex: 0 1 auto; }
+.popup.form .ab-form { height: auto; max-height: calc(100vh - 3px); }
+.popup.form .ab-form-body { flex: 1 1 auto; min-height: 0; }
 .popup .ab-form-head, .popup .ab-assist-search { -webkit-app-region: drag; }
 .popup .ab-form-head *, .popup .ab-assist-search input, .popup button, .popup input, .popup select, .popup textarea, .popup label { -webkit-app-region: no-drag; }
 /* Extension toolbar popup header: Arc dark band so the light logo sits on dark, unaltered */

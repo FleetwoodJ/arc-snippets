@@ -1,5 +1,5 @@
-// Publishes the installers in release/ to the public releases repository, where the desktop app looks
-// for updates. Run `npm run dist:all` first.
+// Publishes the installers in release/ as a GitHub release, where the desktop app looks for updates.
+// Run `npm run dist:all` first. --repo publishes somewhere else, such as the old releases repository.
 //   npm run release -- --notes path/to/notes.md
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, mkdtempSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
@@ -7,14 +7,16 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-const REPO = 'FleetwoodJ/arc-snippets-releases';
+const r = process.argv.indexOf('--repo');
+const REPO = r > -1 ? process.argv[r + 1] : 'FleetwoodJ/arc-snippets';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const rel = (f) => join(root, 'release', f);
 
 // built name -> published name (the app looks for these published names)
 const files = {
-  [`Arc Snippets Setup ${version}.exe`]: `Arc-Snippets-Setup-${version}-windows.exe`,
+  [`Arc Snippets Setup ${version}-x64.exe`]: `Arc-Snippets-Setup-${version}-windows-x64.exe`,
+  [`Arc Snippets Setup ${version}-arm64.exe`]: `Arc-Snippets-Setup-${version}-windows-arm64.exe`,
   [`Arc Snippets-${version}-portable.exe`]: `Arc-Snippets-${version}-windows-portable.exe`,
   [`Arc Snippets-${version}-arm64.dmg`]: `Arc-Snippets-${version}-mac-apple-silicon.dmg`,
   [`Arc Snippets-${version}.dmg`]: `Arc-Snippets-${version}-mac-intel.dmg`,

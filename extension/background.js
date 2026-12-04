@@ -1,17 +1,15 @@
-// Arc Snippets extension service worker: storage, AI drafting, clipboard, desktop sync,
+// Arc Snippets extension service worker: storage, clipboard, desktop sync,
 // shared library links, right-click menu, address bar search and the search hotkey.
 import { emptyLibrary, normaliseLibrary, recordUsage, saveSnippet, applySharedUpdate, uid, EXPORT_KIND, checkSnippetUrl, hostOf, withoutDeviceSecrets } from '../core/library.js';
 import { searchSnippets } from '../core/matcher.js';
-import { draftWithClaude } from '../shared/ai-client.js';
 
 const SYNC = 'http://127.0.0.1:47321';
 
 async function getLib() {
   const { library } = await chrome.storage.local.get('library');
-  if (library?.settings?.ai?.apiKey) {
-    // older versions kept the AI key in the library, where it would be synced and backed up: move it out
-    await chrome.storage.local.set({ aiKey: library.settings.ai.apiKey });
-    library.settings.ai = { model: library.settings.ai.model, hasKey: true };
+  if (library?.settings?.ai?.apiKey || library?.settings?.ai?.hasKey) {
+    // AI drafting is in the desktop app only: clear any key an older version of the extension kept
+    library.settings.ai = { model: library.settings.ai.model };
     await chrome.storage.local.set({ library });
   }
   if (library) return normaliseLibrary(library);
@@ -20,6 +18,9 @@ async function getLib() {
   return fresh;
 }
 async function setLib(lib) { await chrome.storage.local.set({ library: lib }); }
+
+// Older versions could keep an Anthropic API key here. AI drafting is now desktop-only, so remove it.
+chrome.storage.local.remove('aiKey');
 
 // Serialise read-modify-write so two tabs recording usage at once do not lose an update.
 let chain = Promise.resolve();
@@ -64,7 +65,7 @@ async function syncDesktop() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return setDesktopState({ connected: false, error: data.error || `The desktop app answered ${res.status}` });
     const merged = normaliseLibrary(data);
-    // keep this browser's own settings: the sites list and the AI key state never come from the desktop
+    // keep this browser's own settings: the sites list never comes from the desktop, and AI stays desktop-only
     merged.settings = { ...merged.settings, siteBlocklist: lib.settings.siteBlocklist, ai: lib.settings.ai };
     // links to shared libraries stay per device; shared files on disk belong to the desktop app
     merged.subscriptions = lib.subscriptions;
@@ -117,17 +118,6 @@ const handlers = {
     if (!host) throw new Error('That is not a web address');
     await mutate((lib) => { if (!lib.settings.allowedHosts.includes(host)) lib.settings.allowedHosts = [...lib.settings.allowedHosts, host]; });
     return true;
-  },
-  'ai-set-key': async (m) => {
-    const key = String(m.key || '').trim();
-    if (key) await chrome.storage.local.set({ aiKey: key }); else await chrome.storage.local.remove('aiKey');
-    await mutate((lib) => { lib.settings.ai = { model: lib.settings.ai?.model, hasKey: !!key }; });
-    return true;
-  },
-  ai: async (m) => {
-    const lib = await getLib();
-    const { aiKey } = await chrome.storage.local.get('aiKey');
-    return draftWithClaude({ apiKey: aiKey, model: lib.settings.ai?.model, system: m.system, prompt: m.prompt });
   },
   'record-usage': async (m) => { await mutate((lib) => { const s = lib.snippets.find((x) => x.id === m.snippetId); if (s) recordUsage(lib, s, m.chars || 0); }); return true; },
   'open-dashboard': (m) => chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') + (m.route ? '#/' + m.route : '') }),

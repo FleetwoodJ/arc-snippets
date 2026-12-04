@@ -18,23 +18,28 @@ public class ArcW {
 while ($true) {
   $l = [Console]::In.ReadLine()
   if ($l -eq $null) { break }
-  if ($l -eq 'fg') {
+  $parts = $l.Split(' ')
+  $id = $parts[0]
+  if ($parts[1] -eq 'fg') {
     $h = [ArcW]::GetForegroundWindow(); $p = 0; [void][ArcW]::GetWindowThreadProcessId($h, [ref]$p); $n = ''
     try { $n = (Get-Process -Id $p -ErrorAction Stop).ProcessName } catch {}
     $sb = New-Object System.Text.StringBuilder 512; [void][ArcW]::GetWindowText($h, $sb, 512)
     $t = $sb.ToString() -replace '[\r\n|]', ' '
-    [Console]::Out.WriteLine("$($h.ToInt64())|$n|$t")
-  } elseif ($l.StartsWith('focus ')) {
-    [void][ArcW]::SetForegroundWindow([IntPtr][long]$l.Substring(6)); [Console]::Out.WriteLine('ok')
+    [Console]::Out.WriteLine("$id|$($h.ToInt64())|$n|$t")
+  } elseif ($parts[1] -eq 'focus') {
+    [void][ArcW]::SetForegroundWindow([IntPtr][long]$parts[2]); [Console]::Out.WriteLine("$id|ok")
   }
 }`;
 
-class WinHelper {
-  constructor() { this.proc = null; this.queue = []; this.buf = ''; }
+// Every request carries a number and every answer repeats it, so an answer that arrives after its
+// request timed out is dropped instead of being handed to the next request.
+export class WinHelper {
+  constructor(launch = spawn) { this.launch = launch; this.proc = null; this.waiting = new Map(); this.next = 0; this.buf = ''; }
   start() {
     if (this.proc) return;
     const encoded = Buffer.from(PS_SCRIPT, 'utf16le').toString('base64');
-    this.proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    // Execution policy only governs script files, so an inline command needs no policy override.
+    this.proc = this.launch('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     this.proc.stdout.setEncoding('utf8');
     this.proc.stdout.on('data', (d) => {
       this.buf += d;
@@ -42,19 +47,21 @@ class WinHelper {
       while ((i = this.buf.indexOf('\n')) >= 0) {
         const line = this.buf.slice(0, i).trim();
         this.buf = this.buf.slice(i + 1);
-        const q = this.queue.shift();
-        q && q.resolve(line);
+        const bar = line.indexOf('|');
+        const resolve = this.waiting.get(line.slice(0, bar));
+        if (resolve) resolve(line.slice(bar + 1));
       }
     });
-    this.proc.on('exit', () => { this.proc = null; this.queue.splice(0).forEach((q) => q.resolve('')); });
+    this.proc.on('exit', () => { this.proc = null; for (const resolve of this.waiting.values()) resolve(''); });
   }
   ask(cmd, timeout = 1500) {
     this.start();
+    const id = String(++this.next);
     return new Promise((resolve) => {
-      const entry = { resolve };
-      this.queue.push(entry);
-      setTimeout(() => { const i = this.queue.indexOf(entry); if (i >= 0) { this.queue.splice(i, 1); resolve(''); } }, timeout);
-      try { this.proc.stdin.write(cmd + '\n'); } catch { resolve(''); }
+      const done = (answer) => { if (this.waiting.delete(id)) resolve(answer); };
+      this.waiting.set(id, done);
+      setTimeout(() => done(''), timeout);
+      try { this.proc.stdin.write(`${id} ${cmd}\n`); } catch { done(''); }
     });
   }
   stop() { try { this.proc && this.proc.kill(); } catch { /* ignore */ } }

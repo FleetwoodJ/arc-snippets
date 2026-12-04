@@ -17,6 +17,28 @@ let lastShow = null;
 const showSubs = new Set();
 popup.onShow((v) => { lastShow = v; showSubs.forEach((f) => f(v)); });
 
+// Tell the main process how tall the form wants to be, so the window fits it rather than leaving empty space.
+// The body may be squeezed and scrolling, so its scrollHeight is used for its natural height.
+let fitQueued = false;
+let fitObserver = null;
+function fitWindow() {
+  fitQueued = false;
+  const form = document.querySelector('.popup.form .ab-form');
+  const body = form && form.querySelector('.ab-form-body');
+  if (!form || !body || !popup.resize) return;
+  const natural = form.offsetHeight - body.clientHeight + body.scrollHeight;
+  popup.resize(natural + 3); // 3px green top border
+  // Each form is new DOM, so watch the current one (and its contents) for changes in height.
+  if (!fitObserver) fitObserver = new ResizeObserver(() => fitWindowSoon());
+  if (fitObserver.form !== form) { fitObserver.disconnect(); fitObserver.form = form; fitObserver.observe(form); }
+  for (const child of body.children) fitObserver.observe(child);
+}
+function fitWindowSoon() {
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => requestAnimationFrame(fitWindow));
+}
+
 function charsOf(steps) { return steps.filter((s) => s.type === 'insert').reduce((n, s) => n + s.text.length, 0); }
 
 function Popup() {
@@ -70,6 +92,7 @@ function Popup() {
   }
 
   const snippet = lib.snippets.find((s) => s.id === view.snippetId);
+  if (snippet) fitWindowSoon();
   if (!snippet) return <div class="popup"><p class="ab-root" style="padding:20px">That snippet no longer exists.</p></div>;
   return (
     <div class="popup form">

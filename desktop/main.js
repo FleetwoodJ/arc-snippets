@@ -125,7 +125,7 @@ function showDashboard(route) {
 function ensurePopup() {
   if (popup && !popup.isDestroyed()) return popup;
   popup = new BrowserWindow({
-    width: 600, height: 520, show: false, frame: false, resizable: true, minWidth: 420, minHeight: 300,
+    width: 600, height: 520, show: false, frame: false, resizable: true, minWidth: 420, minHeight: 160,
     alwaysOnTop: true, skipTaskbar: true, fullscreenable: false, minimizable: false, maximizable: false,
     backgroundColor: '#302A32', title: PRODUCT_NAME, webPreferences: webPrefs,
   });
@@ -138,14 +138,20 @@ function ensurePopup() {
   return popup;
 }
 
+const POPUP_MAX_HEIGHT = 540;
+let popupSized = null;
+
 async function showPopup(payload, size) {
   const win = ensurePopup();
   const cursor = screen.getCursorScreenPoint();
   const area = screen.getDisplayNearestPoint(cursor).workArea;
   const [w, h] = size;
   win.setBounds({ width: w, height: h, x: Math.round(area.x + (area.width - w) / 2), y: Math.round(area.y + Math.max(40, (area.height - h) / 3)) });
+  // A form tells us its natural height (popup:resize); wait briefly for that so it opens at the right size.
+  const sized = payload.mode === 'form' ? new Promise((resolve) => { popupSized = resolve; setTimeout(resolve, 300); }) : null;
   const send = () => win.webContents.send('popup:show', payload);
   if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send();
+  if (sized) { await sized; popupSized = null; }
   if (isMac) app.focus({ steal: true });
   win.show();
   win.focus();
@@ -511,6 +517,12 @@ function registerIpc() {
   ipcMain.handle('popup:cancel', popupOnly(() => cancelPopup()));
   ipcMain.handle('popup:dashboard', popupOnly((e, route) => { cancelPopup(); showDashboard(typeof route === 'string' ? route : ''); }));
   ipcMain.handle('popup:notify', popupOnly((e, msg) => notify(msg)));
+  ipcMain.handle('popup:resize', popupOnly((e, height) => {
+    const h = Math.round(Math.min(POPUP_MAX_HEIGHT, Math.max(160, Number(height) || POPUP_MAX_HEIGHT)));
+    const b = popup.getBounds();
+    if (b.height !== h) popup.setBounds({ ...b, height: h });
+    if (popupSized) popupSized();
+  }));
 }
 
 /* ---------------- start ---------------- */

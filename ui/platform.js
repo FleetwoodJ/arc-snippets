@@ -34,8 +34,6 @@ function webPlatform() {
       await this.save(lib);
       listeners.forEach((l) => l(lib));
     },
-    async setAiKey() { throw new Error('AI drafting needs the desktop app or the browser extension.'); },
-    async aiComplete() { throw new Error('AI drafting needs the desktop app or the browser extension.'); },
     openExternal(url) { window.open(url, '_blank', 'noopener'); },
     async saveFile(name, text, mime = 'application/json') {
       const a = document.createElement('a');

@@ -1,10 +1,10 @@
 {
   "name": "arc-snippets",
   "productName": "Arc Snippets",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Arc Snippets: snippets and smart templates that type for you in any app. Free, no limits.",
   "author": "Arc (U.K.) Systems Ltd",
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "type": "module",
   "main": "build/desktop/main.cjs",
@@ -18,7 +18,8 @@
     "dist:ext": "npm run build && node scripts/zip-extension.mjs",
     "dist:all": "npm run build && electron-builder --mac --win --publish never && node scripts/zip-extension.mjs && node scripts/tidy-release.mjs",
     "install:mac": "node scripts/install-mac.mjs",
-    "release": "node scripts/publish.mjs"
+    "release": "node scripts/publish.mjs",
+    "check": "node scripts/check.mjs"
   },
   "build": {
     "appId": "uk.co.arcsystems.arcsnippets",
@@ -53,7 +54,16 @@
       "identity": null,
       "extendInfo": {
         "NSAppleEventsUsageDescription": "Arc Snippets types your snippets into the app you are using."
-      }
+      },
+      "files": [
+        "build/desktop/**/*",
+        "build/ui/**/*",
+        "package.json",
+        "!**/*.map",
+        "!node_modules/uiohook-napi/prebuilds/{linux,win32}-*/**",
+        "!node_modules/uiohook-napi/{libuiohook,src}/**",
+        "!node_modules/uiohook-napi/binding.gyp"
+      ]
     },
     "dmg": {
       "title": "Arc Snippets ${version}"
@@ -75,14 +85,25 @@
         }
       ],
       "icon": "assets/build/icon.png",
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "files": [
+        "build/desktop/**/*",
+        "build/ui/**/*",
+        "package.json",
+        "!**/*.map",
+        "!node_modules/uiohook-napi/prebuilds/{linux,darwin}-*/**",
+        "!node_modules/uiohook-napi/{libuiohook,src}/**",
+        "!node_modules/uiohook-napi/binding.gyp"
+      ]
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Arc Snippets"
+      "shortcutName": "Arc Snippets",
+      "buildUniversalInstaller": false,
+      "artifactName": "${productName} Setup ${version}-${arch}.${ext}"
     },
     "portable": {
       "artifactName": "${productName}-${version}-portable.${ext}"
@@ -95,7 +116,26 @@
       "enableNodeCliInspectArguments": false,
       "onlyLoadAppFromAsar": true,
       "resetAdHocDarwinSignature": true
-    }
+    },
+    "electronLanguages": [
+      "en-GB",
+      "en-US"
+    ],
+    "compression": "maximum",
+    "extraResources": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      },
+      {
+        "from": "licenses",
+        "to": "licenses"
+      }
+    ]
   },
   "dependencies": {
     "uiohook-napi": "^1.5.5"

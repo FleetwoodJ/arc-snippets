@@ -178,7 +178,7 @@ function AiDialog({ lib, onUse, onClose, toast }) {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState('');
-  const hasKey = !!lib.settings.ai?.hasKey;
+  const hasKey = !!getPlatform().aiComplete && !!lib.settings.ai?.hasKey;
   const run = async () => {
     setBusy(true); setErr('');
     try {
@@ -317,7 +317,7 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
             <button class="tb" onClick={() => fmt('removeFormat')}>Clear</button>
           </>}
           <span style="flex:1" />
-          {lib.settings.ai?.hasKey && <button class="tb" onClick={() => setDialog({ kind: 'ai' })}>Draft with AI</button>}
+          {getPlatform().aiComplete && lib.settings.ai?.hasKey && <button class="tb" onClick={() => setDialog({ kind: 'ai' })}>Draft with AI</button>}
         </div>
       )}
       <div class="split">

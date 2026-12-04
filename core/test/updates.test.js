@@ -10,7 +10,8 @@ const release = {
   assets: [
     asset('Arc-Snippets-1.3.0-mac-apple-silicon.dmg', { digest: 'sha256:' + 'a'.repeat(64) }),
     asset('Arc-Snippets-1.3.0-mac-intel.dmg'),
-    asset('Arc-Snippets-Setup-1.3.0-windows.exe'),
+    asset('Arc-Snippets-Setup-1.3.0-windows-x64.exe'),
+    asset('Arc-Snippets-Setup-1.3.0-windows-arm64.exe'),
     asset('Arc-Snippets-1.3.0-windows-portable.exe'),
     asset('Arc-Snippets-extension-1.3.0.zip'),
   ],
@@ -27,7 +28,8 @@ test('each computer gets its own installer', () => {
   const pick = (device) => readRelease(release, '1.2.0', device).download?.name;
   assert.equal(pick({ os: 'mac', arch: 'arm64' }), 'Arc-Snippets-1.3.0-mac-apple-silicon.dmg');
   assert.equal(pick({ os: 'mac', arch: 'x64' }), 'Arc-Snippets-1.3.0-mac-intel.dmg');
-  assert.equal(pick({ os: 'win', arch: 'x64' }), 'Arc-Snippets-Setup-1.3.0-windows.exe');
+  assert.equal(pick({ os: 'win', arch: 'x64' }), 'Arc-Snippets-Setup-1.3.0-windows-x64.exe');
+  assert.equal(pick({ os: 'win', arch: 'arm64' }), 'Arc-Snippets-Setup-1.3.0-windows-arm64.exe');
   assert.equal(pick({ os: 'win', arch: 'x64', portable: true }), 'Arc-Snippets-1.3.0-windows-portable.exe');
   assert.equal(readRelease(release, '1.2.0', { os: 'mac', arch: 'arm64' }).download.sha256, 'a'.repeat(64));
 });
@@ -38,7 +40,7 @@ test('an update is only offered when the release is newer', () => {
   assert.equal(readRelease(release, '1.4.0', { os: 'mac', arch: 'arm64' }).available, false);
 });
 
-test('downloads must come from the releases repository', () => {
+test('downloads must come from the Arc Snippets repository', () => {
   const evil = { ...release, html_url: 'https://evil.example/x', assets: [{ ...release.assets[0], browser_download_url: 'https://evil.example/a.dmg' }] };
   const r = readRelease(evil, '1.2.0', { os: 'mac', arch: 'arm64' });
   assert.equal(r.download, null);

@@ -72,6 +72,10 @@ async function buildExtension() {
   await build({ ...web, entryPoints: [src('extension/offscreen.js')], outfile: join(e, 'offscreen.js'), format: 'iife' });
   await build({ ...web, entryPoints: [src('extension/action.jsx')], outfile: join(e, 'action.js'), format: 'iife' });
   for (const f of ['offscreen.html', 'action.html']) cpSync(src('extension', f), join(e, f));
+  // licence and notices; the extension contains Preact and the Inter font, both covered in the notices
+  cpSync(src('LICENSE'), join(e, 'LICENSE.txt'));
+  cpSync(src('THIRD_PARTY_NOTICES.md'), join(e, 'THIRD_PARTY_NOTICES.md'));
+  cpSync(src('licenses', 'OFL-1.1.txt'), join(e, 'licenses', 'OFL-1.1.txt'));
   rmSync(join(e, 'icons', 'icon.svg'), { force: true });
   writeFileSync(join(e, 'action.css'), css('tokens.css', 'form.css', 'popup.css'));
   const manifest = JSON.parse(readFileSync(src('extension/manifest.json'), 'utf8'));

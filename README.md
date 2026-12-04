@@ -28,7 +28,7 @@ It runs as a desktop app on Windows and macOS, and as an extension for Google Ch
 
 → **Time saved.** How many snippets you inserted, characters typed for you, and hours and money saved.
 
-→ **Draft with AI (optional).** Describe a snippet and Claude writes it, using your own Anthropic API key. It stays hidden until you add a key. The desktop app keeps the key encrypted with the system keychain (macOS) or Windows data protection; the browser extension keeps it in the extension's own local storage. Either way it is never synced, backed up or shared.
+→ **Draft with AI (optional, desktop app).** Describe a snippet and Claude writes it, using your own Anthropic API key. It stays hidden until you add a key. The key is encrypted with the system keychain (macOS) or Windows data protection, and is never synced, backed up or shared. The browser extension has no AI features, so it never holds a key.
 
 | | |
 |---|---|
@@ -42,13 +42,13 @@ Screenshots use made-up demo data.
 
 ## Install
 
-Download the files from the [latest release](https://github.com/FleetwoodJ/arc-snippets-releases/releases/latest). The desktop app checks the same page when it opens and once a day, and offers each new version itself. You can also check any time under Settings, General, Updates.
+Download the files from the [latest release](../../releases/latest). The desktop app checks the same page when it opens and once a day, and offers each new version itself. You can also check any time under Settings, General, Updates.
 
-**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.2-windows.exe`, or use `Arc-Snippets-1.2.2-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
+**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.3-windows-x64.exe` (or `-windows-arm64.exe` on ARM PCs such as Surface Pro X and Copilot+ PCs), or use `Arc-Snippets-1.2.3-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
 
-**macOS 12 or later.** Open `Arc-Snippets-1.2.2-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.2-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
+**macOS 12 or later.** Open `Arc-Snippets-1.2.3-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.3-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
 
-**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.2.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
+**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.3.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
 
 **Connect the two.** In the desktop app, open Settings and copy the connection code. Paste it into the extension's Settings. The extension then handles Chrome and Edge, and the desktop app handles everything else, so snippets never expand twice. Google Docs and Slides are the exception: they draw text on a canvas that browser extensions cannot type into, so the desktop app handles them, recognising them from the window title.
 
@@ -60,7 +60,7 @@ Download the files from the [latest release](https://github.com/FleetwoodJ/arc-s
 
 → `desktop/` is the Electron app. A global keyboard hook (uiohook-napi) watches for shortcuts; snippets are pasted through the clipboard so formatting is kept, and the clipboard is put back afterwards. The library lives in the user's profile folder.
 
-→ `extension/` is the Manifest V3 extension. A content script watches text boxes and shows forms in a shadow root; the service worker stores the library, drafts with AI and syncs with the desktop app over `127.0.0.1` using the pairing code.
+→ `extension/` is the Manifest V3 extension. A content script watches text boxes and shows forms in a shadow root; the service worker stores the library and syncs with the desktop app over `127.0.0.1` using the pairing code.
 
 ## Build from source
 
@@ -90,7 +90,9 @@ npm run dist:all
 
 To try a build on this Mac, `npm run install:mac` quits Arc Snippets, installs the new build over it and opens it again. Your snippets and settings are kept.
 
-New versions are published to [arc-snippets-releases](https://github.com/FleetwoodJ/arc-snippets-releases). The desktop app checks there when it opens and once a day, and you can check any time under Settings, General, Updates. `npm run release` publishes the current build there.
+`npm run check` runs the unit tests, opens every dashboard page and the snippet popup in Electron, and loads the browser extension into a throwaway Google Chrome profile to type real shortcuts into a test page. It uses made-up data only.
+
+New versions are published as releases of this repository. The desktop app checks for them when it opens and once a day, and you can check any time under Settings, General, Updates. `npm run release` publishes the current build.
 
 ## Privacy and security
 
@@ -98,13 +100,19 @@ Everything stays on your device. Arc Snippets has no account and no server. Data
 
 → **Updates are checked before they install.** The app only downloads from the Arc Snippets releases page, and checks each download against the size and SHA-256 fingerprint GitHub publishes for it before installing.
 
-→ **Web addresses need your approval.** A snippet that loads from or sends to a web address (`{urlload}`, `{urlsend}`) asks you to allow that address the first time, so a snippet from a shared library or an imported file cannot send your text anywhere you have not approved. Manage the list under Settings, AI and web.
+→ **Web addresses need your approval.** A snippet that loads from or sends to a web address (`{urlload}`, `{urlsend}`) asks you to allow that address the first time, so a snippet from a shared library or an imported file cannot send your text anywhere you have not approved. Manage the list under Settings, AI and web (Web addresses in the browser extension).
 
 → **Rich text is cleaned.** Formatted snippets keep their formatting, but scripts, frames, forms and unsafe links are removed before they are shown or inserted. Imported files go through the same cleaning.
 
 → **The extension connection is local and paired.** The desktop app listens on `127.0.0.1` only, accepts only browser extension pages, and needs the connection code from its Settings.
 
 → **Locked-down desktop app.** Pages run sandboxed with no Node.js access, and the app is built with Electron's security fuses set, so it cannot be run as a plain Node.js process or debugged from the command line.
+
+## Licence
+
+Arc Snippets is free to download and use, for personal or business use, with no limits. The source code is published so it can be read and reviewed; all other rights are reserved by Arc (U.K.) Systems Ltd. See [LICENSE](LICENSE).
+
+It includes open-source components under their own licences, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) with full texts in [licenses](licenses).
 
 ## About
 

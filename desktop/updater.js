@@ -60,7 +60,7 @@ export async function checkForUpdates() {
 }
 
 export function openReleasePage() {
-  shell.openExternal(release?.page || 'https://github.com/FleetwoodJ/arc-snippets-releases/releases/latest');
+  shell.openExternal(release?.page || 'https://github.com/FleetwoodJ/arc-snippets/releases/latest');
 }
 
 async function download(dir) {

@@ -1,0 +1,28 @@
+Arc Snippets
+Copyright (c) 2026 Arc (U.K.) Systems Ltd. All rights reserved.
+
+Using the app
+Anyone may download, install and use Arc Snippets, for personal or business use, free of charge and
+with no limits.
+
+The source code
+The source code is published so that it can be read and reviewed. Apart from that, and apart from
+the rights above, no permission is given to copy, modify, publish, distribute, sublicense or sell
+the source code or the software, in whole or in part, without written permission from
+Arc (U.K.) Systems Ltd.
+
+Names and logos
+"Arc", "Arc Snippets" and the Arc logo belong to Arc (U.K.) Systems Ltd. This licence does not give
+permission to use them.
+
+Third-party components
+Arc Snippets includes components made by others, which are licensed under their own terms. They are
+listed in THIRD_PARTY_NOTICES.md, with their licence texts in the licenses folder. Nothing in this
+licence limits the rights those licences give you. In particular, the desktop app includes
+libuiohook under the GNU Lesser General Public License version 3, which lets you modify and replace
+that library, and reverse engineer the app as far as needed to debug such changes.
+
+No warranty
+Arc Snippets is provided "as is", without warranty of any kind, express or implied, to the extent
+the law allows. Arc (U.K.) Systems Ltd is not liable for any claim, damages or other liability
+arising from the software or its use, to the extent the law allows.

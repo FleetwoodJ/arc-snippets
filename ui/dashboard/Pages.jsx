@@ -381,16 +381,18 @@ function ProfileSettings({ lib, update }) {
 }
 
 /* ---------- Settings ---------- */
-const SETTINGS_TABS = [['general', 'General'], ['profile', 'Profile'], ['packs', 'Command packs'], ['ai', 'AI and web'], ['data', 'Your data']];
+// AI drafting is in the desktop app only, so elsewhere that tab is just about web addresses.
+const settingsTabs = (kind) => [['general', 'General'], ['profile', 'Profile'], ['packs', 'Command packs'], ['ai', kind === 'desktop' ? 'AI and web' : 'Web addresses'], ['data', 'Your data']];
 
 export function SettingsPage({ lib, update, route, toast }) {
   const p = getPlatform();
-  const tab = SETTINGS_TABS.some(([id]) => id === route[1]) ? route[1] : 'general';
+  const tabs = settingsTabs(p.kind);
+  const tab = tabs.some(([id]) => id === route[1]) ? route[1] : 'general';
   const set = (patch) => update((l) => { l.settings = { ...l.settings, ...patch }; });
   return (
     <div class="page">
       <H1>Settings</H1>
-      <Tabs base="settings" tabs={SETTINGS_TABS} current={tab} />
+      <Tabs base="settings" tabs={tabs} current={tab} />
       {tab === 'general' && <GeneralSettings lib={lib} set={set} toast={toast} />}
       {tab === 'profile' && <ProfileSettings lib={lib} update={update} />}
       {tab === 'packs' && <PacksSettings lib={lib} update={update} />}
@@ -460,7 +462,7 @@ function DataSettings({ lib, update, toast }) {
       <section class="panel">
         <div class="panel-row">
           <div><h3>Start again</h3><p class="muted small">Deletes every snippet, folder and setting on this device. This cannot be undone.</p></div>
-        <button class="ab-btn danger" onClick={() => { if (confirm('Delete every snippet and setting and start again? This cannot be undone.')) { if (lib.settings.ai.hasKey) p.setAiKey('').catch(() => {}); } else return; update((l) => { const fresh = emptyLibrary(); Object.keys(l).forEach((k) => delete l[k]); Object.assign(l, fresh); }, { immediate: true }); }}>Reset everything</button>
+        <button class="ab-btn danger" onClick={() => { if (confirm('Delete every snippet and setting and start again? This cannot be undone.')) { if (lib.settings.ai.hasKey && p.setAiKey) p.setAiKey('').catch(() => {}); } else return; update((l) => { const fresh = emptyLibrary(); Object.keys(l).forEach((k) => delete l[k]); Object.assign(l, fresh); }, { immediate: true }); }}>Reset everything</button>
         </div>
       </section>
     </>
@@ -476,7 +478,7 @@ function AiSettings({ lib, set, toast }) {
     setBusy(true);
     try { await p.setAiKey(value); setKey(''); toast(value ? 'API key saved' : 'API key removed'); } catch (e) { alert(e.message); } finally { setBusy(false); }
   };
-  if (p.kind === 'web') return null;
+  if (p.kind !== 'desktop') return null;
   return (
     <>
       <section class="panel">

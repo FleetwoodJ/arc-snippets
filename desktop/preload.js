@@ -49,4 +49,5 @@ contextBridge.exposeInMainWorld('arcPopup', {
   cancel: () => ipcRenderer.invoke('popup:cancel'),
   openDashboard: (route) => ipcRenderer.invoke('popup:dashboard', route),
   notify: (msg) => ipcRenderer.invoke('popup:notify', msg),
+  resize: (height) => ipcRenderer.invoke('popup:resize', height),
 });

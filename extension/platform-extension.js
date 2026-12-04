@@ -1,5 +1,6 @@
 // window.arcPlatform for extension pages (the dashboard as the options page, and the toolbar popup).
-// The library lives in chrome.storage.local; the service worker does AI, desktop sync and shared libraries.
+// The library lives in chrome.storage.local; the service worker does desktop sync and shared libraries.
+// AI drafting is desktop-only, so there is no aiComplete or setAiKey here.
 const ask = (msg) => new Promise((resolve, reject) => {
   chrome.runtime.sendMessage(msg, (res) => {
     if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
@@ -23,9 +24,7 @@ window.arcPlatform = {
   },
   async readClipboard() { try { return await navigator.clipboard.readText(); } catch { return ask({ type: 'clipboard-read' }); } },
   fetchUrl: (req) => ask({ type: 'fetch', req }),
-  aiComplete: ({ system, prompt }) => ask({ type: 'ai', system, prompt }),
   allowHost: (host) => ask({ type: 'allow-host', host }),
-  setAiKey: (key) => ask({ type: 'ai-set-key', key }),
   openExternal(url) { chrome.tabs.create({ url }); },
   async saveFile(name, text, mime = 'application/json') {
     const a = document.createElement('a');
