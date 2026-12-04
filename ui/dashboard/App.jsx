@@ -2,22 +2,21 @@ import { useEffect } from 'preact/hooks';
 import { useLibrary, useHashRoute, useToast, go } from './store.js';
 import { Icon } from './ui.jsx';
 import { SnippetsPage } from './Snippets.jsx';
-import { TemplatesPage, AnalyticsPage, SharingPage, PrintPage, SettingsPage, HelpPage } from './Pages.jsx';
+import { AnalyticsPage, SharingPage, PrintPage, SettingsPage, HelpPage } from './Pages.jsx';
 import { getPlatform } from '../platform.js';
 
 const NAV = [
   ['snippets', 'Snippets'],
-  ['templates', 'Templates'],
   ['sharing', 'Sharing'],
   ['analytics', 'Time saved'],
   ['settings', 'Settings'],
   ['help', 'Help'],
 ];
 
-const PAGES = { templates: TemplatesPage, analytics: AnalyticsPage, sharing: SharingPage, print: PrintPage, settings: SettingsPage, help: HelpPage };
+const PAGES = { analytics: AnalyticsPage, sharing: SharingPage, print: PrintPage, settings: SettingsPage, help: HelpPage };
 
 // Older addresses, from before Settings and Help had tabs.
-const MOVED = { home: 'help/start', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/packs' };
+const MOVED = { templates: 'snippets', home: 'help/start', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/packs' };
 
 export function App() {
   const [lib, update] = useLibrary();

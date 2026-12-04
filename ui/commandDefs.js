@@ -64,10 +64,10 @@ export const COMMANDS = [
   },
   {
     id: 'time', group: 'dynamic', label: 'Date and time', desc: 'Today, now, or a shifted date such as next Monday or in 30 days.',
-    example: '{time: dddd D MMMM; shift=+3D(skip=SAT, SUN)}',
+    example: '{time: dddd D MMMM; shift=+3B}',
     fields: [
       { key: '_format', label: 'Format', positional: true, default: 'D MMMM YYYY' },
-      { key: 'shift', label: 'Shift', placeholder: '+7D, -1M, >MON, <M, +2D(skip=SAT, SUN)', help: 'Units: s m h D W M Q Y. < goes to the start, > to the end or next weekday.' },
+      { key: 'shift', label: 'Shift', placeholder: '+7D, +3B, -1M, >MON, <M', help: 'Units: s m h D W M Q Y, and B for working days. < goes to the start, > to the end or next weekday.' },
       { key: 'at', label: 'Date to use', placeholder: 'Leave blank for now' },
       { key: 'pattern', label: 'Pattern of "Date to use"', placeholder: 'DD/MM/YYYY' },
       { key: 'locale', label: 'Language', placeholder: 'en-GB, fr, de' },

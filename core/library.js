@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS = {
   excludedApps: [],         // desktop: process names where expansion is off
   ignoreBrowsersWhenExtensionConnected: true,
   launchAtLogin: true,
-  packs: { randomize: true, gmail: true, linkedin: true, text: true },
+  packs: { randomize: false, gmail: false, linkedin: false, text: false }, // all off until switched on in Settings
   ai: { model: 'claude-opus-5-5', hasKey: false }, // the key itself is kept outside the library, on each device
   siteBlocklist: [],        // extension: hostnames where expansion is off
   allowedHosts: [],         // web hosts that {urlload} and {urlsend} may contact, approved by the user
@@ -36,7 +36,7 @@ export function emptyLibrary() {
     version: LIBRARY_VERSION,
     updatedAt: now,
     folders: [{ id: folderId, name: 'My snippets', trigger: 'start', caseSensitive: false, disabled: false, order: 0, created: now }],
-    snippets: starterSnippets(folderId, now),
+    snippets: [],
     settings: structuredClone(DEFAULT_SETTINGS),
     profile: { name: '', email: '', props: {} },
     usage: { daily: {}, perSnippet: {} },
@@ -45,17 +45,6 @@ export function emptyLibrary() {
     notifications: [],
     onboarded: false,
   };
-}
-
-function starterSnippets(folderId, now) {
-  const mk = (name, shortcut, content, extra = {}) => ({ id: uid('s_'), folderId, name, shortcut, content, rich: false, created: now, updated: now, history: [], comments: [], ...extra });
-  return [
-    mk('Thank you', '/ty', 'Thank you for getting in touch. I really appreciate it.{cursor}'),
-    mk('Email sign-off', '/sig', 'Kind regards,\n\n{user: name}\nArc (U.K.) Systems Ltd\n01268 288100 · www.arcsystems.co.uk'),
-    mk("Today's date", '/date', '{time: dddd D MMMM YYYY}'),
-    mk('Meeting follow-up', '/followup', 'Hi {formtext: name=first name; default=there},\n\nThanks for your time {formmenu: today; yesterday; this morning; name=when}. As promised, here is a summary of what we agreed:\n\n{formparagraph: name=summary; rows=4; default=Next steps}\n\n{formtoggle: name=Include call booking; default=yes}Shall we book a follow-up call for {formdate: dddd D MMMM; name=call date; default={time: YYYY-MM-DD; shift=+7D}}?\n\n{endformtoggle}Kind regards,\n{user: name}'),
-    mk('Price with VAT', '/vat', 'Net price: {formtext: name=net; default=100; cols=8}\nVAT rate: {formmenu: 20; 5; 0; name=rate; itemformatter=(r) -> r & "%"}\nVAT: {=net * rate / 100; format=$,.2f}\nTotal: {=net * (1 + rate / 100); format=$,.2f}'),
-  ];
 }
 
 export function normaliseLibrary(lib) {
@@ -188,13 +177,30 @@ export function exportFolders(lib, folderIds) {
   };
 }
 
-export function importFolders(lib, data, { asNew = true, subscriptionId = null, readOnly = false } = {}) {
-  if (!data || data.kind !== EXPORT_KIND || !Array.isArray(data.folders)) {
-    // also accept a bare array of snippets {name, shortcut, content}
-    if (Array.isArray(data)) data = { folders: [{ name: 'Imported snippets', snippets: data }] };
-    else if (data && Array.isArray(data.snippets)) data = { folders: [{ name: data.name || 'Imported snippets', snippets: data.snippets }] };
-    else throw new Error('This file is not an Arc Snippets export');
-  }
+/**
+ * Reads the snippet files we can import into one shape: { folders: [{ name, snippets: [{ name, shortcut, content, rich }] }] }.
+ * Accepts Arc Snippets exports, the common folders-of-snippets JSON format where each snippet has
+ * type "text" or "html" with text and html fields, a { snippets: [...] } object, or a bare array of snippets.
+ */
+export function readImportFile(data) {
+  if (data && data.kind === EXPORT_KIND && Array.isArray(data.folders)) return data;
+  const snippet = (s) => {
+    if (!s || typeof s !== 'object') return null;
+    const html = s.type === 'html' || (s.rich && typeof s.content === 'string');
+    const content = s.type === 'html' ? s.html : s.type === 'text' ? s.text : (s.content ?? s.text ?? '');
+    if (typeof content !== 'string') return null;
+    return { name: String(s.name || '').slice(0, 200), shortcut: String(s.shortcut || '').slice(0, 80), content, rich: !!html };
+  };
+  const folder = (f, fallback) => ({ name: String(f?.name || fallback).slice(0, 200), snippets: (Array.isArray(f?.snippets) ? f.snippets : []).map(snippet).filter(Boolean) });
+  if (data && Array.isArray(data.folders)) return { folders: data.folders.map((f) => folder(f, 'Imported snippets')) };
+  if (data && Array.isArray(data.snippets)) return { folders: [folder(data, 'Imported snippets')] };
+  if (Array.isArray(data)) return { folders: [folder({ snippets: data }, 'Imported snippets')] };
+  throw new Error('This file has no snippets we can read. Import accepts Arc Snippets exports and JSON files with folders of snippets.');
+}
+
+export function importFolders(lib, data, { asNew = true, subscriptionId = null, readOnly = false, cleanHtml = null } = {}) {
+  data = readImportFile(data);
+  if (cleanHtml) data = { ...data, folders: data.folders.map((f) => ({ ...f, snippets: (f.snippets || []).map((s) => (s.rich ? { ...s, content: cleanHtml(s.content) } : s)) })) };
   const created = [];
   for (const f of data.folders) {
     const folderId = asNew ? uid('f_') : f.id;

@@ -1,13 +1,13 @@
-import { useState, useEffect, useMemo } from 'preact/hooks';
+import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
 import { H1, Modal } from './ui.jsx';
 import { go } from './store.js';
-import { GALLERY, GALLERY_CATEGORIES } from '../../core/gallery.js';
 import { PACKS } from '../../core/packs.js';
 import { COMMANDS, COMMAND_GROUPS, FORMULA_FUNCTIONS } from '../commandDefs.js';
 import { FormView } from '../components/FormView.jsx';
-import { importFolders, exportFolders, usageSummary, uid, normaliseLibrary, emptyLibrary, PRODUCT_NAME } from '../../core/library.js';
-import { stripHtml } from '../../core/render.js';
+import { exportFolders, usageSummary, uid, normaliseLibrary, emptyLibrary, saveSnippet, unapprovedHosts, PRODUCT_NAME } from '../../core/library.js';
+import { stripHtml, renderSnippet, buildInsertion, canInsert, newState } from '../../core/render.js';
 import { getPlatform } from '../platform.js';
+import { importFromFile } from './importer.js';
 import { buildEnv } from '../env.js';
 
 const modKey = () => (getPlatform().os === 'mac' ? 'Cmd' : 'Ctrl');
@@ -24,27 +24,35 @@ function Tabs({ base, tabs, current }) {
   );
 }
 
-function GetStarted({ lib, update }) {
+function GetStarted({ lib, update, toast }) {
   const p = getPlatform();
+  const newSnippet = () => {
+    const folder = lib.folders.find((f) => !f.readOnly) || lib.folders[0];
+    const id = uid('s_');
+    update((l) => saveSnippet(l, { id, folderId: folder.id, name: 'New snippet', shortcut: '', content: '', rich: false }), { immediate: true });
+    go('snippets', folder.id, id);
+  };
   return (
     <>
-      <h2 class="first">Welcome to {PRODUCT_NAME}</h2>
-      <p class="lede">Stop retyping the same messages. Save text as a snippet with a shortcut, then type the shortcut in any app to insert it, with forms for the parts that change. Everything is free, with no limits.</p>
-      <h2>How it works</h2>
+      <p class="lede">Stop retyping the same messages. Save text you use often as a snippet with a short shortcut, then type the shortcut in any app and {PRODUCT_NAME} types the text for you. Free, with no limits.</p>
       <div class="steps">
-        <div class="step"><h3>Install where you type</h3><p class="muted">The Windows or macOS app works in every app. The Chrome and Edge extension adds website features such as reading page data and clicking buttons.</p></div>
-        <div class="step"><h3>Save a snippet with a shortcut</h3><p class="muted">For example <code>/ty</code> for a thank-you note. Add form fields, dates and rules for the parts that change.</p></div>
-        <div class="step"><h3>Type the shortcut anywhere</h3><p class="muted">Outlook, Word, Teams, Gmail, your CRM or ticketing system. Or press <span class="ab-kbd">{modKey()}</span> + <span class="ab-kbd">Shift</span> + <span class="ab-kbd">/</span> to search.</p></div>
+        <div class="step"><h3>Make a snippet</h3><p class="muted">Write the text once, or import snippets you already have from a JSON file.</p></div>
+        <div class="step"><h3>Give it a shortcut</h3><p class="muted">Something short you would never type by accident, such as <code>/ty</code> for a thank-you note.</p></div>
+        <div class="step"><h3>Type it anywhere</h3><p class="muted">Outlook, Teams, Word, your browser or ticketing system. Or press <span class="ab-kbd">{modKey()}</span> + <span class="ab-kbd">Shift</span> + <span class="ab-kbd">/</span> to search.</p></div>
+      </div>
+      <div class="row" style="margin-top:20px">
+        <button class="ab-btn" onClick={newSnippet}>Make your first snippet</button>
+        <button class="ab-btn ghost" onClick={() => importFromFile(update, toast).then((ids) => ids && go('snippets', ids[0]))}>Import from a file</button>
       </div>
       {p.kind === 'desktop' && p.desktop && <AccessibilityCard />}
-      <h2>Try it now</h2>
-      <p class="muted">Type <code>/followup</code> in the box below. The form opens, fill it in and press Insert. The preview here works the same way as in other apps.</p>
+      <h2>Try it here</h2>
+      <p class="muted">Type a shortcut in the box below to see what happens in other apps.</p>
       <TryIt lib={lib} />
-      <h2>Where to next</h2>
+      <h2>When you are ready</h2>
       <div class="grid cols-3">
-        <div class="card pale"><h3>Ready-made templates</h3><p class="muted">Support, sales, healthcare, education, recruiting, property and IT service desk packs.</p><div class="foot"><button class="ab-btn small" onClick={() => go('templates')}>Browse templates</button></div></div>
-        <div class="card pale"><h3>Share with your team</h3><p class="muted">Keep a shared library on OneDrive, SharePoint or a network drive. Everyone gets updates automatically.</p><div class="foot"><button class="ab-btn small" onClick={() => go('sharing')}>Set up sharing</button></div></div>
-        <div class="card pale"><h3>Learn the commands</h3><p class="muted">Forms, formulas, rules, autopilot and reading data from websites.</p><div class="foot"><button class="ab-btn small" onClick={() => go('help', 'guide')}>Open the guide</button></div></div>
+        <div class="card pale"><h3>Share with your team</h3><p class="muted">Keep a shared library on OneDrive, SharePoint or a network drive, so everyone has the same snippets.</p><div class="foot"><button class="ab-btn small ghost" onClick={() => go('sharing')}>Set up sharing</button></div></div>
+        <div class="card pale"><h3>Add forms and dates</h3><p class="muted">Fill-in fields, menus and dates for the parts that change each time.</p><div class="foot"><button class="ab-btn small ghost" onClick={() => go('help', 'guide')}>Open the guide</button></div></div>
+        <div class="card pale"><h3>Install everywhere</h3><p class="muted">The desktop app for Windows and macOS, and the extension for Chrome and Edge.</p><div class="foot"><button class="ab-btn small ghost" onClick={() => go('help', 'apps')}>Get the apps</button></div></div>
       </div>
       {!lib.onboarded && <div class="row" style="margin-top:24px"><button class="ab-btn ghost" onClick={() => { update((l) => { l.onboarded = true; }); go('snippets'); }}>Done, show my snippets</button></div>}
     </>
@@ -68,98 +76,55 @@ function AccessibilityCard() {
   );
 }
 
+// A built-in example, so the box works before the user has any snippets. Never saved to the library.
+const DEMO = { id: 'demo', name: 'Hello', shortcut: '/hello', content: 'Hello, thanks for getting in touch. I will come back to you shortly.' };
+
 function TryIt({ lib }) {
   const [text, setText] = useState('');
   const [form, setForm] = useState(null);
+  const own = lib.snippets.filter((s) => s.shortcut && !s.disabled);
+  const list = own.length ? own : [DEMO];
+  const examples = list.slice(0, 3).map((s) => s.shortcut);
   const onInput = (e) => {
     const v = e.currentTarget.value;
     setText(v);
-    const hit = [...lib.snippets].filter((s) => s.shortcut).sort((a, b) => b.shortcut.length - a.shortcut.length).find((s) => v.toLowerCase().endsWith(s.shortcut.toLowerCase()));
-    if (hit) setForm({ snippet: hit, before: v.slice(0, v.length - hit.shortcut.length) });
+    const hit = [...list].sort((a, b) => b.shortcut.length - a.shortcut.length).find((s) => v.toLowerCase().endsWith(s.shortcut.toLowerCase()));
+    if (!hit) return;
+    const before = v.slice(0, v.length - hit.shortcut.length);
+    const env = buildEnv(lib, getPlatform(), { clipboard: '' });
+    let result = null;
+    try { result = renderSnippet(hit, { state: newState(), env: { ...env, onAsync: () => {} }, library: lib, trigger: hit.shortcut }); } catch { /* the form shows the error */ }
+    if (result && !result.hasForm && canInsert(result) && !unapprovedHosts(result, lib.settings).length) setText(before + insertedText(buildInsertion(result)));
+    else setForm({ snippet: hit, before });
   };
   return (
     <div>
-      <textarea class="input" rows={5} style="width:100%;max-width:720px" placeholder="Type /followup, /ty or /date here" value={text} onInput={onInput} />
+      <textarea class="input tryit" rows={3} placeholder={`Type ${examples.join(', ')} here`} value={text} onInput={onInput} />
       {form && (
         <div class="backdrop"><div class="modal" style="height:min(640px, 90vh)">
           <FormView snippet={form.snippet} library={lib} env={buildEnv(lib, getPlatform(), { clipboard: '' })} trigger={form.snippet.shortcut}
-            onCancel={() => setForm(null)} onInsert={(steps) => { setText(form.before + steps.filter((s) => s.type === 'insert').map((s) => s.text).join('')); setForm(null); }} />
+            onCancel={() => setForm(null)} onInsert={(steps) => { setText(form.before + insertedText(steps)); setForm(null); }} />
         </div></div>
       )}
     </div>
   );
 }
 
-/* ---------- Templates gallery ---------- */
-export function TemplatesPage({ lib, update, toast }) {
-  const [cat, setCat] = useState('All');
-  const [open, setOpen] = useState(null);
-  const list = GALLERY.filter((g) => cat === 'All' || g.category === cat);
-  const install = (g) => {
-    const existing = new Set(lib.snippets.map((s) => (s.shortcut || '').toLowerCase()));
-    const clashes = g.snippets.filter((s) => existing.has(s.shortcut.toLowerCase()));
-    const folderId = uid('f_');
-    update((l) => {
-      l.folders.push({ id: folderId, name: g.name, trigger: 'start', caseSensitive: false, disabled: false, order: l.folders.length, created: Date.now(), updated: Date.now(), fromTemplate: g.id });
-      for (const s of g.snippets) l.snippets.push({ ...s, id: uid('s_'), folderId, rich: false, created: Date.now(), updated: Date.now(), history: [], comments: [] });
-    }, { immediate: true });
-    toast(clashes.length ? `Added. ${clashes.length} shortcut${clashes.length > 1 ? 's clash' : ' clashes'} with yours: rename to use both.` : `Added "${g.name}" to your snippets`);
-    setOpen(null);
-    go('snippets', folderId);
-  };
-  return (
-    <div class="page">
-      <H1>Templates</H1>
-      <p class="lede">Ready-to-use snippet packs for common jobs. Each one installs as a new folder that you can change however you like.</p>
-      <div class="chips" role="group" aria-label="Category">
-        {['All', ...GALLERY_CATEGORIES].map((c) => <button class={'chip-btn' + (cat === c ? ' on' : '')} aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
-      </div>
-      <div class="grid cols-3">
-        {list.map((g) => (
-          <div class="card">
-            <span class="kicker">{g.category}{g.featured ? ' · Featured' : ''}</span>
-            <h3>{g.name}</h3>
-            <p class="muted">{g.description}</p>
-            <p class="small muted">{g.snippets.length} snippets: {g.snippets.map((s) => s.shortcut).join(', ')}</p>
-            <div class="foot"><button class="ab-btn small" onClick={() => install(g)}>Add to my snippets</button><button class="ab-btn small ghost" onClick={() => setOpen(g)}>Preview</button></div>
-          </div>
-        ))}
-      </div>
-      {open && <TemplatePreview g={open} lib={lib} onClose={() => setOpen(null)} onInstall={() => install(open)} />}
-    </div>
-  );
-}
+const insertedText = (steps) => steps.filter((s) => s.type === 'insert').map((s) => s.text).join('');
 
-function TemplatePreview({ g, lib, onClose, onInstall }) {
-  const [i, setI] = useState(0);
-  const s = g.snippets[i];
-  const library = { ...lib, snippets: [...lib.snippets, ...g.snippets.map((x, k) => ({ ...x, id: 'p' + k }))] };
-  return (
-    <Modal title={g.name} wide onClose={onClose} foot={<><span class="spacer" /><button class="ab-btn ghost" onClick={onClose}>Close</button><button class="ab-btn" onClick={onInstall}>Add to my snippets</button></>}>
-      <div class="chips">{g.snippets.map((x, k) => <button class={'chip-btn' + (k === i ? ' on' : '')} onClick={() => setI(k)}>{x.name} <span class="mono">{x.shortcut}</span></button>)}</div>
-      <div style="border:1px solid var(--line);border-radius:10px">
-        <FormView key={g.id + i} snippet={{ ...s, id: 'p' + i }} library={library} env={buildEnv({ ...lib, profile: { ...lib.profile, name: lib.profile.name || 'Your name' } }, getPlatform(), { clipboard: 'Copied text', fetch: undefined, allowHost: undefined })} showFoot={false} autoFocus={false} />
-      </div>
-      <h3>Template text</h3>
-      <pre class="block">{s.content}</pre>
-    </Modal>
-  );
-}
-
-/* ---------- Command packs ---------- */
 function PacksSettings({ lib, update }) {
   return (
     <>
-      <p class="lede">Packs add extra commands to your snippets. Turn on the ones you want; turning a pack off stops its commands from running.</p>
+      <p class="lede">Packs add extra commands to your snippets. They are all off to start with, so snippets stay simple. Turn on only the ones you need.</p>
       <div class="grid cols-2">
         {PACKS.map((p) => {
-          const on = lib.settings.packs[p.id] !== false;
+          const on = lib.settings.packs[p.id] === true;
           return (
             <div class="card">
               <div class="row"><h3 style="flex:1">{p.name}</h3><label class={'ab-toggle' + (on ? ' on' : '')}><input type="checkbox" checked={on} onChange={(e) => { const v = e.currentTarget.checked; update((l) => { l.settings.packs = { ...l.settings.packs, [p.id]: v }; }); }} /><span class="ab-switch" aria-hidden="true" />{on ? 'On' : 'Off'}</label></div>
               <p class="muted">{p.description}</p>
-              <p class="small"><strong>Access:</strong> {p.permissions}</p>
-              <table class="tbl"><tbody>{p.commands.map((c) => <tr><td><code>{c.syntax}</code></td><td class="muted small">{c.help}</td></tr>)}</tbody></table>
+              <p class="small muted"><strong>Access:</strong> {p.permissions}</p>
+              {on && <table class="tbl compact"><tbody>{p.commands.map((c) => <tr><td><code>{c.syntax}</code></td><td class="muted small">{c.help}</td></tr>)}</tbody></table>}
             </div>
           );
         })}
@@ -171,7 +136,16 @@ function PacksSettings({ lib, update }) {
 /* ---------- Analytics ---------- */
 function BarChart({ series, label }) {
   const [hover, setHover] = useState(null);
-  const W = 720, H = 220, P = { l: 34, r: 8, t: 12, b: 26 };
+  // draw at the real width, so labels are never stretched
+  const box = useRef();
+  const [W, setW] = useState(720);
+  useEffect(() => {
+    if (!box.current) return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(320, Math.round(e.contentRect.width))));
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, []);
+  const H = 220, P = { l: 34, r: 8, t: 12, b: 26 };
   const max = Math.max(4, ...series.map((d) => d.count));
   const nice = Math.ceil(max / 4) * 4;
   const bw = (W - P.l - P.r) / series.length;
@@ -184,11 +158,11 @@ function BarChart({ series, label }) {
     return `M${x},${base}V${top + r}Q${x},${top} ${x + r},${top}H${x + w - r}Q${x + w},${top} ${x + w},${top + r}V${base}Z`;
   };
   return (
-    <div style="position:relative">
-      <svg class="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="none">
+    <div style="position:relative" ref={box}>
+      <svg class="chart" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label}>
         {ticks.map((t) => <g><line class="axis" x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke-dasharray={t ? '2 4' : ''} /><text x={P.l - 6} y={y(t) + 4} text-anchor="end">{t}</text></g>)}
         {series.map((d, i) => {
-          const x = P.l + i * bw + 1, w = Math.max(2, bw - 2);
+          const w = Math.max(2, Math.min(28, bw - 4)), x = P.l + i * bw + (bw - w) / 2;
           return (
             <g onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <rect x={P.l + i * bw} y={P.t} width={bw} height={H - P.t - P.b} fill="transparent" />
@@ -259,16 +233,7 @@ export function SharingPage({ lib, update, toast }) {
     await p.saveFile(`arc-snippets-${new Date().toISOString().slice(0, 10)}.arcsnippets.json`, JSON.stringify(exportFolders(lib, ids), null, 2));
     toast('Exported');
   };
-  const doImport = async () => {
-    const f = await p.openFile('.json');
-    if (!f) return;
-    try {
-      const data = JSON.parse(f.text);
-      let n = 0;
-      update((l) => { n = importFolders(l, data).length; }, { immediate: true });
-      toast(`Imported ${n} folder${n === 1 ? '' : 's'}`);
-    } catch (e) { alert('That file could not be imported: ' + e.message); }
-  };
+  const doImport = () => importFromFile(update, toast);
   const subscribeUrl = () => {
     const url = prompt('Web address of a shared library file (.arcsnippets.json), for example a SharePoint or intranet link');
     if (!url) return;
@@ -285,7 +250,8 @@ export function SharingPage({ lib, update, toast }) {
       <H1>Sharing</H1>
       <p class="lede">Share folders with your team so everyone uses the same wording, and updates reach everyone automatically. There is no account and no server: a shared library is a file in a place your team already shares.</p>
 
-      <h2>Shared libraries</h2>
+      <section class="panel wide">
+      <h3>Shared libraries</h3>
       <ul class="arrows">
         <li><strong>Owner or editor:</strong> keep the library file in a synced OneDrive or SharePoint folder, or on a network drive. Your changes are saved to it straight away.</li>
         <li><strong>Viewer:</strong> connect to the same file read only, or subscribe to a web link. Your copy updates whenever the file changes.</li>
@@ -315,18 +281,24 @@ export function SharingPage({ lib, update, toast }) {
         {p.syncShared && lib.subscriptions.length > 0 && <button class="ab-btn ghost" onClick={() => { p.syncShared(); toast('Checking for updates'); }}>Check for updates now</button>}
       </div>
       {!p.desktop && <p class="small muted" style="margin-top:8px">Creating and editing shared library files needs the desktop app. Connect the extension to the desktop app in Settings to share the same library in the browser.</p>}
+      </section>
 
-      <h2>Export and import</h2>
+      <section class="panel wide">
+      <h3>Export and import</h3>
       <p class="muted">Send folders to someone as a file, or keep a backup. Choose folders, or leave all unticked to export everything.</p>
       <div class="grid cols-3" style="margin-bottom:12px">{own.map((f) => <label class="check"><input type="checkbox" checked={sel.has(f.id)} onChange={() => toggle(f.id)} /><span>{f.name} <span class="muted small">({lib.snippets.filter((s) => s.folderId === f.id).length})</span></span></label>)}</div>
-      <div class="row"><button class="ab-btn" onClick={doExport}>Export {sel.size ? `${sel.size} folder${sel.size > 1 ? 's' : ''}` : 'all folders'}</button><button class="ab-btn ghost" onClick={doImport}>Import from file</button></div>
+      <div class="row"><button class="ab-btn" onClick={doExport}>Export {sel.size ? `${sel.size} folder${sel.size > 1 ? 's' : ''}` : 'all folders'}</button><button class="ab-btn ghost" onClick={doImport}>Import from a file</button></div>
+      </section>
 
-      <h2>Print your shortcuts</h2>
-      <p class="muted">A one-page cheat sheet of every shortcut, grouped by folder.</p>
-      <button class="ab-btn ghost" onClick={() => go('print')}>Open printable list</button>
+      <section class="panel wide">
+        <div class="panel-row">
+          <div><h3>Print your shortcuts</h3><p class="muted small">A one-page cheat sheet of every shortcut, grouped by folder.</p></div>
+          <button class="ab-btn ghost" onClick={() => go('print')}>Open printable list</button>
+        </div>
+      </section>
 
       {lib.notifications.length > 0 && <>
-        <h2>Recent changes from shared libraries</h2>
+        <h2>Recent changes</h2>
         <ul class="arrows">{lib.notifications.slice(0, 30).map((n) => <li>{n.text} <span class="muted small">{new Date(n.at).toLocaleString()}</span></li>)}</ul>
         <button class="ab-btn small ghost" onClick={() => update((l) => { l.notifications = []; })}>Clear</button>
       </>}
@@ -377,18 +349,33 @@ function ProfileSettings({ lib, update }) {
   const setProp = (k, v) => update((l) => { l.profile = { ...l.profile, props: { ...l.profile.props, [k]: v } }; });
   return (
     <>
-      <p class="lede">Your details fill in <code>{'{user: ...}'}</code> commands, so one shared snippet signs off correctly for everyone on the team.</p>
-      <div class="form-grid">
-        <label class="lbl">Name, for {'{user: name}'}<input class="input" value={lib.profile.name} placeholder="Sam Patel" onInput={(e) => setProfile({ name: e.currentTarget.value })} /></label>
-        <label class="lbl">Email, for {'{user: email}'}<input class="input" type="email" value={lib.profile.email} placeholder="sam.patel@arcsystems.co.uk" onInput={(e) => setProfile({ email: e.currentTarget.value })} /></label>
-      </div>
-      <h2>Custom properties</h2>
-      <p class="muted">Add anything your snippets need, such as job title, direct line or team. Use them as <code>{'{user: job title}'}</code>.</p>
-      <table class="tbl" style="max-width:720px"><thead><tr><th>Property</th><th>Value</th><th /></tr></thead>
-        <tbody>
-          {props.map(([k, v]) => <tr><td>{k}</td><td><input class="input" style="width:100%" value={v} onInput={(e) => setProp(k, e.currentTarget.value)} /></td><td><button class="ab-btn small ghost" onClick={() => update((l) => { const p2 = { ...l.profile.props }; delete p2[k]; l.profile = { ...l.profile, props: p2 }; })}>Remove</button></td></tr>)}
-          <tr><td><input class="input" placeholder="job title" value={newKey} onInput={(e) => setNewKey(e.currentTarget.value)} /></td><td><button class="ab-btn small" disabled={!newKey.trim()} onClick={() => { setProp(newKey.trim(), ''); setNewKey(''); }}>Add property</button></td><td /></tr>
-        </tbody></table>
+      <section class="panel">
+        <h3>Your details</h3>
+        <p class="muted small">These fill in <code>{'{user: ...}'}</code> commands, so one shared snippet signs off correctly for everyone on the team.</p>
+        <div class="form-grid">
+          <label class="lbl">Name, for {'{user: name}'}<input class="input" value={lib.profile.name} placeholder="Sam Patel" onInput={(e) => setProfile({ name: e.currentTarget.value })} /></label>
+          <label class="lbl">Email, for {'{user: email}'}<input class="input" type="email" value={lib.profile.email} placeholder="sam.patel@example.com" onInput={(e) => setProfile({ email: e.currentTarget.value })} /></label>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>Custom properties</h3>
+        <p class="muted small">Anything else your snippets need, such as job title, direct line or team. Use them as <code>{'{user: job title}'}</code>.</p>
+        {props.length > 0 && (
+          <ul class="prop-list">
+            {props.map(([k, v]) => (
+              <li>
+                <span class="prop-key">{k}</span>
+                <input class="input" value={v} aria-label={k} onInput={(e) => setProp(k, e.currentTarget.value)} />
+                <button class="ab-btn small ghost" onClick={() => update((l) => { const p2 = { ...l.profile.props }; delete p2[k]; l.profile = { ...l.profile, props: p2 }; })}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form class="row prop-add" onSubmit={(e) => { e.preventDefault(); if (newKey.trim()) { setProp(newKey.trim(), ''); setNewKey(''); } }}>
+          <input class="input" placeholder="New property, such as job title" aria-label="New property name" value={newKey} onInput={(e) => setNewKey(e.currentTarget.value)} />
+          <button class="ab-btn small ghost" type="submit" disabled={!newKey.trim()}>Add property</button>
+        </form>
+      </section>
     </>
   );
 }
@@ -419,6 +406,14 @@ function GeneralSettings({ lib, set, toast }) {
   const s = lib.settings;
   return (
     <>
+      <section class="panel">
+        <div class="panel-row">
+          <div><h3>Expand shortcuts</h3><p class="muted small">Turn off to pause every snippet. You can also pause from the {p.kind === 'extension' ? 'toolbar button' : 'tray icon'}.</p></div>
+          <label class={'ab-toggle big' + (s.expansionEnabled ? ' on' : '')}><input type="checkbox" checked={s.expansionEnabled} onChange={(e) => set({ expansionEnabled: e.currentTarget.checked })} /><span class="ab-switch" aria-hidden="true" />{s.expansionEnabled ? 'On' : 'Paused'}</label>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>Language and appearance</h3>
       <div class="form-grid">
         <label class="lbl">Date and number language
           <select class="select" value={s.locale} onChange={(e) => set({ locale: e.currentTarget.value })}>
@@ -428,11 +423,17 @@ function GeneralSettings({ lib, set, toast }) {
         <label class="lbl">Appearance
           <select class="select" value={s.theme} onChange={(e) => set({ theme: e.currentTarget.value })}><option value="system">Match my system</option><option value="light">Light</option><option value="dark">Dark</option></select>
         </label>
+      </div>
+      </section>
+      <section class="panel">
+        <h3>Time saved</h3>
+        <p class="muted small">Used to work out the hours and money on the Time saved page.</p>
+      <div class="form-grid">
         <label class="lbl">Typing speed (characters a minute)<input class="input" type="number" min="50" max="800" value={s.typingSpeed} onInput={(e) => set({ typingSpeed: Number(e.currentTarget.value) || 200 })} /></label>
         <label class="lbl">Value of an hour<input class="input" type="number" min="0" value={s.hourlyRate} onInput={(e) => set({ hourlyRate: Number(e.currentTarget.value) || 0 })} /></label>
         <label class="lbl">Currency<select class="select" value={s.currency} onChange={(e) => set({ currency: e.currentTarget.value })}>{['GBP', 'EUR', 'USD'].map((c) => <option>{c}</option>)}</select></label>
       </div>
-      <label class="check"><input type="checkbox" checked={s.expansionEnabled} onChange={(e) => set({ expansionEnabled: e.currentTarget.checked })} /><span><strong>Expand shortcuts</strong><br /><span class="muted small">Turn off to pause all snippets. You can also pause from the {p.kind === 'extension' ? 'toolbar button' : 'tray icon'}.</span></span></label>
+      </section>
 
       {p.kind === 'desktop' && <DesktopSettings lib={lib} set={set} toast={toast} />}
       {p.kind === 'extension' && <ExtensionSettings lib={lib} set={set} toast={toast} />}
@@ -444,15 +445,23 @@ function DataSettings({ lib, update, toast }) {
   const p = getPlatform();
   return (
     <>
-      <p class="lede">Your library is stored on this device{p.kind === 'desktop' ? ' in your user profile folder' : ' in the browser'}. Nothing is sent anywhere unless you share it.</p>
-      <div class="row">
+      <section class="panel">
+        <h3>Backups</h3>
+        <p class="muted small">Your library is stored on this device{p.kind === 'desktop' ? ' in your user profile folder' : ' in the browser'}. Nothing is sent anywhere unless you share it. A backup holds every snippet and setting, but never your AI key.</p>
+        <div class="row" style="margin-top:12px">
         <button class="ab-btn ghost" onClick={() => p.saveFile(`arc-snippets-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(lib, null, 2))}>Download full backup</button>
         <button class="ab-btn ghost" onClick={async () => {
           const f = await p.openFile('.json'); if (!f) return;
           try { const data = normaliseLibrary(JSON.parse(f.text)); if (!confirm('Replace your whole library with this backup?')) return; update((l) => { Object.keys(l).forEach((k) => delete l[k]); Object.assign(l, data, { settings: { ...data.settings, ai: lib.settings.ai, allowedHosts: lib.settings.allowedHosts } }); }, { immediate: true }); toast('Backup restored'); } catch (e) { alert('Could not read that backup: ' + e.message); }
         }}>Restore a backup</button>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-row">
+          <div><h3>Start again</h3><p class="muted small">Deletes every snippet, folder and setting on this device. This cannot be undone.</p></div>
         <button class="ab-btn danger" onClick={() => { if (confirm('Delete every snippet and setting and start again? This cannot be undone.')) { if (lib.settings.ai.hasKey) p.setAiKey('').catch(() => {}); } else return; update((l) => { const fresh = emptyLibrary(); Object.keys(l).forEach((k) => delete l[k]); Object.assign(l, fresh); }, { immediate: true }); }}>Reset everything</button>
-      </div>
+        </div>
+      </section>
     </>
   );
 }
@@ -469,8 +478,9 @@ function AiSettings({ lib, set, toast }) {
   if (p.kind === 'web') return null;
   return (
     <>
-      <h2 class="first">AI drafting</h2>
-      <p class="muted">Draft with AI writes a template from a plain description. It uses Claude with your own Anthropic API key. The key is {p.kind === 'desktop' ? 'encrypted and ' : ''}stored only on this device, is never synced, backed up or shared, and is sent only to Anthropic.</p>
+      <section class="panel">
+      <h3>AI drafting</h3>
+      <p class="muted small">Draft with AI writes a snippet from a plain description, using Claude with your own Anthropic API key. It is off until you add a key. The key stays on this device{p.kind === 'desktop' ? ', encrypted by your operating system' : ''}, is never synced, backed up or shared, and is sent only to Anthropic.</p>
       <div class="form-grid">
         {ai.hasKey ? (
           <div class="lbl">Anthropic API key
@@ -486,6 +496,7 @@ function AiSettings({ lib, set, toast }) {
         )}
         <label class="lbl">Model<select class="select" value={ai.model} onChange={(e) => set({ ai: { ...ai, model: e.currentTarget.value } })}><option value="claude-opus-5-5">Claude Opus 5.5 (recommended)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5</option></select></label>
       </div>
+      </section>
     </>
   );
 }
@@ -494,13 +505,15 @@ function AllowedHosts({ lib, set }) {
   const hosts = lib.settings.allowedHosts;
   return (
     <>
-      <h2 class={getPlatform().kind === 'web' ? 'first' : ''}>Web addresses snippets can use</h2>
-      <p class="muted">Snippets with {'{urlload}'} or {'{urlsend}'} can only contact a web address after you allow it, the first time a snippet asks. Remove any you no longer trust.</p>
-      {hosts.length === 0 ? <p class="small muted">None allowed yet.</p> : (
+      <section class="panel">
+      <h3>Web addresses snippets can use</h3>
+      <p class="muted small">Snippets with {'{urlload}'} or {'{urlsend}'} can only contact a web address after you allow it, the first time a snippet asks. Remove any you no longer trust.</p>
+      {hosts.length === 0 ? <p class="empty-note">None allowed yet.</p> : (
         <ul class="host-list">
           {hosts.map((h) => <li><span class="mono">{h}</span><button class="ab-btn ghost small" onClick={() => set({ allowedHosts: hosts.filter((x) => x !== h) })}>Remove</button></li>)}
         </ul>
       )}
+      </section>
     </>
   );
 }
@@ -512,7 +525,8 @@ function DesktopSettings({ lib, set, toast }) {
   const [apps, setApps] = useState(s.excludedApps.join('\n'));
   useEffect(() => { d.pairing().then(setPair); }, []);
   return <>
-    <h2>Desktop app</h2>
+    <section class="panel">
+    <h3>Desktop app</h3>
     <div class="form-grid">
       <label class="lbl">Search snippets hotkey<input class="input mono" value={s.assistantHotkey} onChange={(e) => set({ assistantHotkey: e.currentTarget.value.trim() })} /><span class="small muted" style="font-weight:400">For example CommandOrControl+Shift+/ or Alt+Space.</span></label>
       <label class="lbl">Keyboard layout<select class="select" value={s.keyboardLayout} onChange={(e) => set({ keyboardLayout: e.currentTarget.value })}><option value="uk">UK</option><option value="us">US</option></select><span class="small muted" style="font-weight:400">Used to read punctuation in shortcuts, such as " and @.</span></label>
@@ -521,9 +535,12 @@ function DesktopSettings({ lib, set, toast }) {
     <label class="check"><input type="checkbox" checked={s.restoreClipboard} onChange={(e) => set({ restoreClipboard: e.currentTarget.checked })} /><span>Put my clipboard back after inserting<br /><span class="muted small">Snippets are pasted through the clipboard so formatting is kept.</span></span></label>
     <label class="check"><input type="checkbox" checked={s.ignoreBrowsersWhenExtensionConnected} onChange={(e) => set({ ignoreBrowsersWhenExtensionConnected: e.currentTarget.checked })} /><span>Let the browser extension handle Chrome and Edge when it is connected<br /><span class="muted small">Stops snippets expanding twice.</span></span></label>
     <label class="lbl" style="margin-top:10px;max-width:420px">Apps where shortcuts are off (one per line)<textarea class="input mono" rows={3} value={apps} placeholder={'KeePass.exe\nmstsc.exe'} onInput={(e) => setApps(e.currentTarget.value)} onBlur={() => set({ excludedApps: apps.split('\n').map((x) => x.trim()).filter(Boolean) })} /></label>
+    </section>
+    <section class="panel">
     <h3>Browser extension connection</h3>
-    <p class="muted">Paste this code into the extension's Settings to share one library between the desktop app and Chrome or Edge.</p>
+    <p class="muted small">Paste this code into the extension's Settings to share one library between the desktop app and Chrome or Edge.</p>
     {pair && <div class="row"><code style="font-size:15px;padding:6px 10px">{pair.token}</code><button class="ab-btn small ghost" onClick={() => { navigator.clipboard.writeText(pair.token); toast('Code copied'); }}>Copy</button><button class="ab-btn small ghost" onClick={async () => { setPair(await d.resetPairing()); toast('New code made. Reconnect the extension.'); }}>Make a new code</button>{pair.connected && <span class="pill"><span class="led" />Extension connected</span>}</div>}
+    </section>
   </>;
 }
 
@@ -535,28 +552,32 @@ function ExtensionSettings({ lib, set, toast }) {
   const [sites, setSites] = useState(s.siteBlocklist.join('\n'));
   useEffect(() => { x.desktopStatus().then(setStatus); }, []);
   return <>
-    <h2>Browser extension</h2>
-    <p class="muted">The search hotkey is {modKey()} + Shift + Space. Change it at <code>chrome://extensions/shortcuts</code> (or <code>edge://extensions/shortcuts</code>).</p>
+    <section class="panel">
+    <h3>Browser extension</h3>
+    <p class="muted small">The search hotkey is {modKey()} + Shift + Space. Change it at <code>chrome://extensions/shortcuts</code> (or <code>edge://extensions/shortcuts</code>).</p>
     <label class="lbl" style="max-width:420px">Websites where shortcuts are off (one per line)<textarea class="input mono" rows={3} value={sites} placeholder={'example.com'} onInput={(e) => setSites(e.currentTarget.value)} onBlur={() => set({ siteBlocklist: sites.split('\n').map((v) => v.trim()).filter(Boolean) })} /></label>
+    </section>
+    <section class="panel">
     <h3>Connect to the desktop app</h3>
     {status?.connected ? (
       <div class="row"><span class="pill"><span class="led" />Connected. Your library is shared with the desktop app.</span><button class="ab-btn small ghost" onClick={async () => { await x.disconnectDesktop(); setStatus(await x.desktopStatus()); }}>Disconnect</button></div>
     ) : (
       <div class="row"><input class="input mono" placeholder="Code from the desktop app's Settings" value={token} onInput={(e) => setToken(e.currentTarget.value.trim())} /><button class="ab-btn" disabled={!token} onClick={async () => { const r = await x.connectDesktop(token); setStatus(r); toast(r.connected ? 'Connected to the desktop app' : r.error || 'Could not connect'); }}>Connect</button>{status?.error && <span class="warn">{status.error}</span>}</div>
     )}
+    </section>
   </>;
 }
 
 /* ---------- Help ---------- */
 const HELP_TABS = [['start', 'Get started'], ['guide', 'Guide'], ['apps', 'Get the apps']];
 
-export function HelpPage({ lib, update, route }) {
+export function HelpPage({ lib, update, route, toast }) {
   const tab = HELP_TABS.some(([id]) => id === route[1]) ? route[1] : 'guide';
   return (
     <div class="page">
       <H1>Help</H1>
       <Tabs base="help" tabs={HELP_TABS} current={tab} />
-      {tab === 'start' && <GetStarted lib={lib} update={update} />}
+      {tab === 'start' && <GetStarted lib={lib} update={update} toast={toast} />}
       {tab === 'guide' && <Guide />}
       {tab === 'apps' && <GetApps />}
     </div>

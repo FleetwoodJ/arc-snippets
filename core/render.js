@@ -654,7 +654,7 @@ class RenderCtx {
       default: {
         const pack = packCommands[n];
         if (pack) {
-          const enabled = this.env.packs ? this.env.packs[pack.pack] !== false : true;
+          const enabled = this.env.packs ? this.env.packs[pack.pack] === true : true;
           if (!enabled) throw new FormulaError(`Turn on the ${pack.packName} command pack to use {${n}}`);
           return pack.run({
             node, scope, ctx: this,

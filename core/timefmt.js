@@ -267,20 +267,21 @@ function endOf(d, unit) {
   return new Date(next.getTime() - 1);
 }
 
-// Shift syntax: "+10D", "-2M", "<M", ">Y", ">MON", "+10D(skip=SAT, SUN)", combined with spaces.
+// Shift syntax: "+10D", "+3B" (working days), "-2M", "<M", ">Y", ">MON", "+10D(skip=SAT, SUN)", combined with spaces.
 export function shiftDate(date, shift) {
   let d = new Date(date);
   const s = String(shift || '').trim();
   if (!s) return d;
-  const re = /([+-]?)(\d+(?:\.\d+)?)\s*([smhDWMQY])(?:\s*\(\s*skip\s*=\s*([^)]*)\))?|([<>])\s*(SUN|MON|TUE|WED|THU|FRI|SAT|[smhDWMQY])/gi;
+  const re = /([+-]?)(\d+(?:\.\d+)?)\s*([smhDBWMQY])(?:\s*\(\s*skip\s*=\s*([^)]*)\))?|([<>])\s*(SUN|MON|TUE|WED|THU|FRI|SAT|[smhDWMQY])/gi;
   let m;
   let matched = false;
   while ((m = re.exec(s))) {
     matched = true;
     if (m[2] !== undefined) {
       const n = parseFloat(m[2]) * (m[1] === '-' ? -1 : 1);
-      const unit = m[3];
-      const skip = m[4] ? m[4].split(',').map((x) => DAY_LABELS.indexOf(x.trim().toUpperCase())).filter((x) => x >= 0) : [];
+      // B is working days: D that skips Saturday and Sunday
+      const unit = m[3] === 'B' ? 'D' : m[3];
+      const skip = m[3] === 'B' ? [0, 6] : m[4] ? m[4].split(',').map((x) => DAY_LABELS.indexOf(x.trim().toUpperCase())).filter((x) => x >= 0) : [];
       if (skip.length && (unit === 'D')) {
         let left = Math.abs(n);
         const step = n < 0 ? -1 : 1;

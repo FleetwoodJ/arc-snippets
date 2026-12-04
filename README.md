@@ -18,20 +18,23 @@ It runs as a desktop app on Windows and macOS, and as an extension for Google Ch
 
 → **Autopilot.** Press Tab and Enter, wait, and (in the browser) click buttons, to fill several fields in one go.
 
-→ **Templates.** Ready-made packs for customer support, sales, healthcare, education, recruiting, marketing, property and IT service desks.
+→ **Starts clean.** A fresh install has no snippets and every optional command pack switched off, so there is nothing to clear out. Switch packs on under Settings, Command packs when you need them.
+
+→ **Import.** Bring in snippets from a JSON file: an Arc Snippets export, or any file of folders containing plain text or HTML snippets with shortcuts. Formatting copied from Word and Outlook is tidied up on the way in.
 
 → **Sharing without a server.** Keep a shared library file on OneDrive, SharePoint or a network drive, with owner, editor and viewer roles, change history, comments and change notifications. Or export and import folders as files.
 
 → **Time saved.** How many snippets you inserted, characters typed for you, and hours and money saved.
 
-→ **Draft with AI (optional).** Describe a template and Claude writes it, using your own Anthropic API key. The desktop app keeps the key encrypted with the system keychain (macOS) or Windows data protection, and it is never synced, backed up or shared.
+→ **Draft with AI (optional).** Describe a snippet and Claude writes it, using your own Anthropic API key. It stays hidden until you add a key. The desktop app keeps the key encrypted with the system keychain (macOS) or Windows data protection; the browser extension keeps it in the extension's own local storage. Either way it is never synced, backed up or shared.
 
 | | |
 |---|---|
-| ![Get started](docs/screenshots/get-started.png) | ![Templates](docs/screenshots/templates.png) |
+| ![Get started](docs/screenshots/get-started.png) | ![Rich text snippet](docs/screenshots/snippet-rich.png) |
 | ![Time saved](docs/screenshots/time-saved.png) | ![Sharing](docs/screenshots/sharing.png) |
 | ![Snippet form](docs/screenshots/form-popup.png) | ![Dark mode](docs/screenshots/snippet-editor-dark.png) |
 | ![Guide](docs/screenshots/guide.png) | ![Settings](docs/screenshots/settings.png) |
+| ![Command packs](docs/screenshots/settings-packs.png) | ![Profile](docs/screenshots/settings-profile.png) |
 
 Screenshots use made-up demo data.
 
@@ -39,11 +42,11 @@ Screenshots use made-up demo data.
 
 Download the files from the [latest release](../../releases/latest).
 
-**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.1.0-windows.exe`, or use `Arc-Snippets-1.1.0-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
+**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.0-windows.exe`, or use `Arc-Snippets-1.2.0-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
 
-**macOS 12 or later.** Open `Arc-Snippets-1.1.0-mac-apple-silicon.dmg` or `Arc-Snippets-1.1.0-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
+**macOS 12 or later.** Open `Arc-Snippets-1.2.0-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.0-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
 
-**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.1.0.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
+**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.0.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
 
 **Connect the two.** In the desktop app, open Settings and copy the connection code. Paste it into the extension's Settings. The extension then handles Chrome and Edge, and the desktop app handles everything else, so snippets never expand twice. Google Docs and Slides are the exception: they draw text on a canvas that browser extensions cannot type into, so the desktop app handles them, recognising them from the window title.
 
@@ -89,7 +92,7 @@ Everything stays on your device. Arc Snippets has no account and no server. Data
 
 → **Web addresses need your approval.** A snippet that loads from or sends to a web address (`{urlload}`, `{urlsend}`) asks you to allow that address the first time, so a snippet from a shared library or an imported file cannot send your text anywhere you have not approved. Manage the list under Settings, AI and web.
 
-→ **Rich text is cleaned.** Formatted snippets keep their formatting, but scripts, frames, forms and unsafe links are removed before they are shown or inserted.
+→ **Rich text is cleaned.** Formatted snippets keep their formatting, but scripts, frames, forms and unsafe links are removed before they are shown or inserted. Imported files go through the same cleaning.
 
 → **The extension connection is local and paired.** The desktop app listens on `127.0.0.1` only, accepts only browser extension pages, and needs the connection code from its Settings.
 

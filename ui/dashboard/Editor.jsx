@@ -63,31 +63,55 @@ function RichEditor({ value, onChange, editorRef, readOnly }) {
       document.execCommand('insertHTML', false, sanitizeHtml(html));
     }
   };
-  return <div ref={editorRef} class="rich ab-user-content" contentEditable={!readOnly} onInput={emit} onBlur={emit} onPaste={onPaste} role="textbox" aria-multiline="true" aria-label="Snippet text" />;
+  return <div ref={editorRef} class="rich-edit ab-user-content" contentEditable={!readOnly} onInput={emit} onBlur={emit} onPaste={onPaste} role="textbox" aria-multiline="true" aria-label="Snippet text" />;
+}
+
+// A small dropdown that closes when you click elsewhere or press Escape.
+function useDropdown() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef();
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return [open, setOpen, ref];
 }
 
 function InsertMenu({ onPick }) {
-  const [open, setOpen] = useState(null);
-  const ref = useRef();
-  useEffect(() => {
-    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(null); };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, []);
+  const [open, setOpen, ref] = useDropdown();
   return (
-    <div class="row" ref={ref} style="gap:2px">
-      {COMMAND_GROUPS.map((g) => (
-        <div class="menu-wrap">
-          <button type="button" class={'tb' + (open === g.id ? ' on' : '')} aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? null : g.id)}>{g.label} <span aria-hidden="true">▾</span></button>
-          {open === g.id && (
-            <div class="menu" role="menu">
+    <div class="menu-wrap" ref={ref}>
+      <button type="button" class={'tb' + (open ? ' on' : '')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><span class="plus" aria-hidden="true">+</span>Insert command <span class="chev" aria-hidden="true" /></button>
+      {open && (
+        <div class="menu wide" role="menu">
+          {COMMAND_GROUPS.map((g) => (
+            <div class="menu-group">
+              <div class="menu-head">{g.label}</div>
               {COMMANDS.filter((c) => c.group === g.id).map((c) => (
-                <button type="button" role="menuitem" onClick={() => { setOpen(null); onPick(c); }}><strong>{c.label}</strong><span>{c.desc}</span></button>
+                <button type="button" role="menuitem" onClick={() => { setOpen(false); onPick(c); }}><strong>{c.label}</strong><span>{c.desc}</span></button>
               ))}
             </div>
-          )}
+          ))}
         </div>
-      ))}
+      )}
+    </div>
+  );
+}
+
+function MoreMenu({ items }) {
+  const [open, setOpen, ref] = useDropdown();
+  return (
+    <div class="menu-wrap" ref={ref}>
+      <button type="button" class="ab-btn small ghost icon-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>⋯</button>
+      {open && (
+        <div class="menu right" role="menu">
+          {items.filter(Boolean).map(([label, fn, danger]) => <button type="button" role="menuitem" class={danger ? 'danger' : ''} onClick={() => { setOpen(false); fn(); }}><strong>{label}</strong></button>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -262,19 +286,18 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
           <input class="name" value={draft.name} placeholder="Snippet name" aria-label="Snippet name" readOnly={readOnly} onInput={(e) => set({ name: e.currentTarget.value })} />
           <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'history' })} title="Change history">History{draft.history?.length ? ` (${draft.history.length})` : ''}</button>
           <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'comments' })}>Comments{draft.comments?.length ? ` (${draft.comments.length})` : ''}</button>
-          <button class="ab-btn small ghost" onClick={onDuplicate}>Duplicate</button>
-          {!readOnly && <button class="ab-btn small danger" onClick={onDelete}>Delete</button>}
+          <MoreMenu items={[['Duplicate', onDuplicate], !readOnly && ['Delete snippet', onDelete, true]]} />
         </div>
         <div class="editor-meta">
-          <label class="lbl">Shortcut<input class="input mono" style="width:170px" value={draft.shortcut} placeholder="/shortcut" readOnly={readOnly} onInput={(e) => set({ shortcut: e.currentTarget.value.replace(/\s/g, '') })} /></label>
+          <label class="lbl">Shortcut<input class="input mono" style="width:180px" value={draft.shortcut} placeholder="/shortcut" readOnly={readOnly} onInput={(e) => set({ shortcut: e.currentTarget.value.replace(/\s/g, '') })} /></label>
           <label class="lbl">Folder
             <select class="select" value={draft.folderId} disabled={readOnly} onChange={(e) => set({ folderId: e.currentTarget.value })}>
               {lib.folders.filter((f) => !f.readOnly || f.id === draft.folderId).map((f) => <option value={f.id}>{f.name}</option>)}
             </select>
           </label>
-          <label class="check" style="padding-bottom:8px"><input type="checkbox" checked={!draft.disabled} disabled={readOnly} onChange={(e) => set({ disabled: !e.currentTarget.checked })} /><span>Shortcut on</span></label>
-          {conflict && <span class="warn" style="padding-bottom:9px">Clashes with {conflict.map((c) => c.shortcut).join(', ')}. Shortcuts must be unique and not the start of another.</span>}
-          {readOnly && <span class="pill" style="margin-bottom:6px"><span class="led off" />Shared with you as viewer, read only</span>}
+          <label class={'ab-toggle field-toggle' + (draft.disabled ? '' : ' on')}><input type="checkbox" checked={!draft.disabled} disabled={readOnly} onChange={(e) => set({ disabled: !e.currentTarget.checked })} /><span class="ab-switch" aria-hidden="true" />{draft.disabled ? 'Shortcut off' : 'Shortcut on'}</label>
+          {conflict && <span class="warn field-note">Clashes with {conflict.map((c) => c.shortcut).join(', ')}. Shortcuts must be unique and not the start of another.</span>}
+          {readOnly && <span class="pill field-note"><span class="led off" />Shared with you as viewer, read only</span>}
         </div>
       </div>
       {!readOnly && (
@@ -294,12 +317,12 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
             <button class="tb" onClick={() => fmt('removeFormat')}>Clear</button>
           </>}
           <span style="flex:1" />
-          <button class="tb" onClick={() => setDialog({ kind: 'ai' })}>Draft with AI</button>
+          {lib.settings.ai?.hasKey && <button class="tb" onClick={() => setDialog({ kind: 'ai' })}>Draft with AI</button>}
         </div>
       )}
       <div class="split">
         <div class="pane">
-          <div class="pane-head">Snippet <span class="spacer" /><span style="text-transform:none;letter-spacing:0;font-weight:600">{draft.rich ? 'Rich text' : 'Plain text'}</span></div>
+          <div class="pane-head">Snippet <span class="spacer" /><span class="pane-note">{draft.rich ? 'Rich text' : 'Plain text'}</span></div>
           <div class="pane-body">
             {draft.rich
               ? <RichEditor value={draft.content} editorRef={richRef} readOnly={readOnly} onChange={(c) => set({ content: c })} />
@@ -307,9 +330,9 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
           </div>
         </div>
         <div class="pane preview-pane">
-          <div class="pane-head">Preview <span class="spacer" /><button class="ab-linkbtn" style="text-transform:none;letter-spacing:0" onClick={() => { stateRef.current = newState(); setPreviewKey((k) => k + 1); }}>Reset form</button></div>
+          <div class="pane-head">Preview <span class="spacer" /><button class="ab-linkbtn pane-note" onClick={() => { stateRef.current = newState(); setPreviewKey((k) => k + 1); }}>Reset form</button></div>
           <div class="pane-body">
-            <FormView key={previewKey} snippet={draft} library={lib} env={env} trigger={draft.shortcut} state={stateRef.current} showHead={false} autoFocus={false}
+            <FormView key={previewKey} snippet={draft} library={lib} env={env} trigger={draft.shortcut} state={stateRef.current} showHead={false} showHint={false} autoFocus={false}
               onInsert={(steps) => {
                 const text = steps.filter((s) => s.type === 'insert').map((s) => s.text).join('');
                 navigator.clipboard.writeText(text).then(() => toast('Copied the result to the clipboard'), () => toast('Could not copy'));

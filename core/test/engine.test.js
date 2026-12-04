@@ -242,25 +242,52 @@ test('shortcut matching', () => {
 
 test('library save, history, export, import, merge', () => {
   const lib = emptyLibrary();
-  const s = lib.snippets[0];
-  saveSnippet(lib, { ...s, content: 'Changed' });
+  saveSnippet(lib, { id: 's_1', folderId: lib.folders[0].id, name: 'Hi', shortcut: '/hi', content: 'Hello' });
+  saveSnippet(lib, { ...lib.snippets[0], content: 'Changed' });
   assert.equal(lib.snippets[0].history.length, 1);
   const data = exportFolders(lib, [lib.folders[0].id]);
   const other = emptyLibrary();
   importFolders(other, JSON.parse(JSON.stringify(data)));
   assert.equal(other.folders.length, 2);
+  assert.equal(other.snippets.length, 1);
   const merged = mergeLibraries(lib, other);
   assert.ok(merged.snippets.length >= lib.snippets.length);
 });
 
-test('starter snippets render without errors', () => {
+test('a fresh install has no snippets and every command pack off', () => {
   const lib = emptyLibrary();
-  for (const s of lib.snippets) {
-    const r = renderSnippet(s, { env, library: lib });
-    assert.deepEqual(r.errors.map((e) => e.msg), [], s.name);
-  }
-  const vat = lib.snippets.find((s) => s.shortcut === '/vat');
+  assert.equal(lib.snippets.length, 0);
+  assert.equal(lib.folders.length, 1);
+  assert.ok(Object.values(lib.settings.packs).every((on) => on === false));
+  const r = renderSnippet({ id: 'x', content: '{uuid}' }, { env: { ...env, packs: lib.settings.packs }, library: lib });
+  assert.ok(r.errors.length > 0, 'pack commands do not run while their pack is off');
+});
+
+test('formulas work without any pack', () => {
+  const lib = emptyLibrary();
+  const vat = { id: 'v', content: 'Net: {formtext: name=net; default=100}\nVAT: {=net * 20 / 100; format=$,.2f}\nTotal: {=net * 1.2; format=$,.2f}' };
   const text = buildInsertion(renderSnippet(vat, { env, library: lib }))[0].text;
   assert.match(text, /VAT: £20\.00/);
   assert.match(text, /Total: £120\.00/);
+});
+
+test('import reads folders of text and html snippets', () => {
+  const lib = emptyLibrary();
+  const file = { version: 7, folders: [{ name: 'Team', snippets: [
+    { name: 'Plain', shortcut: '/p', type: 'text', text: 'Hello {cursor}', html: '<p>ignored</p>' },
+    { name: 'Rich', shortcut: '/r', type: 'html', text: 'Bold', html: '<p style="x" data-mce-style="x"><b>Bold</b></p>' },
+  ] }] };
+  const ids = importFolders(lib, file, { cleanHtml: (h) => h.replace(/ data-mce-style="[^"]*"/g, '') });
+  assert.equal(ids.length, 1);
+  const [plain, rich] = lib.snippets;
+  assert.deepEqual([plain.content, plain.rich], ['Hello {cursor}', false]);
+  assert.deepEqual([rich.content, rich.rich], ['<p style="x"><b>Bold</b></p>', true]);
+  assert.throws(() => importFolders(lib, { nothing: true }), /no snippets/);
+});
+
+test('B shifts by working days', () => {
+  const fri = new Date(2026, 11, 4); // Friday 4 December 2026
+  assert.equal(shiftDate(fri, '+1B').getDate(), 7);
+  assert.equal(shiftDate(fri, '+3B').getDate(), 9);
+  assert.equal(shiftDate(new Date(2026, 11, 7), '-1B').getDate(), 4);
 });

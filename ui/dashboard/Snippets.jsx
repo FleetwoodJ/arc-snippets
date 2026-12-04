@@ -5,6 +5,7 @@ import { go } from './store.js';
 import { findConflicts, searchSnippets } from '../../core/matcher.js';
 import { uid, saveSnippet, deleteSnippet, deleteFolder, exportFolders } from '../../core/library.js';
 import { getPlatform } from '../platform.js';
+import { importFromFile } from './importer.js';
 
 const TRIGGERS = [
   ['start', 'Started by a word break', 'Fires when the shortcut starts a word. "/go" fires in "time to /go" but not "do/go". The default.'],
@@ -95,6 +96,7 @@ export function SnippetsPage({ lib, update, route, toast }) {
           <div class="row">
             <button class="ab-btn small" onClick={() => newSnippet()}>New snippet</button>
             <button class="ab-btn small ghost" onClick={newFolder}>New folder</button>
+            <button class="ab-btn small ghost" onClick={() => importFromFile(update, toast)} title="Import snippets from a JSON file">Import</button>
           </div>
         </div>
         <div class="tree-body">
@@ -127,7 +129,7 @@ export function SnippetsPage({ lib, update, route, toast }) {
           <h2>Pick a snippet, or make a new one</h2>
           <p>A snippet is text you type often, saved with a short shortcut. Type the shortcut anywhere and the snippet replaces it.</p>
           <ul class="arrows"><li>Add form fields for the parts that change each time</li><li>Use rules and formulas to adapt the text</li><li>Press {getPlatform().os === 'mac' ? 'Cmd' : 'Ctrl'} + Shift + / on the desktop to search all your snippets</li></ul>
-          <div class="row"><button class="ab-btn" onClick={() => newSnippet()}>New snippet</button><button class="ab-btn ghost" onClick={() => go('templates')}>Browse templates</button></div>
+          <div class="row"><button class="ab-btn" onClick={() => newSnippet()}>New snippet</button><button class="ab-btn ghost" onClick={() => importFromFile(update, toast)}>Import from a file</button></div>
         </div></div>
       )}
       {folderDlg && <FolderDialog lib={lib} folder={folderDlg} update={update} toast={toast} onClose={() => setFolderDlg(null)} />}

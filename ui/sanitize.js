@@ -50,3 +50,26 @@ export function sanitizeHtml(html) {
 
 /** Same, for the insertion steps built by the engine. */
 export const sanitizeSteps = (steps) => steps.map((s) => (s.type === 'insert' && s.html ? { ...s, html: sanitizeHtml(s.html) } : s));
+
+/**
+ * For imported rich snippets: the safe HTML from sanitizeHtml, minus editor leftovers that only add noise,
+ * such as Office (mso-) styles, "!important" and plain black text colour, which would hide text in dark mode.
+ */
+export function cleanImportedHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = sanitizeHtml(html);
+  for (const el of tpl.content.querySelectorAll('[style]')) {
+    const kept = el.getAttribute('style').split(';').map((d) => d.replace(/!important/gi, '').trim()).filter((d) => {
+      if (!d.includes(':')) return false;
+      const [prop, ...rest] = d.split(':');
+      const name = prop.trim().toLowerCase();
+      const value = rest.join(':').trim().toLowerCase().replace(/\s+/g, '');
+      if (name.startsWith('mso-')) return false;
+      if (name === 'color' && /^(black|#000|#000000|rgb\(0,0,0\))$/.test(value)) return false;
+      return true;
+    });
+    if (kept.length) el.setAttribute('style', kept.join('; ')); else el.removeAttribute('style');
+  }
+  for (const span of tpl.content.querySelectorAll('span:not([style]):not([class])')) span.replaceWith(...span.childNodes);
+  return tpl.innerHTML;
+}

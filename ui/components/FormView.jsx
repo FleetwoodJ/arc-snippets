@@ -75,8 +75,27 @@ function Field({ seg, onChange, autoFocus, first }) {
   return el;
 }
 
+// A {cursor} between two pieces of rich text would otherwise break the paragraph it sits in, so it
+// rides inside the neighbouring HTML as a private-use marker that is swapped in after sanitising.
+const CURSOR_MARK = '\uE000';
+const CURSOR_HTML = '<span class="ab-cursor" title="Cursor ends here"></span>';
+const isHtml = (n) => n && n.kind === 'seg' && n.seg.t === 'text' && n.seg.html;
+function foldCursors(nodes) {
+  const out = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (n.kind === 'seg' && n.seg.t === 'cursor') {
+      const prev = out[out.length - 1];
+      if (isHtml(prev)) { out[out.length - 1] = { ...prev, seg: { ...prev.seg, v: prev.seg.v + CURSOR_MARK } }; continue; }
+      if (isHtml(nodes[i + 1])) { nodes = nodes.slice(); nodes[i + 1] = { ...nodes[i + 1], seg: { ...nodes[i + 1].seg, v: CURSOR_MARK + nodes[i + 1].seg.v } }; continue; }
+    }
+    out.push(n);
+  }
+  return out;
+}
+
 function Nodes({ nodes, rich, onChange, onButton, autoFocus, firstFieldId }) {
-  return nodes.map((n, i) => {
+  return foldCursors(nodes).map((n, i) => {
     if (n.kind === 'note') {
       const s = n.seg;
       if (!s.preview) return null;
@@ -86,7 +105,7 @@ function Nodes({ nodes, rich, onChange, onButton, autoFocus, firstFieldId }) {
     if (n.kind === 'group') return <span class={'ab-group' + (n.seg.on ? '' : ' off')}><Nodes nodes={n.children} rich={rich} onChange={onChange} onButton={onButton} autoFocus={autoFocus} firstFieldId={firstFieldId} /></span>;
     const s = n.seg;
     switch (s.t) {
-      case 'text': return s.html ? <span class="ab-user-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(s.v) }} /> : <span class="ab-t">{s.v}</span>;
+      case 'text': return s.html ? <span class="ab-user-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(s.v).split(CURSOR_MARK).join(CURSOR_HTML) }} /> : <span class="ab-t">{s.v}</span>;
       case 'field': return <Field key={s.id} seg={s} onChange={onChange} autoFocus={autoFocus} first={s.id === firstFieldId} />;
       case 'error':
         if (String(s.msg).includes(HOST_NOT_ALLOWED)) return <span class="ab-err warning">Waiting for you to allow {String(s.msg).split(HOST_NOT_ALLOWED)[1]}</span>;
@@ -110,7 +129,7 @@ function Nodes({ nodes, rich, onChange, onButton, autoFocus, firstFieldId }) {
 /**
  * Live form for a snippet. The parent owns `state` (from newState()) so it survives re-renders.
  */
-export function FormView({ snippet, library, env, trigger, state: externalState, onInsert, onCancel, showHead = true, showFoot = true, autoFocus = true, insertLabel = 'Insert', onResult }) {
+export function FormView({ snippet, library, env, trigger, state: externalState, onInsert, onCancel, showHead = true, showFoot = true, showHint = true, autoFocus = true, insertLabel = 'Insert', onResult }) {
   const [ver, setVer] = useState(0);
   const stateRef = useRef(externalState || newState());
   useEffect(() => { if (externalState) stateRef.current = externalState; }, [externalState]);
@@ -176,7 +195,7 @@ export function FormView({ snippet, library, env, trigger, state: externalState,
       </div>
       {showFoot && (
         <div class="ab-form-foot">
-          {ok ? <span class="ab-hint"><span class="ab-kbd">{/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}</span> + <span class="ab-kbd">Enter</span> to insert · <span class="ab-kbd">Esc</span> to cancel</span> : <span class="ab-block" role="status">{blockMsg || 'This snippet cannot be inserted yet'}</span>}
+          {ok ? !showHint ? <span class="ab-hint" /> : <span class="ab-hint"><span class="ab-kbd">{/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}</span> + <span class="ab-kbd">Enter</span> to insert · <span class="ab-kbd">Esc</span> to cancel</span> : <span class="ab-block" role="status">{blockMsg || 'This snippet cannot be inserted yet'}</span>}
           {onCancel && <button type="button" class="ab-btn ghost" onClick={onCancel}>Cancel</button>}
           {onInsert && <button type="button" class="ab-btn" disabled={!ok} onClick={doInsert}>{insertLabel}</button>}
         </div>
