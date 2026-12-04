@@ -1,0 +1,29 @@
+# Automatic Windows checks: on every push to main, and from the Actions tab (Run workflow).
+# Runs the full check (unit tests, type check, build, dashboard in Electron, extension in Chrome),
+# then starts the real desktop app on Windows to try the keyboard listener, reading the app in front,
+# the clipboard and the dashboard. Uses made-up data only; nothing is published.
+name: Windows checks
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Full check
+        run: npm run check
+      - name: Desktop app starts on Windows
+        run: node scripts/checks/start-check.mjs
