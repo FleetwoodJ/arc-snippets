@@ -27,6 +27,8 @@ const common = {
   legalComments: 'none',
 };
 
+// The dashboard styles, one file per area, joined in this order. Later rules win over earlier ones, so keep it.
+const DASHBOARD_STYLES = ['base', 'shell', 'snippets', 'components', 'pages', 'helpers', 'search', 'home-help', 'settings'];
 const css = (...files) => files.map((f) => readFileSync(src('ui', f), 'utf8')).join('\n');
 
 function copyAssets(dir) {
@@ -46,7 +48,7 @@ async function buildUi(dir, entry = src('ui/dashboard/main.jsx')) {
     platform: 'browser',
     target: ['chrome120'],
   });
-  writeFileSync(join(dir, 'dashboard.css'), css('tokens.css', 'form.css', 'dashboard.css'));
+  writeFileSync(join(dir, 'dashboard.css'), css('tokens.css', 'form.css', ...DASHBOARD_STYLES.map((f) => `dashboard/styles/${f}.css`)));
   writeFileSync(join(dir, 'dashboard.html'), readFileSync(src('ui/dashboard.html'), 'utf8'));
 }
 

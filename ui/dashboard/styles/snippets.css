@@ -1,0 +1,516 @@
+/* Snippets: the workspace, folder tree, snippet list, editor, toolbar and code editor. Part of the dashboard styles: scripts/build.mjs joins these files in a fixed order. */
+/* Snippets workspace */
+.workspace {
+  position: relative;
+  display: grid;
+  /* the list keeps at least 200px and never takes more than half the space */
+  grid-template-columns: minmax(200px, min(var(--tree-w, 300px), 50%)) minmax(0, 1fr);
+  height: 100vh;
+  min-width: 0;
+}
+/* Drag handles on the line between two columns */
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 9px;
+  margin-left: -5px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.resizer:hover::after,
+body.resizing .resizer::after {
+  left: 3px;
+  width: 3px;
+  background: var(--arc-green);
+}
+/* the keyboard focus line uses the focus colour, which stands out on every background */
+.resizer:focus-visible::after {
+  left: 3px;
+  width: 3px;
+  background: var(--focus);
+}
+@media (forced-colors: active) {
+  .resizer:hover::after,
+  .resizer:focus-visible::after,
+  body.resizing .resizer::after {
+    background: Highlight;
+  }
+}
+.resizer:focus-visible {
+  outline: none;
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+.workspace > .resizer {
+  left: min(var(--tree-w, 300px), 50%);
+}
+.split.resizable {
+  position: relative;
+  grid-template-columns: minmax(0, var(--split-left, 50%)) minmax(0, 1fr);
+}
+.split.resizable > .resizer {
+  left: var(--split-left, 50%);
+}
+.tree {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+}
+.tree-head {
+  padding: 16px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.tree-head .row {
+  display: flex;
+  gap: 8px;
+}
+.search {
+  width: 100%;
+  font: 14px var(--font);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+.tree-body {
+  overflow-y: auto;
+  flex: 1;
+  padding: 6px 8px 20px;
+}
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+  user-select: none;
+}
+.folder-row:hover {
+  background: var(--surface-alt);
+}
+.folder-row .caret {
+  width: 14px;
+  height: 14px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 0;
+  transition: transform 0.12s;
+}
+.folder-row .caret::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.folder-row.open .caret {
+  transform: rotate(90deg);
+}
+.folder-row .count {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+}
+.folder-row .tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--surface-alt);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.folder-row .gear {
+  opacity: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--muted);
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.folder-row:hover .gear,
+.folder-row .gear:focus {
+  opacity: 1;
+}
+.snip-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 7px 10px 7px 28px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.snip-row:hover {
+  background: var(--surface-alt);
+}
+.snip-row.active {
+  background: var(--surface-alt);
+  box-shadow: inset 3px 0 0 var(--arc-green);
+}
+.snip-row .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13px;
+}
+.snip-row .sc {
+  font: 600 11.5px/1 var(--mono);
+  color: var(--muted);
+  background: var(--surface-alt);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+.snip-row.active .sc,
+.snip-row:hover .sc {
+  background: var(--surface);
+}
+.snip-row.disabled .nm {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.snip-row .conflict {
+  grid-column: 1/-1;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.snip-row .conflict::before,
+.warn::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--yellow);
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100vh;
+}
+.editor-top {
+  padding: 18px 24px 12px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.editor-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.editor-title input.name {
+  font: 900 22px/1.2 var(--font);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 8px;
+  margin-left: -8px;
+  background: transparent;
+  color: var(--ink);
+  /* Keeps room for the name; the buttons move to the next line when space runs out */
+  flex: 1 1 220px;
+  min-width: 0;
+  letter-spacing: -0.01em;
+}
+.editor-title input.name:hover {
+  border-color: var(--line);
+}
+.editor-title input.name:focus {
+  border-color: var(--line-strong);
+  outline: none;
+}
+.editor-meta {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.input,
+.select {
+  font: 14px var(--font);
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+input.input,
+.select {
+  height: 38px;
+}
+.input.mono {
+  font-family: var(--mono);
+}
+textarea.input {
+  resize: vertical;
+  line-height: 1.5;
+}
+.input:focus,
+.select:focus,
+.search:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  border-color: transparent;
+}
+.warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.toolbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-alt);
+}
+.toolbar .sep {
+  width: 1px;
+  height: 22px;
+  background: var(--line-strong);
+  margin: 0 4px;
+}
+.tb {
+  font: 600 12.5px var(--font);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  padding: 6px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tb:hover {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.tb.on {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+.tb b {
+  font-weight: 900;
+}
+.menu-wrap {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(48, 42, 50, 0.18);
+  padding: 6px;
+  min-width: 270px;
+}
+.menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.menu button:hover,
+.menu button:focus {
+  background: var(--surface-alt);
+  outline: none;
+}
+.menu button strong {
+  display: block;
+  font-size: 13px;
+}
+.menu button span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.pane + .pane {
+  border-left: 1px solid var(--line);
+}
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--line);
+}
+.pane-head .spacer {
+  flex: 1;
+}
+.pane-body {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  position: relative;
+}
+.preview-pane .ab-form {
+  height: auto;
+}
+.preview-pane .ab-form-body {
+  padding: 18px 24px;
+}
+.preview-pane .ab-form-foot {
+  padding: 10px 24px;
+}
+
+/* Code editor with highlight overlay */
+.code {
+  position: relative;
+  height: 100%;
+  min-height: 280px;
+}
+.code pre,
+.code textarea {
+  margin: 0;
+  padding: 18px 24px;
+  font: 13.5px/1.65 var(--mono);
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+  border: 0;
+}
+.code pre {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+  overflow: hidden;
+}
+.code textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ink);
+  outline: none;
+  overflow: auto;
+}
+.code textarea::selection {
+  background: rgba(20, 242, 175, 0.35);
+  color: transparent;
+}
+.code .cmd {
+  background: var(--surface-alt);
+  border-radius: 4px;
+  box-shadow: inset 0 -2px 0 var(--arc-green);
+  color: var(--ink);
+}
+.code .cmd-form {
+  box-shadow: inset 0 -2px 0 var(--strong);
+}
+.code .cmd-rule {
+  box-shadow: inset 0 -2px 0 var(--yellow);
+}
+.rich-edit {
+  padding: 18px 24px;
+  min-height: 280px;
+  outline: none;
+  line-height: 1.6;
+  height: 100%;
+  overflow: auto;
+}
+.rich-edit em,
+.rich-edit i,
+.ab-preview.rich em,
+.ab-preview.rich i {
+  font-style: italic;
+}
+.rich-edit table,
+.ab-preview.rich table {
+  border-collapse: collapse;
+}
+.rich-edit td,
+.rich-edit th,
+.ab-preview.rich td,
+.ab-preview.rich th {
+  border: 1px solid var(--line-strong);
+  padding: 4px 8px;
+  min-width: 40px;
+}
+.rich-edit img {
+  max-width: 100%;
+}
