@@ -979,6 +979,8 @@ app.whenReady().then(() => {
           l.settings.theme = theme;
         }),
       frameTheme: () => nativeTheme.themeSource,
+      extensionConnected,
+      shortcuts: () => lib.snippets.map((s) => s.shortcut),
     });
 });
 

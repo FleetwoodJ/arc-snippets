@@ -1,8 +1,12 @@
 // Start-up check, used by the automatic Windows checks on GitHub (scripts/checks/start-check.mjs).
 // Runs only when ARC_START_CHECK is set: the app starts as normal, then this tries the parts that
 // differ by system, prints one line of results and quits. The clipboard is put back afterwards.
+// With ARC_START_CHECK_PAIRING set as well, it also pairs with the browser extension, which
+// scripts/checks/pairing-check.mjs runs in a browser at the same time.
 import { app, clipboard } from 'electron';
 import { spawn } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { uIOhook, UiohookKey as K } from 'uiohook-napi';
 import { saveClipboard, restoreClipboard, writeSnippet } from './inserter.js';
 
@@ -20,10 +24,27 @@ const report = (r) => {
   app.exit(r.every((x) => x.ok) ? 0 : 1);
 };
 
-export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregroundApp, addSnippet, setTheme, frameTheme }) {
+export function runStartCheck({
+  showDashboard,
+  getDashboard,
+  hookRunning,
+  foregroundApp,
+  addSnippet,
+  setTheme,
+  frameTheme,
+  extensionConnected,
+  shortcuts,
+}) {
   const fail = (e) => report([{ name: 'the app runs without an uncaught error', ok: false, detail: String(e?.stack || e).slice(0, 400) }]);
   process.on('uncaughtException', fail);
   process.on('unhandledRejection', fail);
+  // Pairing: a snippet for the extension to receive, then the browser half is told it can start.
+  const data = process.env.ARC_START_CHECK;
+  const pairing = !!process.env.ARC_START_CHECK_PAIRING;
+  if (pairing) {
+    addSnippet({ shortcut: '/fromdesk', content: 'Made in the desktop app' });
+    writeFileSync(join(data, 'check-pairing-ready'), '1');
+  }
   setTimeout(async () => {
     const results = [];
     const check = async (name, fn) => {
@@ -113,6 +134,15 @@ export function runStartCheck({ showDashboard, getDashboard, hookRunning, foregr
       const shown = await wc.executeJavaScript(`location.hash + ' ' + document.body.innerText.slice(0, 120)`).catch(() => '');
       return `no heading drawn (page: ${JSON.stringify(shown)}; errors: ${JSON.stringify(errors.slice(0, 3))})`;
     });
+    if (pairing) {
+      // Waits for the browser half, which runs at the same time as the checks above.
+      for (let i = 0; i < 360 && !existsSync(join(data, 'check-pairing-done')); i++) await sleep(250);
+      await check('the desktop app sees the extension as connected', () => extensionConnected() || 'not connected');
+      await check('a snippet made in the extension reaches the desktop app', () => {
+        const got = shortcuts();
+        return got.includes('/fromext') || `the desktop app has ${JSON.stringify(got)}`;
+      });
+    }
     report(results);
   }, 4000);
 }

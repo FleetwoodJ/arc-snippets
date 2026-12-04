@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromeCheck } from './checks/chrome-check.mjs';
+import { extensionCheck } from './checks/extension-check.mjs';
 import { typecheck } from './checks/typecheck.mjs';
 import { runtimePath } from './checks/runtime.mjs';
 
@@ -60,7 +60,7 @@ const line = (run.stdout || '').split('\n').find((l) => l.startsWith('['));
 if (line) results.push(...JSON.parse(line));
 else results.push({ name: 'dashboard and popup in the desktop app', ok: false, detail: (run.stderr || 'no result').slice(0, 300) });
 
-results.push(...(await chromeCheck(root)));
+for (const browser of ['Chrome', 'Edge']) results.push(...(await extensionCheck(root, browser)));
 
 let failed = 0;
 for (const r of results) {
