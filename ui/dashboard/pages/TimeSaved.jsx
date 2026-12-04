@@ -1,6 +1,6 @@
 // Time saved, on Home: totals, a chart of snippets per day and the most used snippets.
 import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
-import { usageSummary } from '../../../core/library.js';
+import { usageSummary, resetUsage } from '../../../core/library.js';
 import { getPlatform } from '../../platform.js';
 import { fmtMoney, fmtInt } from './common.jsx';
 
@@ -90,6 +90,23 @@ function BarChart({ series, label }) {
       </p>
     </div>
   );
+}
+
+// Clears the figures. No "are you sure": the message offers Undo instead. Undo marks the old figures as
+// newer than the reset, so they come back in the connected app too.
+export function resetTimeSaved(lib, update, toast) {
+  const kept = JSON.parse(JSON.stringify(lib.usage));
+  update((l) => resetUsage(l));
+  toast({
+    text: 'Time saved reset',
+    action: {
+      label: 'Undo',
+      run: () =>
+        update((l) => {
+          l.usage = { ...kept, resetAt: Date.now() };
+        }),
+    },
+  });
 }
 
 export function TimeSaved({ lib, update, toast }) {
@@ -219,27 +236,8 @@ export function TimeSaved({ lib, update, toast }) {
             <button class="ab-btn ghost small" onClick={exportCsv}>
               Export usage as CSV
             </button>
-            <button
-              class="ab-btn ghost small"
-              onClick={() => {
-                // No "are you sure": the toast offers Undo instead.
-                const kept = JSON.parse(JSON.stringify(lib.usage));
-                update((l) => {
-                  l.usage = { daily: {}, perSnippet: {} };
-                });
-                toast({
-                  text: 'Statistics cleared',
-                  action: {
-                    label: 'Undo',
-                    run: () =>
-                      update((l) => {
-                        l.usage = kept;
-                      }),
-                  },
-                });
-              }}
-            >
-              Clear statistics
+            <button class="ab-btn ghost small" onClick={() => resetTimeSaved(lib, update, toast)}>
+              Reset time saved
             </button>
           </div>
         </>

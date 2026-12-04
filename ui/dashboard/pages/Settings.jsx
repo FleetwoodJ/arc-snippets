@@ -9,6 +9,7 @@ import { Tabs, modKey } from './common.jsx';
 import { ask, tell } from '../dialogs.jsx';
 import { keepCopy, listCopies, getCopy } from '../safety.js';
 import { buildDiagnostics } from '../diagnostics.js';
+import { resetTimeSaved } from './TimeSaved.jsx';
 
 // Typing is the desktop app's or the extension's own settings; the web preview has none.
 // AI drafting is in the desktop app only.
@@ -35,7 +36,7 @@ export function SettingsPage({ lib, update, route, toast }) {
     <div class="page settings-page">
       <H1>Settings</H1>
       <Tabs base="settings" tabs={tabs} current={tab} />
-      {tab === 'general' && <GeneralSettings lib={lib} set={set} toast={toast} />}
+      {tab === 'general' && <GeneralSettings lib={lib} set={set} update={update} toast={toast} />}
       {tab === 'typing' && p.kind === 'desktop' && <DesktopSettings lib={lib} set={set} toast={toast} />}
       {tab === 'typing' && p.kind === 'extension' && <ExtensionSettings lib={lib} set={set} toast={toast} />}
       {tab === 'profile' && <ProfileSettings lib={lib} update={update} />}
@@ -138,9 +139,10 @@ const LOCALES = [
   ['pt', 'Portuguese'],
 ];
 
-function GeneralSettings({ lib, set, toast }) {
+function GeneralSettings({ lib, set, update, toast }) {
   const p = getPlatform();
   const s = lib.settings;
+  const recorded = Object.keys(lib.usage.daily).length + Object.keys(lib.usage.perSnippet).length > 0;
   return (
     <>
       <Group title="Look and language">
@@ -211,6 +213,15 @@ function GeneralSettings({ lib, set, toast }) {
               {...named('set-rate', false)}
             />
           </div>
+        </Setting>
+        <Setting
+          id="set-reset-time"
+          title="Reset time saved"
+          hint={recorded ? 'Starts the figures on Home from zero. Your snippets and settings stay.' : 'Nothing recorded yet.'}
+        >
+          <button class="ab-btn ghost" disabled={!recorded} onClick={() => resetTimeSaved(lib, update, toast)} {...named('set-reset-time')}>
+            Reset
+          </button>
         </Setting>
       </Group>
 

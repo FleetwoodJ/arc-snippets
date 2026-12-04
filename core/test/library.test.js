@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyLibrary, saveSnippet, deleteSnippet, deleteFolder, restoreDeleted, mergeLibraries, uid } from '../library.js';
+import { emptyLibrary, saveSnippet, deleteSnippet, deleteFolder, restoreDeleted, mergeLibraries, resetUsage, uid } from '../library.js';
 
 function demo() {
   const lib = emptyLibrary();
@@ -90,4 +90,31 @@ test('folders can be put in a new order', async () => {
   assert.deepEqual(names(), ['C', 'A', 'B']);
   moveFolder(lib, 'f_c', 2);
   assert.deepEqual(names(), ['A', 'B', 'C']);
+});
+
+test('resetting time saved holds when the desktop app and the extension sync', () => {
+  const desk = demo().lib;
+  desk.usage.daily['2026-12-01'] = { count: 5, chars: 100 };
+  const ext = JSON.parse(JSON.stringify(desk));
+  resetUsage(desk, 1000);
+  // Both directions: the copy that has not seen the reset does not bring the figures back.
+  for (const merged of [mergeLibraries(desk, ext), mergeLibraries(ext, desk)]) {
+    assert.deepEqual(merged.usage, { daily: {}, perSnippet: {}, resetAt: 1000 });
+  }
+  // Figures recorded after the reset are kept and combined as usual.
+  const after = mergeLibraries(desk, ext);
+  after.usage.daily['2026-12-02'] = { count: 1, chars: 10 };
+  const other = JSON.parse(JSON.stringify(after));
+  other.usage.daily['2026-12-02'] = { count: 3, chars: 30 };
+  assert.deepEqual(mergeLibraries(after, other).usage.daily, { '2026-12-02': { count: 3, chars: 30 } });
+});
+
+test('undoing a reset brings the figures back on both sides', () => {
+  const desk = demo().lib;
+  desk.usage.daily['2026-12-01'] = { count: 5, chars: 100 };
+  const kept = JSON.parse(JSON.stringify(desk.usage));
+  resetUsage(desk, 1000);
+  const ext = mergeLibraries(JSON.parse(JSON.stringify(desk)), desk); // the extension has seen the reset
+  desk.usage = { ...kept, resetAt: 2000 }; // Undo: the old figures, marked newer than the reset
+  assert.deepEqual(mergeLibraries(ext, desk).usage.daily, { '2026-12-01': { count: 5, chars: 100 } });
 });

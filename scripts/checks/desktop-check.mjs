@@ -151,7 +151,7 @@ app
       JSON.stringify({ failing, working }),
     );
 
-    // Undo after restoring an old version, and after clearing statistics; a daily copy is kept.
+    // Undo after restoring an old version, and after resetting time saved; a daily copy is kept.
     const stored = `JSON.parse(localStorage.getItem('arc-snippets-library'))`;
     const first0 = lib.snippets[0];
     await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + `#/snippets/${first0.folderId}/${first0.id}`);
@@ -191,14 +191,14 @@ app
       JSON.stringify(tried),
     );
     await win.webContents.executeJavaScript(
-      `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Clear statistics')).click(); 1`,
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Reset time saved')).click(); 1`,
     );
     await sleep(600);
     const cleared = await win.webContents.executeJavaScript(`Object.keys(${stored}.usage.daily).length`);
     await win.webContents.executeJavaScript(`document.querySelector('.toast-action').click(); 1`);
     await sleep(800);
     const back = await win.webContents.executeJavaScript(`Object.keys(${stored}.usage.daily).length`);
-    check('Undo after clearing statistics brings them back', cleared === 0 && back > 0, JSON.stringify({ cleared, back }));
+    check('Undo after resetting time saved brings the figures back', cleared === 0 && back > 0, JSON.stringify({ cleared, back }));
     await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/settings/data');
     await sleep(900);
     const copies = await win.webContents.executeJavaScript(`document.querySelector('.copy-list')?.innerText || ''`);

@@ -34,6 +34,7 @@ const SETTINGS = [
   ['Updates', 'settings/general', 'version check', 'desktop'],
   ['Typing speed', 'settings/general', 'characters minute time saved'],
   ['Value of an hour', 'settings/general', 'money rate currency'],
+  ['Reset time saved', 'settings/general', 'clear statistics zero figures'],
   ['Copy diagnostics', 'settings/general', 'support problem report bug version'],
   ['Search snippets hotkey', 'settings/typing', 'keyboard shortcut', 'apps'],
   ['Keyboard layout', 'settings/typing', 'uk us', 'desktop'],

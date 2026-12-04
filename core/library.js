@@ -379,6 +379,11 @@ export function sharedPayload(lib, sub) {
   return data;
 }
 
+// Clears the time saved figures. resetAt makes the reset win when the desktop app and the extension sync.
+export function resetUsage(lib, at = Date.now()) {
+  lib.usage = { daily: {}, perSnippet: {}, resetAt: at };
+}
+
 // Merge two copies of a library (desktop app and browser extension). Newest wins per snippet and folder.
 export function mergeLibraries(a, b) {
   const pick = (x, y) => ((y?.updated || y?.created || 0) > (x?.updated || x?.created || 0) ? y : x);
@@ -391,12 +396,17 @@ export function mergeLibraries(a, b) {
   out.deleted = [...deleted].slice(-2000);
   out.folders = [...folders.values()].filter((f) => !deleted.has(f.id));
   out.snippets = [...snippets.values()].filter((s) => !deleted.has(s.id) && folders.has(s.folderId) && !deleted.has(s.folderId));
-  // usage: take the max of each day
-  const daily = { ...a.usage.daily };
-  for (const [k, v] of Object.entries(b.usage.daily)) daily[k] = !daily[k] || v.count > daily[k].count ? v : daily[k];
-  const per = { ...a.usage.perSnippet };
-  for (const [k, v] of Object.entries(b.usage.perSnippet)) per[k] = !per[k] || v.count > per[k].count ? v : per[k];
-  out.usage = { daily, perSnippet: per };
+  // Usage: the larger count of each day. A reset (resetAt) on either side wins: figures from a copy that
+  // has not seen the newest reset are left out, so a reset in one app is not undone by the other.
+  const resetAt = Math.max(a.usage.resetAt || 0, b.usage.resetAt || 0);
+  const fresh = (u) => ((u.resetAt || 0) === resetAt ? u : { daily: {}, perSnippet: {} });
+  const ua = fresh(a.usage);
+  const ub = fresh(b.usage);
+  const daily = { ...ua.daily };
+  for (const [k, v] of Object.entries(ub.daily)) daily[k] = !daily[k] || v.count > daily[k].count ? v : daily[k];
+  const per = { ...ua.perSnippet };
+  for (const [k, v] of Object.entries(ub.perSnippet)) per[k] = !per[k] || v.count > per[k].count ? v : per[k];
+  out.usage = { daily, perSnippet: per, ...(resetAt ? { resetAt } : {}) };
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return out;
 }
