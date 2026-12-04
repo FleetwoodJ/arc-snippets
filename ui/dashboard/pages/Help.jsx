@@ -26,15 +26,50 @@ export function HelpPage({ lib, update, route, toast }) {
   );
 }
 
+const GUIDE_SECTIONS = [
+  ['insert', 'Inserting'],
+  ['writing', 'Writing commands'],
+  ['commands', 'Commands'],
+  ['dates', 'Dates'],
+  ['formulas', 'Formula functions'],
+  ['autopilot', 'Autopilot'],
+  ['trouble', 'Troubleshooting'],
+];
+
+// The page uses the address for its own routes, so contents links scroll instead of changing it.
+function jump(id) {
+  const h = document.getElementById('guide-' + id);
+  if (!h) return;
+  h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  h.focus({ preventScroll: true });
+}
+
+const Section = ({ id, children }) => (
+  <h2 id={'guide-' + id} tabIndex={-1}>
+    {children}
+  </h2>
+);
+
 function Guide() {
   const [group, setGroup] = useState('all');
-  const list = COMMANDS.filter((c) => group === 'all' || c.group === group);
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const list = COMMANDS.filter((c) => group === 'all' || c.group === group).filter(
+    (c) => !q || [c.label, c.id, c.desc].some((t) => (t || '').toLowerCase().includes(q)),
+  );
   return (
     <>
       <p class="lede">
         Everything a snippet can do. Insert any command from the editor's toolbar, which builds it for you, or type it yourself.
       </p>
-      <h2>Ways to insert a snippet</h2>
+      <nav class="guide-toc" aria-label="On this page">
+        {GUIDE_SECTIONS.map(([id, label]) => (
+          <button class="ab-linkbtn" onClick={() => jump(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      <Section id="insert">Ways to insert a snippet</Section>
       <ul class="arrows">
         <li>Type its shortcut in any text box. The shortcut is replaced by the snippet.</li>
         <li>
@@ -46,7 +81,7 @@ function Guide() {
           In Chrome or Edge, right-click a text box and choose {PRODUCT_NAME}, or type <code>as</code> and a space in the address bar.
         </li>
       </ul>
-      <h2>Writing commands</h2>
+      <Section id="writing">Writing commands</Section>
       <ul class="arrows">
         <li>
           Commands sit in braces: <code>{'{formtext: name=first name; default=there}'}</code>. Settings are separated by semicolons.
@@ -61,18 +96,32 @@ function Guide() {
           Every command accepts <code>trim=yes</code>, <code>left</code> or <code>right</code> to remove the spaces and new lines around it.
         </li>
       </ul>
-      <h2>Commands</h2>
-      <div class="chips">
-        {[['all', 'All'], ...COMMAND_GROUPS.map((g) => [g.id, g.label])].map(([id, l]) => (
-          <button class={'chip-btn' + (group === id ? ' on' : '')} onClick={() => setGroup(id)}>
-            {l}
-          </button>
-        ))}
+      <Section id="commands">Commands</Section>
+      <div class="guide-filter">
+        <input
+          class="input"
+          type="search"
+          aria-label="Search commands"
+          placeholder="Search commands"
+          value={query}
+          onInput={(e) => setQuery(e.currentTarget.value)}
+        />
+        <div class="chips">
+          {[['all', 'All'], ...COMMAND_GROUPS.map((g) => [g.id, g.label])].map(([id, l]) => (
+            <button class={'chip-btn' + (group === id ? ' on' : '')} onClick={() => setGroup(id)}>
+              {l}
+            </button>
+          ))}
+        </div>
       </div>
-      <table class="tbl">
+      <p class="sr-only" aria-live="polite">
+        {list.length} {list.length === 1 ? 'command' : 'commands'}
+      </p>
+      {list.length === 0 && <p class="empty-note">No commands match "{query.trim()}".</p>}
+      <table class="tbl" hidden={list.length === 0}>
         <thead>
           <tr>
-            <th style="width:190px">Command</th>
+            <th class="col-cmd">Command</th>
             <th>What it does</th>
             <th>Example</th>
           </tr>
@@ -87,7 +136,7 @@ function Guide() {
               <td>
                 {c.desc}
                 {c.fields.length > 0 && (
-                  <div class="small muted" style="margin-top:4px">
+                  <div class="small muted gap-top-xs">
                     Settings:{' '}
                     {c.fields
                       .filter((f) => !f.key.startsWith('_'))
@@ -97,13 +146,13 @@ function Guide() {
                 )}
               </td>
               <td>
-                <code style="white-space:pre-wrap">{c.example}</code>
+                <code class="pre-wrap">{c.example}</code>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <h2>Dates</h2>
+      <Section id="dates">Dates</Section>
       <p class="muted">
         Formats: <code>D</code> 3, <code>Do</code> 3rd, <code>DD</code> 03, <code>ddd</code> Thu, <code>dddd</code> Thursday, <code>M</code>{' '}
         12, <code>MMM</code> Dec, <code>MMMM</code> December, <code>YY</code> 26, <code>YYYY</code> 2026, <code>HH:mm</code> 14:05,{' '}
@@ -113,12 +162,12 @@ function Guide() {
         Shifts: <code>+7D</code>, <code>-1M</code>, <code>+2W</code>, <code>+1Y</code>, <code>&lt;M</code> start of month,{' '}
         <code>&gt;M</code> end of month, <code>&gt;MON</code> next Monday, <code>+3D(skip=SAT, SUN)</code> three working days.
       </p>
-      <h2>Formula functions</h2>
+      <Section id="formulas">Formula functions</Section>
       <table class="tbl">
         <tbody>
           {FORMULA_FUNCTIONS.map(([g, l]) => (
             <tr>
-              <td style="width:190px">
+              <td class="col-cmd">
                 <strong>{g}</strong>
               </td>
               <td class="mono small">{l}</td>
@@ -126,17 +175,17 @@ function Guide() {
           ))}
         </tbody>
       </table>
-      <p class="muted" style="margin-top:10px">
+      <p class="muted gap-top">
         Number formats for <code>{'{=...; format=...}'}</code>: <code>$,.2f</code> £1,234.50 · <code>,.0f</code> 1,235 · <code>.1%</code>{' '}
         12.5% · <code>05d</code> 00042.
       </p>
-      <h2>Autopilot</h2>
+      <Section id="autopilot">Autopilot</Section>
       <p class="muted">
         <code>{'{key}'}</code> and <code>{'{wait}'}</code> work everywhere. <code>{'{click}'}</code> and <code>{'{site}'}</code> work in
         Chrome and Edge with the extension. Use them to fill several fields in one go, for example{' '}
         <code>{'Subject{key: tab}Body{key: tab}{key: enter}'}</code>.
       </p>
-      <h2>Troubleshooting</h2>
+      <Section id="trouble">Troubleshooting</Section>
       <ul class="arrows">
         <li>Shortcut does nothing on a Mac: allow {PRODUCT_NAME} under System Settings, Privacy and Security, Accessibility.</li>
         <li>
@@ -203,7 +252,7 @@ function GetApps() {
           </p>
         </div>
       </div>
-      <p class="small muted" style="margin-top:16px">
+      <p class="small muted gap-top">
         You are using the {p.kind === 'desktop' ? 'desktop app' : p.kind === 'extension' ? 'browser extension' : 'web preview'}.
       </p>
     </>

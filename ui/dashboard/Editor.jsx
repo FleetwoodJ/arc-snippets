@@ -227,7 +227,7 @@ function CommandDialog({ def, onInsert, onClose }) {
       }
     >
       <p class="muted">{def.desc}</p>
-      <div class="form-grid" style="grid-template-columns:1fr">
+      <div class="form-grid one-col">
         {def.fields.map((f) => (
           <label class="lbl">
             {f.label}
@@ -263,11 +263,7 @@ function CommandDialog({ def, onInsert, onClose }) {
                 onInput={(e) => set(f.key, e.currentTarget.value)}
               />
             )}
-            {f.help && f.type !== 'bool' && (
-              <span class="small muted" style="font-weight:400">
-                {f.help}
-              </span>
-            )}
+            {f.help && f.type !== 'bool' && <span class="small muted plain">{f.help}</span>}
           </label>
         ))}
       </div>
@@ -282,14 +278,14 @@ function HistoryDialog({ snippet, onRestore, onClose }) {
   return (
     <Modal title="Change history" wide onClose={onClose}>
       {items.length === 0 && (
-        <p class="muted">No earlier versions yet. A version is kept each time you change this snippet, up to the last 50.</p>
+        <p class="empty-note">No earlier versions yet. One is kept each time you change this snippet, up to the last 50.</p>
       )}
       {items.map((h) => (
         <div class="history-item">
           <div class="row">
             <strong>{new Date(h.at).toLocaleString()}</strong>
             {h.author && <span class="muted">by {h.author}</span>}
-            <span style="flex:1" />
+            <span class="spacer" />
             <span class="mono muted">{h.shortcut}</span>
             <button class="ab-btn small ghost" onClick={() => onRestore(h)}>
               Restore this version
@@ -325,19 +321,20 @@ function CommentsDialog({ snippet, author, onAdd, onClose }) {
       }
     >
       <p class="muted small">Comments travel with the snippet, so everyone using a shared folder sees them.</p>
-      {(snippet.comments || []).length === 0 && <p class="muted">No comments yet.</p>}
+      {(snippet.comments || []).length === 0 && <p class="empty-note">No comments yet.</p>}
       {(snippet.comments || []).map((c) => (
         <div class="comment">
           <div class="small">
             <strong>{c.author || 'Someone'}</strong> <span class="muted">{new Date(c.at).toLocaleString()}</span>
           </div>
-          <div style="white-space:pre-wrap">{c.text}</div>
+          <div class="pre-wrap">{c.text}</div>
         </div>
       ))}
       <textarea
-        class="input"
+        class="input full gap-top"
+        aria-label="Add a comment"
         rows={3}
-        style="width:100%;margin-top:10px"
+
         placeholder={`Comment as ${author || 'you'}`}
         value={text}
         onInput={(e) => setText(e.currentTarget.value)}
@@ -387,21 +384,22 @@ function AiDialog({ lib, onUse, onClose, toast }) {
         Describe the message and the details that change each time. The draft uses form fields, menus, dates and rules for you.
       </p>
       <textarea
-        class="input"
+        class="input full"
         rows={4}
-        style="width:100%"
+        aria-label="Describe the snippet you want"
+
         placeholder="A reply to a customer whose laptop repair is delayed, with a menu for the reason, the new date, and an optional discount line"
         value={prompt}
         onInput={(e) => setPrompt(e.currentTarget.value)}
       />
-      <div class="row" style="margin:10px 0">
+      <div class="row gap-y">
         <button class="ab-btn" disabled={!prompt.trim() || busy || !hasKey} onClick={run}>
           {busy ? 'Drafting…' : draft ? 'Draft again' : 'Draft template'}
         </button>
         {err && <span class="warn">{err}</span>}
       </div>
       {draft && (
-        <div class="split" style="border:1px solid var(--line);border-radius:10px;min-height:280px">
+        <div class="split boxed-split">
           <div class="pane">
             <div class="pane-head">Template</div>
             <div class="pane-body">
@@ -600,8 +598,8 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
           <label class="lbl">
             Shortcut
             <input
-              class="input mono"
-              style="width:180px"
+              class="input mono w-shortcut"
+
               value={draft.shortcut}
               placeholder="/shortcut"
               readOnly={readOnly}
@@ -690,7 +688,7 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
               </button>
             </>
           )}
-          <span style="flex:1" />
+          <span class="spacer" />
           {getPlatform().aiComplete && lib.settings.ai?.hasKey && (
             <button class="tb" onClick={() => setDialog({ kind: 'ai' })}>
               Draft with AI

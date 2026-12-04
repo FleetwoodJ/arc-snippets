@@ -488,7 +488,10 @@ function updateTray() {
     Menu.buildFromTemplate([
       ...(broken.length
         ? [
-            { label: `${broken.length === 1 ? broken[0].name : 'Shared libraries'}: problem. Open Sharing`, click: () => showDashboard('sharing') },
+            {
+              label: `${broken.length === 1 ? broken[0].name : 'Shared libraries'}: problem. Open Sharing`,
+              click: () => showDashboard('sharing'),
+            },
             { type: 'separator' },
           ]
         : []),

@@ -131,7 +131,14 @@ export function SnippetsPage({ lib, update, route, toast }) {
   const [folderDlg, setFolderDlg] = useState(null);
   const conflicts = useMemo(() => findConflicts(lib), [lib.snippets, lib.folders]);
   const snippet = lib.snippets.find((s) => s.id === snippetId);
-  const folders = [...lib.folders].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const folders = useMemo(() => [...lib.folders].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [lib.folders]);
+  // One pass over the library, not one per folder, so large libraries stay quick.
+  const byFolder = useMemo(() => {
+    const m = new Map(lib.folders.map((f) => [f.id, []]));
+    for (const s of lib.snippets) m.get(s.folderId)?.push(s);
+    for (const list of m.values()) list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    return m;
+  }, [lib.snippets, lib.folders]);
   const results = q.trim() ? searchSnippets(lib, q, 200) : null;
 
   const newSnippet = (folderId) => {
@@ -251,21 +258,26 @@ export function SnippetsPage({ lib, update, route, toast }) {
             results.length ? (
               results.map((r) => row(r.snippet))
             ) : (
-              <p class="muted small" style="padding:10px">
-                No snippets match.
-              </p>
+              <p class="empty-note">No snippets match.</p>
             )
           ) : (
             folders.map((f) => {
-              const items = lib.snippets.filter((s) => s.folderId === f.id).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+              const items = byFolder.get(f.id) || [];
               const open = !closed.has(f.id);
               return (
                 <div>
                   <div class={'folder-row' + (open ? ' open' : '')} onClick={() => toggle(f.id)}>
-                    <span class="caret" aria-hidden="true">
-                      ›
-                    </span>
-                    <span>{f.name}</span>
+                    <button
+                      class="folder-toggle"
+                      aria-expanded={open}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggle(f.id);
+                      }}
+                    >
+                      <span class="caret" aria-hidden="true" />
+                      <span>{f.name}</span>
+                    </button>
                     {f.subscriptionId && <span class="tag">Shared</span>}
                     {f.disabled && <span class="tag">Off</span>}
                     <span class="count">{items.length}</span>
@@ -283,7 +295,7 @@ export function SnippetsPage({ lib, update, route, toast }) {
                   </div>
                   {open && items.map(row)}
                   {open && !items.length && !f.readOnly && (
-                    <button class="ab-linkbtn" style="margin:2px 0 8px 28px" onClick={() => newSnippet(f.id)}>
+                    <button class="ab-linkbtn tree-add" onClick={() => newSnippet(f.id)}>
                       Add a snippet
                     </button>
                   )}

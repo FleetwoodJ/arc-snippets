@@ -86,9 +86,7 @@ export function SharingPage({ lib, update, toast }) {
                         .join(', ') || 'No folders yet'}
                     </div>
                   </td>
-                  <td class="small mono" style="word-break:break-all">
-                    {s.path || s.url}
-                  </td>
+                  <td class="small mono break-all">{s.path || s.url}</td>
                   <td>
                     <select
                       class="select"
@@ -121,7 +119,8 @@ export function SharingPage({ lib, update, toast }) {
                       onClick={async () => {
                         const ok = await ask({
                           title: `Disconnect ${s.name}?`,
-                          message: 'Its folders are removed from your snippets. The shared file itself is not changed, so you can connect again later.',
+                          message:
+                            'Its folders are removed from your snippets. The shared file itself is not changed, so you can connect again later.',
                           confirmLabel: 'Disconnect',
                           danger: true,
                         });
@@ -148,7 +147,7 @@ export function SharingPage({ lib, update, toast }) {
             </tbody>
           </table>
         )}
-        <div class="row" style="margin-top:14px">
+        <div class="row gap-top">
           {p.desktop && (
             <button class="ab-btn" onClick={() => setCreating(true)}>
               Create a shared library
@@ -174,17 +173,13 @@ export function SharingPage({ lib, update, toast }) {
             </button>
           )}
         </div>
-        {!p.desktop && (
-          <p class="small muted" style="margin-top:8px">
-            Creating a shared library needs the desktop app.
-          </p>
-        )}
+        {!p.desktop && <p class="small muted gap-top-s">Creating a shared library needs the desktop app.</p>}
       </section>
 
       <section class="panel wide">
         <h3>Export and import</h3>
         <p class="muted small">Send folders to someone as a file. Leave every folder unticked to export them all.</p>
-        <div class="grid cols-3" style="margin-bottom:12px">
+        <div class="grid cols-3 gap-bottom">
           {own.map((f) => (
             <label class="check">
               <input type="checkbox" checked={sel.has(f.id)} onChange={() => toggle(f.id)} />
@@ -305,7 +300,7 @@ function CreateSharedDialog({ lib, onClose, toast }) {
 export function PrintPage({ lib }) {
   return (
     <div class="page print-sheet">
-      <div class="row no-print" style="margin-bottom:16px">
+      <div class="row no-print gap-bottom">
         <button class="ab-btn" onClick={() => window.print()}>
           Print
         </button>
@@ -327,7 +322,7 @@ export function PrintPage({ lib }) {
             <table class="tbl">
               <thead>
                 <tr>
-                  <th style="width:160px">Shortcut</th>
+                  <th class="col-key">Shortcut</th>
                   <th>Snippet</th>
                   <th>Starts with</th>
                 </tr>

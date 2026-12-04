@@ -48,7 +48,7 @@ export function SettingsPage({ lib, update, route, toast }) {
         </>
       )}
       {tab === 'data' && <DataSettings lib={lib} update={update} toast={toast} />}
-      <p class="small muted" style="margin-top:32px">
+      <p class="small muted gap-top-xl">
         {PRODUCT_NAME} {p.version} · Arc (U.K.) Systems Ltd
       </p>
     </div>
@@ -227,7 +227,8 @@ function DataSettings({ lib, update, toast }) {
   const reset = async () => {
     const ok = await ask({
       title: 'Start again?',
-      message: 'Every snippet, folder and setting on this device is deleted. A copy is kept below, under Automatic copies, in case you change your mind.',
+      message:
+        'Every snippet, folder and setting on this device is deleted. A copy is kept below, under Automatic copies, in case you change your mind.',
       confirmLabel: 'Delete everything',
       danger: true,
     });
@@ -469,7 +470,7 @@ function UpdatesPanel({ lib, set }) {
           <span style={`width:${st.progress}%`} />
         </div>
       )}
-      <label class="check" style="margin-top:8px">
+      <label class="check gap-top-s">
         <input type="checkbox" checked={auto} onChange={(e) => set({ checkUpdates: e.currentTarget.checked })} />
         <span>
           Check for updates automatically
@@ -499,9 +500,7 @@ function DesktopSettings({ lib, set, toast }) {
           <label class="lbl">
             Search snippets hotkey
             <input class="input mono" value={s.assistantHotkey} onChange={(e) => set({ assistantHotkey: e.currentTarget.value.trim() })} />
-            <span class="small muted" style="font-weight:400">
-              For example CommandOrControl+Shift+/ or Alt+Space.
-            </span>
+            <span class="small muted plain">For example CommandOrControl+Shift+/ or Alt+Space.</span>
           </label>
           <label class="lbl">
             Keyboard layout
@@ -509,9 +508,7 @@ function DesktopSettings({ lib, set, toast }) {
               <option value="uk">UK</option>
               <option value="us">US</option>
             </select>
-            <span class="small muted" style="font-weight:400">
-              Used to read punctuation in shortcuts, such as " and @.
-            </span>
+            <span class="small muted plain">Used to read punctuation in shortcuts, such as " and @.</span>
           </label>
         </div>
         <label class="check">
@@ -538,7 +535,7 @@ function DesktopSettings({ lib, set, toast }) {
             <span class="muted small">Stops snippets expanding twice.</span>
           </span>
         </label>
-        <label class="lbl" style="margin-top:10px;max-width:420px">
+        <label class="lbl gap-top field-max">
           Apps where shortcuts are off (one per line)
           <textarea
             class="input mono"
@@ -564,7 +561,7 @@ function DesktopSettings({ lib, set, toast }) {
         </p>
         {pair && (
           <div class="row">
-            <code style="font-size:15px;padding:6px 10px">{pair.token}</code>
+            <code class="pair-code">{pair.token}</code>
             <button
               class="ab-btn small ghost"
               onClick={() => {
@@ -613,7 +610,7 @@ function ExtensionSettings({ lib, set, toast }) {
           The search hotkey is {modKey()} + Shift + Space. Change it at <code>chrome://extensions/shortcuts</code> (or{' '}
           <code>edge://extensions/shortcuts</code>).
         </p>
-        <label class="lbl" style="max-width:420px">
+        <label class="lbl field-max">
           Websites where shortcuts are off (one per line)
           <textarea
             class="input mono"
@@ -780,7 +777,7 @@ function PacksSettings({ lib, update }) {
           return (
             <div class="card">
               <div class="row">
-                <h3 style="flex:1">{p.name}</h3>
+                <h3 class="spacer">{p.name}</h3>
                 <label class={'ab-toggle' + (on ? ' on' : '')}>
                   <input
                     type="checkbox"

@@ -13,7 +13,10 @@ export async function importFromFile(update, toast) {
   try {
     data = JSON.parse(f.text);
   } catch {
-    tell({ title: 'Could not import that file', message: 'It is not a JSON file. Choose an Arc Snippets export or another .json file of snippets.' });
+    tell({
+      title: 'Could not import that file',
+      message: 'It is not a JSON file. Choose an Arc Snippets export or another .json file of snippets.',
+    });
     return null;
   }
   let ids = [];

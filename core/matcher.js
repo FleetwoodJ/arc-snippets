@@ -59,21 +59,35 @@ function matchesEnd(text, lowerText, e) {
 
 // Conflicts: identical shortcuts, or one shortcut that is a prefix of another in the same trigger mode
 export function findConflicts(library) {
-  const list = (library.snippets || []).filter((s) => s.shortcut);
   const folders = new Map((library.folders || []).map((f) => [f.id, f]));
-  const out = new Map();
-  for (const a of list) {
-    for (const b of list) {
-      if (a === b) continue;
-      const la = a.shortcut.toLowerCase(),
-        lb = b.shortcut.toLowerCase();
-      const modeB = folders.get(b.folderId)?.trigger || 'start';
-      if (la === lb || (lb.startsWith(la) && modeB !== 'both' && (folders.get(a.folderId)?.trigger || 'start') !== 'both')) {
-        if (!out.has(a.id)) out.set(a.id, []);
-        out.get(a.id).push(b);
-      }
+  const mode = (s) => folders.get(s.folderId)?.trigger || 'start';
+  // Sorted by lower-case shortcut, everything that starts with a shortcut sits right after it, so each
+  // shortcut is compared with its neighbours only. Order inside each list follows the library order.
+  const list = (library.snippets || [])
+    .map((s, i) => ({ s, i, low: s.shortcut ? s.shortcut.toLowerCase() : '' }))
+    .filter((x) => x.low)
+    .sort((x, y) => (x.low < y.low ? -1 : x.low > y.low ? 1 : x.i - y.i));
+  const found = new Map();
+  const add = (a, b) => {
+    if (!found.has(a.s.id)) found.set(a.s.id, []);
+    found.get(a.s.id).push(b);
+  };
+  for (let x = 0; x < list.length; x++) {
+    const a = list[x];
+    for (let y = x + 1; y < list.length && list[y].low.startsWith(a.low); y++) {
+      const b = list[y];
+      if (a.low === b.low) {
+        add(a, b);
+        add(b, a);
+      } else if (mode(a.s) !== 'both' && mode(b.s) !== 'both') add(a, b);
     }
   }
+  const out = new Map();
+  for (const [id, hits] of found)
+    out.set(
+      id,
+      hits.sort((p, q) => p.i - q.i).map((h) => h.s),
+    );
   return out;
 }
 

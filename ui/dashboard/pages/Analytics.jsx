@@ -30,9 +30,31 @@ function BarChart({ series, label }) {
     const r = Math.min(4, h, w / 2);
     return `M${x},${base}V${top + r}Q${x},${top} ${x + r},${top}H${x + w - r}Q${x + w},${top} ${x + w},${top + r}V${base}Z`;
   };
+  // Keyboard: Tab to the chart, then the arrow keys (and Home and End) move between days, read out below.
+  const onKey = (e) => {
+    const last = series.length - 1;
+    const at = hover ?? last;
+    const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: last }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    setHover(Math.max(0, Math.min(last, next)));
+  };
+  const day = (d, weekday) =>
+    new Date(d.date).toLocaleDateString('en-GB', { ...(weekday ? { weekday: 'long' } : {}), day: 'numeric', month: 'short' });
+  const spoken =
+    hover === null ? '' : `${day(series[hover], true)}: ${series[hover].count} inserted, ${fmtInt(series[hover].chars)} characters`;
   return (
-    <div style="position:relative" ref={box}>
-      <svg class="chart" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label}>
+    <div
+      class="chart-wrap"
+      ref={box}
+      tabIndex={0}
+      role="group"
+      aria-label={`${label}. Use the left and right arrow keys to read each day.`}
+      onKeyDown={onKey}
+      onFocus={() => hover === null && setHover(series.length - 1)}
+      onBlur={() => setHover(null)}
+    >
+      <svg class="chart" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
         {ticks.map((t) => (
           <g>
             <line class="axis" x1={P.l} x2={W - P.r} y1={y(t)} y2={y(t)} stroke-dasharray={t ? '2 4' : ''} />
@@ -47,7 +69,7 @@ function BarChart({ series, label }) {
           return (
             <g onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <rect x={P.l + i * bw} y={P.t} width={bw} height={H - P.t - P.b} fill="transparent" />
-              <path class="bar" d={barPath(x, y(d.count), w, y(0))} style={hover === i ? 'fill:var(--ink)' : ''} />
+              <path class={hover === i ? 'bar on' : 'bar'} d={barPath(x, y(d.count), w, y(0))} />
               {((i % 7 === 0 && series.length - 1 - i >= 4) || i === series.length - 1) && (
                 <text x={x + w / 2} y={H - 8} text-anchor="middle">
                   {new Date(d.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
@@ -58,16 +80,16 @@ function BarChart({ series, label }) {
         })}
       </svg>
       {hover !== null && (
-        <div
-          class="card"
-          style={`position:absolute;top:0;left:${Math.min(78, (hover / series.length) * 100)}%;padding:8px 12px;pointer-events:none;box-shadow:0 8px 20px rgba(48,42,50,.15);gap:2px`}
-        >
+        <div class="card chart-tip" style={{ left: `${Math.min(78, (hover / series.length) * 100)}%` }} aria-hidden="true">
           <strong>{new Date(series[hover].date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</strong>
           <span class="small">
             {series[hover].count} inserted · {fmtInt(series[hover].chars)} characters
           </span>
         </div>
       )}
+      <p class="sr-only" aria-live="polite">
+        {spoken}
+      </p>
     </div>
   );
 }
@@ -107,12 +129,12 @@ export function AnalyticsPage({ lib, update }) {
           <div class="l">Value of time saved</div>
         </div>
       </div>
-      <p class="muted small" style="margin-top:10px">
+      <p class="muted small gap-top">
         Worked out at {lib.settings.typingSpeed} characters a minute and {fmtMoney(lib.settings.hourlyRate, lib.settings.currency)} an hour.{' '}
         <a href="#/settings/general">Change these</a>. These figures stay on this device.
       </p>
-      <div class="row" style="margin-top:24px">
-        <h2 style="margin:0;flex:1">Snippets inserted per day</h2>
+      <div class="row gap-top-l">
+        <h2 class="spacer flush">Snippets inserted per day</h2>
         {[30, 90].map((d) => (
           <button class={'chip-btn' + (days === d ? ' on' : '')} onClick={() => setDays(d)}>
             Last {d} days
@@ -123,7 +145,7 @@ export function AnalyticsPage({ lib, update }) {
         </button>
       </div>
       {asTable ? (
-        <table class="tbl" style="margin-top:10px">
+        <table class="tbl gap-top">
           <thead>
             <tr>
               <th>Date</th>
@@ -149,7 +171,7 @@ export function AnalyticsPage({ lib, update }) {
       )}
       <h2>Top snippets</h2>
       {s.top.length === 0 ? (
-        <p class="muted">Use a few snippets and they will show up here.</p>
+        <p class="empty-note">Use a few snippets and they will show up here.</p>
       ) : (
         <table class="tbl">
           <thead>
@@ -183,7 +205,7 @@ export function AnalyticsPage({ lib, update }) {
           </tbody>
         </table>
       )}
-      <div class="row" style="margin-top:18px">
+      <div class="row gap-top-l">
         <button class="ab-btn ghost small" onClick={exportCsv}>
           Export usage as CSV
         </button>

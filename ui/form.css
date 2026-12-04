@@ -494,3 +494,8 @@ select.ab-field {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}

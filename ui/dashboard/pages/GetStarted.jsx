@@ -44,7 +44,7 @@ export function GetStarted({ lib, update, toast }) {
           </p>
         </div>
       </div>
-      <div class="row" style="margin-top:20px">
+      <div class="row gap-top-l">
         <button class="ab-btn" onClick={newSnippet}>
           Make your first snippet
         </button>
@@ -55,12 +55,12 @@ export function GetStarted({ lib, update, toast }) {
       <h2>Try it here</h2>
       <p class="muted">Type a shortcut in the box to see what happens in other apps.</p>
       <TryIt lib={lib} />
-      <p class="muted small" style="margin-top:24px">
+      <p class="muted small gap-top-l">
         Next: add form fields and dates with the <a href="#/help/guide">Guide</a>, or share folders with your team on the{' '}
         <a href="#/sharing">Sharing</a> page.
       </p>
       {!lib.onboarded && (
-        <div class="row" style="margin-top:24px">
+        <div class="row gap-top-l">
           <button
             class="ab-btn ghost"
             onClick={() => {
@@ -145,10 +145,17 @@ function TryIt({ lib }) {
   };
   return (
     <div>
-      <textarea class="input tryit" rows={3} placeholder={`Type ${examples.join(', ')} here`} value={text} onInput={onInput} />
+      <textarea
+        class="input tryit"
+        rows={3}
+        aria-label="Try a snippet here"
+        placeholder={`Type ${examples.join(', ')} here`}
+        value={text}
+        onInput={onInput}
+      />
       {form && (
         <div class="backdrop">
-          <div class="modal" style="height:min(640px, 90vh)">
+          <div class="modal modal-tall">
             <FormView
               snippet={form.snippet}
               library={lib}

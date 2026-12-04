@@ -20,7 +20,8 @@ function open(d) {
 
 export const ask = (opts) => open({ kind: 'confirm', ...opts });
 export const askText = (opts) => open({ kind: 'text', ...opts });
-export const tell = (opts) => open({ kind: 'tell', ...(typeof opts === 'string' ? { title: 'Something went wrong', message: opts } : opts) });
+export const tell = (opts) =>
+  open({ kind: 'tell', ...(typeof opts === 'string' ? { title: 'Something went wrong', message: opts } : opts) });
 
 function TextDialog({ d, close }) {
   const [value, setValue] = useState(d.value || '');

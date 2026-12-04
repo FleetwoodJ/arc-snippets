@@ -195,7 +195,7 @@ ul.arrows li::before {
 .nav .spacer {
   flex: 1;
 }
-/* Sidebar switches: shortcuts on or paused, and dark mode. Always on Arc dark, so colours are fixed. */
+/* Sidebar switch: shortcuts on or paused. Always on Arc dark, so colours are fixed. */
 .nav-foot {
   display: grid;
   gap: 2px;
@@ -455,8 +455,9 @@ ul.arrows li::before {
 }
 .editor-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
 }
 .editor-title input.name {
   font: 900 22px/1.2 var(--font);
@@ -466,7 +467,8 @@ ul.arrows li::before {
   margin-left: -8px;
   background: transparent;
   color: var(--ink);
-  flex: 1;
+  /* Keeps room for the name; the buttons move to the next line when space runs out */
+  flex: 1 1 220px;
   min-width: 0;
   letter-spacing: -0.01em;
 }
@@ -1150,10 +1152,12 @@ pre.block {
     padding: 8px 4px;
   }
   .brand img {
-    height: 16px;
+    width: 100%;
+    height: auto;
   }
   .brand {
-    padding: 10px 8px 22px;
+    align-items: center;
+    padding: 10px 2px 22px;
   }
   .workspace {
     grid-template-columns: 220px 1fr;
@@ -1264,7 +1268,8 @@ h2.first {
   padding: 8px 10px 4px;
 }
 .menu button.danger strong {
-  color: var(--red);
+  color: var(--ink);
+  border-bottom: 2px solid var(--red);
 }
 .pane-note {
   text-transform: none;
@@ -1486,4 +1491,341 @@ textarea.tryit {
   width: auto;
   min-width: 170px;
   flex: none;
+}
+
+/* Contrast: placeholders use the muted ink (5.3:1 or better in both themes) */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* The sidebar is always Arc dark, so its focus ring is green in both themes */
+.nav :focus-visible {
+  outline: 2px solid var(--arc-green);
+  outline-offset: 1px;
+}
+
+.chart-wrap {
+  position: relative;
+  border-radius: 8px;
+}
+.chart-wrap:focus-visible {
+  outline-offset: 4px;
+}
+.chart-tip {
+  position: absolute;
+  top: 0;
+  padding: 8px 12px;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(48, 42, 50, 0.15);
+  gap: 2px;
+}
+
+/* Small layout helpers, in place of inline styles */
+.spacer {
+  flex: 1;
+}
+.flush {
+  margin: 0;
+}
+.plain {
+  font-weight: 400;
+}
+.pre-wrap {
+  white-space: pre-wrap;
+}
+.break-all {
+  word-break: break-all;
+}
+.full {
+  width: 100%;
+}
+.pad {
+  padding: 10px;
+}
+.gap-top-xs {
+  margin-top: 4px;
+}
+.gap-top-s {
+  margin-top: 8px;
+}
+.gap-top-l {
+  margin-top: 24px;
+}
+.gap-top-xl {
+  margin-top: 32px;
+}
+.gap-y {
+  margin: 10px 0;
+}
+.gap-bottom {
+  margin-bottom: 14px;
+}
+.one-col {
+  grid-template-columns: 1fr;
+}
+.field-max {
+  max-width: 420px;
+}
+.w-shortcut {
+  width: 180px;
+}
+.col-cmd {
+  width: 190px;
+}
+.col-key {
+  width: 160px;
+}
+.boxed-split {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 280px;
+}
+.tree-add {
+  margin: 2px 0 8px 28px;
+}
+.pair-code {
+  font-size: 15px;
+  padding: 6px 10px;
+}
+.modal.modal-tall {
+  height: min(640px, 90vh);
+}
+.chart .bar.on {
+  fill: var(--ink);
+}
+[hidden] {
+  display: none !important;
+}
+.guide-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+}
+.page h2[tabindex='-1']:focus {
+  outline: none;
+}
+.page h2[tabindex='-1'] {
+  scroll-margin-top: 16px;
+}
+.guide-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 6px 0 16px;
+}
+.guide-filter .input {
+  max-width: 260px;
+}
+.guide-filter .chips {
+  margin: 0;
+}
+/* Rows out of view skip layout and painting, so long lists scroll smoothly */
+.tree-body .snip-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
+}
+.folder-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.folder-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+/* The toast area sits outside the page grid, so it never adds a row under the sidebar */
+.toast-region {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+}
+
+/* Logo with the light or dark button beside it, as in Arc Assistant */
+.brand-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.theme-toggle {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-top: 4px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+}
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+  color: var(--white);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.theme-toggle:focus-visible,
+.search-btn:focus-visible {
+  outline: 2px solid var(--arc-green);
+  outline-offset: 1px;
+}
+.search-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.75);
+  font: 600 14px/1.4 var(--font);
+  cursor: pointer;
+}
+.search-btn:hover {
+  border-color: var(--arc-green);
+  color: var(--white);
+}
+.search-btn svg {
+  display: none;
+}
+.search-label {
+  flex: 1;
+  text-align: left;
+}
+.search-btn kbd,
+.palette-foot kbd {
+  font: 600 11.5px/1.3 var(--font);
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.8;
+}
+
+/* Search window */
+dialog.palette {
+  width: min(640px, calc(100vw - 32px));
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(48, 42, 50, 0.3);
+}
+dialog.palette::backdrop {
+  background: rgba(48, 42, 50, 0.45);
+}
+.palette-input {
+  width: 100%;
+  padding: 18px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: 400 17px/1.3 var(--font);
+  outline: none;
+}
+.palette-input::placeholder {
+  color: var(--muted);
+}
+.palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.palette-list li[role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.palette-list li.active {
+  background: var(--surface-alt);
+  box-shadow: inset 3px 0 0 var(--arc-green);
+}
+.palette-group {
+  padding: 10px 12px 4px;
+  color: var(--muted);
+  font: 700 11.5px/1.3 var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.palette-empty {
+  padding: 16px 12px;
+  color: var(--muted);
+}
+.p-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.p-meta {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.palette-foot {
+  display: flex;
+  gap: 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.palette-foot kbd {
+  margin-right: 3px;
+}
+@media (max-width: 860px) {
+  .brand-row {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .brand-row .brand {
+    padding-bottom: 12px;
+  }
+  .theme-toggle {
+    margin: 0 0 14px;
+  }
+  .search-btn {
+    justify-content: center;
+    padding: 8px 0;
+  }
+  .search-btn svg {
+    display: block;
+  }
+  .search-label,
+  .search-btn kbd {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
 }

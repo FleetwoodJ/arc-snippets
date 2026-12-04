@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useLibrary, useHashRoute, useToast, go } from './store.js';
 import { Icon } from './ui.jsx';
 import { DialogHost } from './dialogs.jsx';
+import { Palette } from './Palette.jsx';
 import { getPlatform } from '../platform.js';
 import { SnippetsPage } from './Snippets.jsx';
 import { AnalyticsPage } from './pages/Analytics.jsx';
@@ -48,7 +49,11 @@ function useShortcutHealth() {
   const [health, setHealth] = useState(null);
   useEffect(() => {
     if (!d?.status) return undefined;
-    const check = () => d.status().then((s) => setHealth({ ok: s.hookRunning !== false && (s.os !== 'mac' || s.accessibility) }), () => {});
+    const check = () =>
+      d.status().then(
+        (s) => setHealth({ ok: s.hookRunning !== false && (s.os !== 'mac' || s.accessibility) }),
+        () => {},
+      );
     check();
     const t = setInterval(check, 5000);
     return () => clearInterval(t);
@@ -64,6 +69,19 @@ export function App() {
   const [toastMsg, toast, hideToast] = useToast();
   const systemDark = useSystemDark();
   const health = useShortcutHealth();
+  const [searching, setSearching] = useState(false);
+
+  // Cmd+K or Ctrl+K opens Search from anywhere in the dashboard.
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     if (!lib) return;
@@ -100,14 +118,35 @@ export function App() {
   const on = lib.settings.expansionEnabled;
   const theme = lib.settings.theme;
   const dark = theme === 'dark' || (theme === 'system' && systemDark);
+  const setDark = (v) =>
+    update((l) => {
+      l.settings = { ...l.settings, theme: v ? 'dark' : 'light' };
+    });
+  const mac = getPlatform().os === 'mac';
 
   return (
     <div class="app">
       <nav class="nav" aria-label="Main">
-        <div class="brand" aria-label="Arc Snippets">
-          <img src="logos/arc-logo-light.svg" alt="Arc" />
-          <span>Snippets</span>
+        <div class="brand-row">
+          <div class="brand" aria-label="Arc Snippets">
+            <img src="logos/arc-logo-light.svg" alt="Arc" />
+            <span>Snippets</span>
+          </div>
+          <button
+            class="theme-toggle"
+            type="button"
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={() => setDark(!dark)}
+          >
+            <Icon name={dark ? 'sun' : 'moon'} />
+          </button>
         </div>
+        <button class="search-btn" type="button" aria-keyshortcuts={mac ? 'Meta+K' : 'Control+K'} onClick={() => setSearching(true)}>
+          <Icon name="search" />
+          <span class="search-label">Search</span>
+          <kbd aria-hidden="true">{mac ? '⌘ K' : 'Ctrl K'}</kbd>
+        </button>
         {NAV.map(([id, label]) => (
           <a href={'#/' + id} class={active === id ? 'active' : ''} aria-current={active === id ? 'page' : undefined}>
             <Icon name={id} />
@@ -148,17 +187,6 @@ export function App() {
               toast(v ? 'Shortcuts on' : 'Shortcuts paused');
             }}
           />
-          <NavSwitch
-            icon="moon"
-            label="Dark mode"
-            checked={dark}
-            title="Switch between light and dark. To follow your computer instead, choose Match my system in Settings."
-            onChange={(v) =>
-              update((l) => {
-                l.settings = { ...l.settings, theme: v ? 'dark' : 'light' };
-              })
-            }
-          />
         </div>
       </nav>
       <main class="main" id="main">
@@ -187,6 +215,7 @@ export function App() {
           </div>
         )}
       </div>
+      {searching && <Palette lib={lib} update={update} toast={toast} dark={dark} setDark={setDark} onClose={() => setSearching(false)} />}
       <DialogHost />
     </div>
   );
