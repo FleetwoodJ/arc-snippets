@@ -54,6 +54,8 @@ app
     ];
     const partition = 'arc-check-' + Date.now();
     const win = new BrowserWindow({ width: 1280, height: 800, show: false, webPreferences: { partition } });
+    // A hidden window on Windows does not fully update, so there it is shown (without taking focus), as in real use.
+    if (process.platform === 'win32') win.showInactive();
     const errors = [];
     win.webContents.on('console-message', (e) => {
       if (e.level === 'error') errors.push(e.message);
