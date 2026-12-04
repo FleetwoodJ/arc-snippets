@@ -7,7 +7,7 @@ import { newState, stripHtml, escapeHtml } from '../../core/render.js';
 import { getPlatform } from '../platform.js';
 import { buildEnv } from '../env.js';
 import { saveSnippet } from '../../core/library.js';
-import { freeShortcut } from '../../core/matcher.js';
+import { freeShortcut, suggestShortcuts } from '../../core/matcher.js';
 import { ask, askText } from './dialogs.jsx';
 import { Resizer, useStoredNumber } from './ui.jsx';
 import { MAX_IMAGE, CodeEditor, RichEditor, InsertMenu, MoreMenu } from './EditorFields.jsx';
@@ -171,6 +171,8 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
     fmt('insertHTML', '<table><tr><th>Heading</th><th>Heading</th></tr><tr><td>Cell</td><td>Cell</td></tr></table><br>');
 
   const conflict = conflicts.get(snippet.id);
+  // Shortcut ideas from the name, none of which clashes, while the snippet has no shortcut
+  const ideas = useMemo(() => (draft.shortcut ? [] : suggestShortcuts(lib, draft)), [draft.shortcut, draft.name, lib.snippets]);
   const suggestion = useMemo(() => (conflict ? freeShortcut(lib, draft) : ''), [conflict, draft.shortcut, lib.snippets]);
   const env = useMemo(
     () => buildEnv(lib, getPlatform(), { notify: toast }),
@@ -259,6 +261,16 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
                   Use {suggestion}
                 </button>
               )}
+            </span>
+          )}
+          {!draft.shortcut && !readOnly && ideas.length > 0 && (
+            <span class="field-note shortcut-ideas">
+              <span class="muted">Try</span>
+              {ideas.map((c) => (
+                <button type="button" class="ab-btn ghost small mono" onClick={() => set({ shortcut: c })}>
+                  {c}
+                </button>
+              ))}
             </span>
           )}
           {readOnly && (

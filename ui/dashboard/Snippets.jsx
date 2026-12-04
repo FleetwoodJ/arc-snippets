@@ -17,6 +17,7 @@ import {
 import { askText } from './dialogs.jsx';
 import { getPlatform } from '../platform.js';
 import { importFromFile } from './importer.js';
+import { FOLDER_ICONS, FolderIcon } from './folderIcons.jsx';
 
 const TRIGGERS = [
   ['start', 'Started by a word break', 'Fires when the shortcut starts a word. "/go" fires in "time to /go" but not "do/go". The default.'],
@@ -93,6 +94,22 @@ function FolderDialog({ lib, folder, update, onClose, toast }) {
         Name
         <input class="input" value={f.name} readOnly={folder.readOnly} onInput={(e) => setF({ ...f, name: e.currentTarget.value })} />
       </label>
+      <fieldset class="icon-pick" disabled={folder.readOnly}>
+        <legend>Icon</legend>
+        {Object.entries(FOLDER_ICONS).map(([id, [label]]) => (
+          <label class={'icon-choice' + ((f.icon || 'folder') === id ? ' on' : '')} title={label}>
+            <input
+              type="radio"
+              name="folder-icon"
+              class="sr-only"
+              checked={(f.icon || 'folder') === id}
+              onChange={() => setF({ ...f, icon: id })}
+              aria-label={label}
+            />
+            <FolderIcon name={id} />
+          </label>
+        ))}
+      </fieldset>
       <h3>When shortcuts fire</h3>
       {TRIGGERS.map(([v, label, help]) => (
         <label class="check">
@@ -359,7 +376,7 @@ export function SnippetsPage({ lib, update, route, toast }) {
         {s.name || 'Untitled snippet'}
         {chosen.includes(s.id) && <span class="sr-only"> (selected)</span>}
       </span>
-      <span class="sc">{s.shortcut}</span>
+      {s.shortcut && <span class="sc">{s.shortcut}</span>}
       {conflicts.has(s.id) && <span class="conflict">Shortcut clash</span>}
     </div>
   );
@@ -466,6 +483,7 @@ export function SnippetsPage({ lib, update, route, toast }) {
                       }}
                     >
                       <span class="caret" aria-hidden="true" />
+                      <FolderIcon name={f.icon} />
                       <span>{f.name}</span>
                     </button>
                     {f.subscriptionId && <span class="tag">Shared</span>}

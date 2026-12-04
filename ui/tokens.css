@@ -40,6 +40,7 @@
   --tile-rule: var(--arc-green);
   /* the open snippet and the current page: a faint green tint */
   --selected: rgba(20, 242, 175, 0.16);
+  --folder-icon: var(--arc-dark);
   color-scheme: light;
 }
 
@@ -71,6 +72,7 @@
     --tile-ink: rgba(255, 255, 255, 0.8);
     --tile-rule: transparent;
     --selected: rgba(20, 242, 175, 0.12);
+    --folder-icon: var(--arc-green);
     color-scheme: dark;
   }
 }
@@ -101,5 +103,6 @@
   --tile-ink: rgba(255, 255, 255, 0.8);
   --tile-rule: transparent;
   --selected: rgba(20, 242, 175, 0.12);
+  --folder-icon: var(--arc-green);
   color-scheme: dark;
 }

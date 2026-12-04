@@ -334,3 +334,9 @@ textarea.tryit {
   box-shadow: 0 8px 20px rgba(48, 42, 50, 0.15);
   gap: 2px;
 }
+.shortcut-ideas {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
