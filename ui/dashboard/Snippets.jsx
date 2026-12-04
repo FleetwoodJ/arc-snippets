@@ -499,12 +499,20 @@ export function SnippetsPage({ lib, update, route, toast }) {
         />
       ) : (
         <div class="main">
-          <div class="empty">
+          <div class="empty empty-editor">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 6h16M4 12h10M4 18h7" />
+                <path d="M17 15l3 3-3 3" />
+              </svg>
+            </div>
             <h2>{lib.snippets.length ? 'Pick a snippet to edit' : 'Make your first snippet'}</h2>
             <p class="muted">
-              {lib.snippets.length ? 'Or make a new one. ' : 'Text you type often, saved with a short shortcut. '}Tip: press{' '}
-              {getPlatform().os === 'mac' ? 'Cmd' : 'Ctrl'} + Shift +{' '}
-              {getPlatform().kind === 'extension' ? 'Space in the browser' : '/ in any app'} to search your snippets.
+              {lib.snippets.length ? 'Or make a new one.' : 'Text you type often, saved with a short shortcut.'}
+              <br />
+              Press <kbd>{getPlatform().os === 'mac' ? 'Cmd' : 'Ctrl'}</kbd> <kbd>Shift</kbd>{' '}
+              <kbd>{getPlatform().kind === 'extension' ? 'Space' : '/'}</kbd>{' '}
+              {getPlatform().kind === 'extension' ? 'in the browser' : 'in any app'} to search your snippets.
             </p>
             <div class="row">
               <button class="ab-btn" onClick={() => newSnippet()}>

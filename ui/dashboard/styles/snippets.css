@@ -175,7 +175,7 @@ body.resizing {
   background: var(--surface-alt);
 }
 .snip-row.active {
-  background: var(--surface-alt);
+  background: var(--selected);
   box-shadow: inset 3px 0 0 var(--arc-green);
 }
 .snip-row .nm {
@@ -443,7 +443,8 @@ textarea.input {
 .code textarea {
   margin: 0;
   padding: 18px 24px;
-  font: 13.5px/1.65 var(--mono);
+  /* the same type as everywhere else, so a message reads like a message; commands keep their underline */
+  font: 14.5px/1.7 var(--font);
   white-space: pre-wrap;
   word-wrap: break-word;
   overflow-wrap: anywhere;
@@ -513,4 +514,48 @@ textarea.input {
 }
 .rich-edit img {
   max-width: 100%;
+}
+
+/* No snippet open: the message sits in the middle, under an Arc dark tile with a green icon */
+.empty.empty-editor {
+  margin: 0 auto;
+  padding-top: 140px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 460px;
+}
+.empty-editor .row {
+  justify-content: center;
+  margin-top: 10px;
+}
+.empty-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: var(--arc-dark);
+  border: 1px solid var(--edge);
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+}
+.empty-icon svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--arc-green);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.empty-editor kbd {
+  font: 600 12px/1 var(--font);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 3px 7px;
+  margin: 0 1px;
 }

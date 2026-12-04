@@ -94,8 +94,9 @@ h2.first {
 /* Settings panels */
 .panel {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border: 1px solid var(--card-edge);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
   padding: 18px 22px;
   margin-bottom: 16px;
   max-width: 880px;

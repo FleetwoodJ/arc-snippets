@@ -28,9 +28,18 @@
   --strong-ink: var(--white);
   --switch-on: var(--arc-dark);
   --edge: transparent;
-  --tile: var(--arc-dark);
+  --tile: var(--surface);
   --arrow-stroke: var(--arc-dark);
   --radius: 10px;
+  /* Pages sit on pale blue, with white cards raised on a soft shadow */
+  --canvas: var(--pale-blue);
+  --card-edge: transparent;
+  --card-shadow: 0 1px 2px rgba(48, 42, 50, 0.05), 0 6px 18px rgba(48, 42, 50, 0.06);
+  --tile-num: var(--arc-dark);
+  --tile-ink: var(--muted);
+  --tile-rule: var(--arc-green);
+  /* the open snippet and the current page: a faint green tint */
+  --selected: rgba(20, 242, 175, 0.16);
   color-scheme: light;
 }
 
@@ -55,6 +64,13 @@
     --edge: var(--line-strong);
     --tile: var(--surface-alt);
     --arrow-stroke: transparent;
+    --canvas: var(--bg);
+    --card-edge: var(--line);
+    --card-shadow: none;
+    --tile-num: var(--arc-green);
+    --tile-ink: rgba(255, 255, 255, 0.8);
+    --tile-rule: transparent;
+    --selected: rgba(20, 242, 175, 0.12);
     color-scheme: dark;
   }
 }
@@ -78,5 +94,12 @@
   --edge: var(--line-strong);
   --tile: var(--surface-alt);
   --arrow-stroke: transparent;
+  --canvas: var(--bg);
+  --card-edge: var(--line);
+  --card-shadow: none;
+  --tile-num: var(--arc-green);
+  --tile-ink: rgba(255, 255, 255, 0.8);
+  --tile-rule: transparent;
+  --selected: rgba(20, 242, 175, 0.12);
   color-scheme: dark;
 }

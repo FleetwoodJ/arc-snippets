@@ -19,8 +19,9 @@
 }
 .set-list {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border: 1px solid var(--card-edge);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
 }
 .set-row {
   display: flex;

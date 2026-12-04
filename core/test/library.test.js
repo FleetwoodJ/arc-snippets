@@ -118,3 +118,11 @@ test('undoing a reset brings the figures back on both sides', () => {
   desk.usage = { ...kept, resetAt: 2000 }; // Undo: the old figures, marked newer than the reset
   assert.deepEqual(mergeLibraries(ext, desk).usage.daily, { '2026-12-01': { count: 5, chars: 100 } });
 });
+
+test('a fresh install has every command pack off and the theme matching the system', () => {
+  for (const lib of [emptyLibrary(), normaliseLibrary({ snippets: [], folders: [] })]) {
+    assert.deepEqual(Object.values(lib.settings.packs), Object.values(lib.settings.packs).map(() => false));
+    assert.ok(Object.keys(lib.settings.packs).length >= 4);
+    assert.equal(lib.settings.theme, 'system');
+  }
+});

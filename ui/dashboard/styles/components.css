@@ -15,8 +15,9 @@
 }
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border: 1px solid var(--card-edge);
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
@@ -25,6 +26,13 @@
 .card.pale {
   background: var(--surface-alt);
   border-color: transparent;
+  box-shadow: none;
+}
+/* On the pale blue page a pale card would vanish, so it is drawn as a white card there */
+.main:has(> .page) .card.pale {
+  background: var(--surface);
+  border-color: var(--card-edge);
+  box-shadow: var(--card-shadow);
 }
 .card h3 {
   margin: 0;
@@ -45,23 +53,25 @@
   color: var(--muted);
 }
 .tile {
-  /* Arc dark in light mode, a raised surface in dark mode, so the tiles look solid in both */
+  /* A white card with a green rule on top in light mode; a raised surface with green figures in dark mode */
   background: var(--tile);
-  color: var(--white);
-  border-radius: var(--radius);
+  color: var(--ink);
+  border-radius: 14px;
   padding: 18px 20px;
-  /* transparent, so it shows only under Windows High Contrast */
-  border: 1px solid transparent;
+  /* transparent in dark mode, so it shows only under Windows High Contrast */
+  border: 1px solid var(--card-edge);
+  border-top: 3px solid var(--tile-rule);
+  box-shadow: var(--card-shadow);
 }
 .tile .v {
   font: 900 30px/1.1 var(--font);
-  color: var(--arc-green);
+  color: var(--tile-num);
   letter-spacing: -0.02em;
 }
 .tile .l {
   font-size: 12.5px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--tile-ink);
   margin-top: 6px;
 }
 table.tbl {
@@ -221,6 +231,7 @@ pre.block {
 }
 .chart .bar {
   fill: var(--arc-green);
+  rx: 3px;
 }
 .chart .bar:hover {
   fill: var(--strong);
