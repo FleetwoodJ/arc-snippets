@@ -11,6 +11,8 @@ Arc Snippets uses libuiohook through uiohook-napi, which compiles it into the fi
 
 → **uiohook-napi 1.5.5.** Copyright (c) 2020 Alexander Drozdov. MIT licence.
 
+→ **Koffi 3.4**, in the Windows app only, used to ask Windows which window is in front. Copyright (C) 2026 Niels Martignène. MIT licence. It includes node-addon-api, Copyright (c) 2017 Node.js API collaborators, and node-api-headers, Copyright (c) 2021 Node.js, both MIT licence.
+
 → **Anthropic TypeScript SDK 1.16**, used only for the optional AI drafting. Copyright Anthropic, PBC. Apache License 2.0 (`licenses/Apache-2.0.txt`).
 
 → **OpenTelemetry API 1.10**, included with the Anthropic SDK. Copyright The OpenTelemetry Authors. Apache License 2.0 (`licenses/Apache-2.0.txt`).

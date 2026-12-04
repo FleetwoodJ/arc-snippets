@@ -57,7 +57,11 @@ async function buildDesktop() {
 
   const d = out('desktop');
   rmSync(d, { recursive: true, force: true });
-  const node = { ...common, minify: false, platform: 'node', format: 'cjs', target: ['node22'], external: ['electron', 'uiohook-napi'] };
+  // koffi (Windows calls) is bundled from its CommonJS entry; its ESM entry relies on import.meta, which a
+  // CommonJS bundle does not have. Its native file is not bundled: the Windows installers ship it in
+  // resources/koffi, where koffi looks for it (see scripts/fetch-koffi.mjs).
+  const koffiCjs = { name: 'koffi-cjs', setup(b) { b.onResolve({ filter: /^koffi$/ }, () => ({ path: src('node_modules/koffi/index.cjs') })); } };
+  const node = { ...common, minify: false, platform: 'node', format: 'cjs', target: ['node22'], external: ['electron', 'uiohook-napi', '@koromix/*'], plugins: [koffiCjs] };
   await build({ ...node, entryPoints: [src('desktop/main.js')], outfile: join(d, 'main.cjs') });
   await build({ ...node, entryPoints: [src('desktop/preload.js')], outfile: join(d, 'preload.cjs') });
 }
