@@ -646,6 +646,7 @@ export function evaluate(node, scope, ctx) {
     case 'comp': {
       const src = evaluate(node.src, scope, ctx);
       const keyedOut = !!node.item.key;
+      /** @type {any} a Map for {k: v for ...}, otherwise a list */
       const out = keyedOut ? new Map() : [];
       for (const [vals] of iterate(src, node.vars.length)) {
         const s = scope.child();

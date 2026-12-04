@@ -1,6 +1,6 @@
 // Types a snippet into the app in front: deletes the shortcut, pastes the text through the clipboard
 // (keeps formatting, fast, works with every keyboard layout), places the cursor, and runs {key} and {wait}.
-import { clipboard } from 'electron';
+import { clipboard, ClipboardItem } from 'electron';
 import { uIOhook } from 'uiohook-napi';
 import { K, parseCombo } from './keymap.js';
 
@@ -12,23 +12,40 @@ function tap(key, modifiers = [], times = 1) {
   for (let i = 0; i < times; i++) uIOhook.keyTap(key, modifiers);
 }
 
-function saveClipboard() {
-  const formats = clipboard.availableFormats();
-  return {
-    text: clipboard.readText(),
-    html: formats.some((f) => f.includes('html')) ? clipboard.readHTML() : '',
-    image: formats.some((f) => f.startsWith('image/')) ? clipboard.readImage() : null,
-  };
+// Electron 45 has an asynchronous clipboard, modelled on the web's: read() gives items whose content is
+// fetched on demand, so each one is read in full now, before the snippet replaces it.
+export async function saveClipboard() {
+  try {
+    const kept = [];
+    for (const item of await clipboard.read()) {
+      const parts = {};
+      for (const type of item.types) {
+        try {
+          const data = await item.getType(type);
+          // the platform adds a charset line to HTML on every read; drop it so it does not build up
+          parts[type] = type === 'text/html' && data instanceof Blob ? (await data.text()).replace(/^(<meta charset=[^>]*>)+/i, '') : data;
+        } catch {
+          // a format the platform lists but cannot hand over is left out
+        }
+      }
+      if (Object.keys(parts).length) kept.push(new ClipboardItem(parts));
+    }
+    return kept;
+  } catch {
+    return null;
+  }
 }
-function restoreClipboard(saved) {
+export async function restoreClipboard(saved) {
   if (!saved) return;
-  const data = {};
-  if (saved.text) data.text = saved.text;
-  if (saved.html) data.html = saved.html;
-  if (saved.image && !saved.image.isEmpty()) data.image = saved.image;
-  if (Object.keys(data).length) clipboard.write(data);
-  else clipboard.clear();
+  try {
+    if (saved.length) await clipboard.write(saved);
+    else clipboard.clear();
+  } catch {
+    // nothing else to do: the snippet's text stays on the clipboard
+  }
 }
+export const writeSnippet = (text, html) =>
+  clipboard.write([new ClipboardItem(html ? { 'text/plain': text, 'text/html': html } : { 'text/plain': text })]);
 
 export async function deleteChars(n) {
   if (n > 0) {
@@ -40,6 +57,8 @@ export async function deleteChars(n) {
 /**
  * steps: from core buildInsertion. opts: { restoreClipboard, notify(msg) }.
  * Returns the number of characters inserted.
+ * @param {any[]} steps
+ * @param {{ restoreClipboard?: boolean, notify?: (message: string) => void, checkUrl?: (url: string) => void }} [options]
  */
 export async function runSteps(
   steps,
@@ -51,15 +70,13 @@ export async function runSteps(
     },
   } = {},
 ) {
-  const saved = restore ? saveClipboard() : null;
+  const saved = restore ? await saveClipboard() : null;
   let chars = 0;
   let pasted = false;
   for (const step of steps) {
     if (step.type === 'insert') {
       if (!step.text && !step.html) continue;
-      const data = { text: step.text };
-      if (step.html) data.html = step.html;
-      clipboard.write(data);
+      await writeSnippet(step.text, step.html);
       await sleep(25);
       tap(K.V, [PASTE_MOD]);
       pasted = true;

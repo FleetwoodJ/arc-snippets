@@ -276,6 +276,7 @@ export function decodeEntities(s) {
 export function parseTemplate(src, opts = {}) {
   const toks = lex(String(src ?? ''), opts);
   const root = { k: 'root', body: [] };
+  /** @type {{ node: any, target: any[] }[]} */
   const stack = [{ node: root, target: root.body }];
   const top = () => stack[stack.length - 1];
 

@@ -91,6 +91,28 @@ export function findConflicts(library) {
   return out;
 }
 
+/** A shortcut close to `wanted` that clashes with no other snippet, or '' if none of the few tried is free. */
+export function freeShortcut(library, snippet, wanted = snippet.shortcut) {
+  const folders = new Map((library.folders || []).map((f) => [f.id, f]));
+  const mode = (s) => folders.get(s.folderId)?.trigger || 'start';
+  const others = (library.snippets || []).filter((s) => s.id !== snippet.id && s.shortcut);
+  const free = (c) => {
+    const lc = c.toLowerCase();
+    return others.every((s) => {
+      const ls = s.shortcut.toLowerCase();
+      if (ls === lc) return false;
+      if (mode(s) === 'both' || mode(snippet) === 'both') return true;
+      return !ls.startsWith(lc) && !lc.startsWith(ls);
+    });
+  };
+  const base = String(wanted || '');
+  if (!base) return '';
+  const tries = [];
+  for (let d = 2; d <= 9; d++) tries.push(base + d);
+  if (base.length > 2) for (let d = 2; d <= 9; d++) tries.push(base.slice(0, -1) + d);
+  return tries.find(free) || '';
+}
+
 // Snippet search for the assistant palette.
 export function searchSnippets(library, query, limit = 50) {
   const q = query.trim().toLowerCase();

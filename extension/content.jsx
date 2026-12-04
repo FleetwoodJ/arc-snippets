@@ -75,6 +75,7 @@ function main() {
   }
   const isField = (el) => el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
 
+  /** @returns {any} the focused element, looking inside shadow roots */
   function deepActive() {
     let a = document.activeElement;
     while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
@@ -186,10 +187,16 @@ function main() {
     pagedown: ['PageDown', 34],
   };
 
+  /** @returns {HTMLElement[]} */
   function focusables() {
-    return [
-      ...document.querySelectorAll('input, textarea, select, button, a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])'),
-    ].filter((e) => !e.disabled && e.tabIndex >= 0 && e.offsetParent !== null);
+    return /** @type {HTMLElement[]} */ (
+      [
+        ...document.querySelectorAll('input, textarea, select, button, a[href], [contenteditable="true"], [tabindex]:not([tabindex="-1"])'),
+      ].filter((el) => {
+        const e = /** @type {HTMLInputElement} */ (el);
+        return !e.disabled && e.tabIndex >= 0 && e.offsetParent !== null;
+      })
+    );
   }
 
   async function pressKey(combo) {

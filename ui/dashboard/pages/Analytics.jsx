@@ -4,12 +4,11 @@ import { H1 } from '../ui.jsx';
 import { usageSummary } from '../../../core/library.js';
 import { getPlatform } from '../../platform.js';
 import { fmtMoney, fmtInt } from './common.jsx';
-import { ask } from '../dialogs.jsx';
 
 function BarChart({ series, label }) {
   const [hover, setHover] = useState(null);
   // draw at the real width, so labels are never stretched
-  const box = useRef();
+  const box = useRef(null);
   const [W, setW] = useState(720);
   useEffect(() => {
     if (!box.current) return undefined;
@@ -94,7 +93,7 @@ function BarChart({ series, label }) {
   );
 }
 
-export function AnalyticsPage({ lib, update }) {
+export function AnalyticsPage({ lib, update, toast }) {
   const [days, setDays] = useState(30);
   const [asTable, setAsTable] = useState(false);
   const s = useMemo(() => usageSummary(lib, days), [lib.usage, days, lib.settings]);
@@ -211,17 +210,22 @@ export function AnalyticsPage({ lib, update }) {
         </button>
         <button
           class="ab-btn ghost small"
-          onClick={async () => {
-            const ok = await ask({
-              title: 'Clear usage statistics?',
-              message: 'Every count on this page goes back to zero. Your snippets are not changed. This cannot be undone.',
-              confirmLabel: 'Clear statistics',
-              danger: true,
+          onClick={() => {
+            // No "are you sure": the toast offers Undo instead.
+            const kept = JSON.parse(JSON.stringify(lib.usage));
+            update((l) => {
+              l.usage = { daily: {}, perSnippet: {} };
             });
-            if (ok)
-              update((l) => {
-                l.usage = { daily: {}, perSnippet: {} };
-              });
+            toast({
+              text: 'Statistics cleared',
+              action: {
+                label: 'Undo',
+                run: () =>
+                  update((l) => {
+                    l.usage = kept;
+                  }),
+              },
+            });
           }}
         >
           Clear statistics

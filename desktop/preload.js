@@ -18,6 +18,11 @@ contextBridge.exposeInMainWorld('arcPlatform', {
   load: () => ipcRenderer.invoke('lib:load'),
   save: (lib) => ipcRenderer.invoke('lib:save', lib),
   onChange: (cb) => listen('lib:changed', cb),
+  // Why saving is failing ('' when it works), now and whenever that changes.
+  onSaveStatus: (cb) => {
+    ipcRenderer.invoke('lib:save-status').then(cb, () => {});
+    return listen('lib:save-status', cb);
+  },
   readClipboard: () => ipcRenderer.invoke('clipboard:read'),
   fetchUrl: (req) => ipcRenderer.invoke('net:fetch', req),
   aiComplete: ({ system, prompt }) => ipcRenderer.invoke('ai:complete', { system, prompt }),
@@ -27,6 +32,7 @@ contextBridge.exposeInMainWorld('arcPlatform', {
   saveFile: (name, text) => ipcRenderer.invoke('file:save', { name, text }),
   openFile: (accept) => ipcRenderer.invoke('file:open', accept),
   syncShared: () => ipcRenderer.invoke('shared:sync'),
+  diagnostics: () => ipcRenderer.invoke('app:diagnostics'),
   desktop: {
     status: () => ipcRenderer.invoke('desktop:status'),
     requestAccessibility: () => ipcRenderer.invoke('desktop:requestAccessibility'),

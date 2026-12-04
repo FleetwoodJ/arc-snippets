@@ -6,6 +6,7 @@ import { uid, saveSnippet } from '../../core/library.js';
 import { go } from './store.js';
 import { getPlatform } from '../platform.js';
 import { importFromFile } from './importer.js';
+import { COMMANDS } from '../commandDefs.js';
 
 function pages(kind) {
   return [
@@ -28,6 +29,35 @@ function pages(kind) {
   ];
 }
 
+// Individual settings, so typing "typing speed" or "backup" goes straight to the right tab.
+// [label, page, extra words people may type, where it exists]
+const SETTINGS = [
+  ['Expand shortcuts', 'settings/general', 'pause on off'],
+  ['Date and number language', 'settings/general', 'locale region format'],
+  ['Appearance', 'settings/general', 'theme dark light system'],
+  ['Typing speed', 'settings/general', 'characters minute time saved'],
+  ['Value of an hour', 'settings/general', 'money rate'],
+  ['Currency', 'settings/general', 'money'],
+  ['Notifications', 'settings/general', 'alerts', 'apps'],
+  ['Updates', 'settings/app', 'version check', 'desktop'],
+  ['Search snippets hotkey', 'settings/app', 'keyboard shortcut', 'desktop'],
+  ['Keyboard layout', 'settings/app', 'uk us', 'desktop'],
+  ['Start when I sign in', 'settings/app', 'login startup launch', 'desktop'],
+  ['Put my clipboard back after inserting', 'settings/app', 'clipboard', 'desktop'],
+  ['Apps where shortcuts are off', 'settings/app', 'exclude ignore', 'desktop'],
+  ['Connect to the desktop app', 'settings/app', 'pair extension', 'extension'],
+  ['Your details', 'settings/profile', 'name email user'],
+  ['Custom properties', 'settings/profile', 'job title phone team'],
+  ['Command packs', 'settings/packs', 'gmail linkedin'],
+  ['AI drafting', 'settings/ai', 'claude key', 'desktop'],
+  ['Web addresses snippets can use', 'settings/ai', 'hosts urls allowed'],
+  ['Backups', 'settings/data', 'export restore save'],
+  ['Automatic copies', 'settings/data', 'put back daily copy'],
+  ['Start again', 'settings/data', 'reset delete everything'],
+  ['Copy diagnostics', 'settings/general', 'support problem report bug version'],
+];
+const settingAvailable = (where, kind) => !where || where === kind || (where === 'apps' && kind !== 'web');
+
 export function Palette({ lib, update, toast, dark, setDark, onClose }) {
   const ref = useRef(null);
   const input = useRef(null);
@@ -42,16 +72,40 @@ export function Palette({ lib, update, toast, dark, setDark, onClose }) {
     return () => d.open && d.close();
   }, []);
 
+  /** @type {{ group: string, label: string, meta?: string, run: () => void }[]} */
   const items = useMemo(() => {
     const term = q.trim().toLowerCase();
     const folders = new Map(lib.folders.map((f) => [f.id, f.name]));
+    const asItem = (group) => (s) => ({
+      group,
+      label: s.name || 'Untitled snippet',
+      meta: [s.shortcut, folders.get(s.folderId)].filter(Boolean).join(' · '),
+      run: () => go('snippets', s.folderId, s.id),
+    });
     const found = term
-      ? searchSnippets(lib, q, 8).map(({ snippet: s }) => ({
-          group: 'Snippets',
-          label: s.name || 'Untitled snippet',
-          meta: [s.shortcut, folders.get(s.folderId)].filter(Boolean).join(' · '),
-          run: () => go('snippets', s.folderId, s.id),
-        }))
+      ? searchSnippets(lib, q, 8).map(({ snippet: s }) => asItem('Snippets')(s))
+      : [...lib.snippets]
+          .sort((a, b) => (b.updated || 0) - (a.updated || 0))
+          .slice(0, 5)
+          .map(asItem('Recently changed'));
+    const settings = term
+      ? SETTINGS.filter(([label, , words, where]) => settingAvailable(where, kind) && `${label} ${words}`.toLowerCase().includes(term))
+          .slice(0, 6)
+          .map(([label, path]) => ({ group: 'Settings', label, run: () => (location.hash = '#/' + path) }))
+      : [];
+    const commands = term
+      ? COMMANDS.filter((c) => [c.label, c.id, c.desc].some((t) => (t || '').toLowerCase().includes(term)))
+          .slice(0, 5)
+          .map((c) => ({
+            group: 'Commands',
+            label: c.label,
+            meta: c.id === '=' ? '{=...}' : `{${c.id}}`,
+            run: () => {
+              // The Guide picks this up and filters its commands table to it.
+              sessionStorage.setItem('arc-guide-query', c.label);
+              location.hash = '#/help/guide';
+            },
+          }))
       : [];
     const on = lib.settings.expansionEnabled;
     const actions = [
@@ -87,7 +141,7 @@ export function Palette({ lib, update, toast, dark, setDark, onClose }) {
     const goTo = pages(kind)
       .filter(([label]) => !term || label.toLowerCase().includes(term))
       .map(([label, path]) => ({ group: 'Go to', label, run: () => (location.hash = '#/' + path) }));
-    return term ? [...found, ...goTo, ...actions] : [...actions, ...goTo];
+    return term ? [...found, ...settings, ...goTo, ...commands, ...actions] : [...found, ...actions, ...goTo];
   }, [q, lib, dark]);
 
   useEffect(() => setActive(0), [q]);

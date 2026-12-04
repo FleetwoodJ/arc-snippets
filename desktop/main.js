@@ -41,16 +41,22 @@ import { draftWithClaude } from '../shared/ai-client.js';
 import { makeCharMap, LETTER_CODES, MODIFIER_CODES, RESET_CODES, K } from './keymap.js';
 import { foregroundApp, focusApp, isBrowser, isExcluded, windowTitle, isGoogleCanvasEditor, warmUp, shutdown } from './foreground.js';
 import { runSteps, deleteChars } from './inserter.js';
+import { runStartCheck } from './startcheck.js';
 import { readJson, writeJson, writeFileAtomic, newToken } from './storage.js';
 import { startSyncServer } from './syncserver.js';
 import { checkForUpdates, installUpdate, openReleasePage, updateState, onUpdateChange, startUpdateChecks } from './updater.js';
 
 const isMac = process.platform === 'darwin';
 const OS = isMac ? 'mac' : process.platform === 'win32' ? 'win' : 'linux';
+// The last few problems, for "Copy diagnostics" in Settings. Kept in memory only.
+const problems = [];
 const UI = join(__dirname, '..', 'ui');
 const ICONS = join(UI, 'icons');
 const PRELOAD = join(__dirname, 'preload.cjs');
 
+// The start-up check runs on a throwaway data folder, so it never sees or changes a real library.
+// ARC_START_CHECK holds that folder's path.
+if (process.env.ARC_START_CHECK) app.setPath('userData', process.env.ARC_START_CHECK);
 if (!app.requestSingleInstanceLock()) app.quit();
 if (process.platform === 'win32') app.setAppUserModelId('uk.co.arcsystems.arcsnippets');
 
@@ -91,15 +97,32 @@ function loadLib() {
 }
 
 let saveTimer = null;
+let saveError = ''; // why the last save failed, or '' when saving works
 function saveLib() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    let err = '';
     try {
       writeJson('library.json', lib);
     } catch (e) {
       console.error('save failed', e);
+      err = saveFailureText(e);
     }
+    if (err === saveError) return;
+    // Tell open windows straight away, and the person once, so changes are never lost silently.
+    if (err && !saveError) notify(`Your changes are not being saved. ${err}`, 'problem');
+    saveError = err;
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('lib:save-status', saveError);
   }, 150);
+}
+
+function saveFailureText(e) {
+  if (e?.code === 'ENOSPC') return 'The disk is full.';
+  if (e?.code === 'EACCES' || e?.code === 'EPERM')
+    return process.platform === 'win32'
+      ? 'Windows is blocking the file. Check Controlled folder access or your antivirus.'
+      : 'The app is not allowed to write its file.';
+  return 'The file could not be written.';
 }
 
 /* ---------------- AI key, encrypted with the system keychain (macOS) or DPAPI (Windows) ---------------- */
@@ -291,7 +314,7 @@ async function onMatch(m) {
 
   busy = true;
   try {
-    const clip = clipboard.readText();
+    const clip = await clipboard.readText().catch(() => '');
     const env = renderEnv(clip);
     let result;
     try {
@@ -345,7 +368,7 @@ async function openAssistant() {
   }
   const front = await foregroundApp();
   popupContext = { mode: 'assistant', app: front, delimiter: '' };
-  await showPopup({ mode: 'assistant', clipboard: clipboard.readText() }, [640, 440]);
+  await showPopup({ mode: 'assistant', clipboard: await clipboard.readText().catch(() => '') }, [640, 440]);
 }
 
 async function insertFromPopup(steps, meta) {
@@ -492,7 +515,7 @@ function updateTray() {
               label: `${broken.length === 1 ? broken[0].name : 'Shared libraries'}: problem. Open Sharing`,
               click: () => showDashboard('sharing'),
             },
-            { type: 'separator' },
+            { type: /** @type {const} */ ('separator') },
           ]
         : []),
       { label: 'Open Arc Snippets', click: () => showDashboard() },
@@ -544,12 +567,17 @@ function requestAccessibility() {
 // kind: 'problem' for things that went wrong or need the person, 'info' for news such as shared changes.
 // Settings, General, Notifications decides which show.
 function notify(message, kind = 'problem') {
+  if (message && kind === 'problem') {
+    problems.push({ at: Date.now(), message: String(message).slice(0, 300) });
+    if (problems.length > 10) problems.shift();
+  }
   if (!message || !notifyAllowed(lib?.settings, kind)) return;
   if (Notification.isSupported()) new Notification({ title: PRODUCT_NAME, body: String(message), silent: true }).show();
 }
 
 /* ---------------- network ---------------- */
 // Electron's net.fetch would send the dashboard's cookies; Node's fetch sends none.
+/** @param {{ url: string, method?: string, headers?: Record<string, string>, body?: any }} request */
 async function fetchUrl({ url, method = 'GET', headers = {}, body }) {
   if (!/^https?:\/\//i.test(url)) throw new Error('Only http and https addresses can be loaded');
   const res = await fetch(url, { method, headers, body: method === 'GET' || method === 'HEAD' ? undefined : body, redirect: 'follow' });
@@ -752,6 +780,7 @@ function registerIpc() {
       return fn(e, ...args);
     };
   ipcMain.handle('lib:load', () => lib);
+  ipcMain.handle('lib:save-status', () => saveError);
   ipcMain.handle('lib:save', (e, next) => {
     setLib(next, { from: e.sender });
     return true;
@@ -807,7 +836,18 @@ function registerIpc() {
     return { token: pairing.token, connected: false };
   });
   ipcMain.handle('shared:sync', () => syncAllShared());
-  ipcMain.handle('app:info', () => ({ os: OS, version: app.getVersion() }));
+  ipcMain.handle('app:diagnostics', () => ({
+    os: OS,
+    osVersion: process.getSystemVersion(),
+    arch: process.arch,
+    electron: process.versions.electron,
+    accessibility: OS === 'mac' ? accessibilityOk() : null,
+    hookRunning,
+    extensionConnected: extensionConnected(),
+    saveError,
+    update: updateState(),
+    problems,
+  }));
   ipcMain.handle('updates:status', () => updateState());
   ipcMain.handle('updates:check', () => checkForUpdates());
   ipcMain.handle('updates:install', () => installUpdate());
@@ -845,7 +885,8 @@ function registerIpc() {
 /* ---------------- start ---------------- */
 app.on('second-instance', () => showDashboard());
 app.on('activate', () => showDashboard());
-app.on('window-all-closed', (e) => e.preventDefault());
+// Listening is enough to keep the app running in the tray when every window is closed.
+app.on('window-all-closed', () => {});
 app.on('before-quit', () => {
   app.isQuitting = true;
 });
@@ -914,6 +955,8 @@ app.whenReady().then(() => {
   else if (isMac) app.dock?.hide();
   if (isMac && !accessibilityOk() && hidden)
     notify('Allow Arc Snippets under Privacy and Security, Accessibility, so your shortcuts work.');
+  if (process.env.ARC_START_CHECK)
+    runStartCheck({ showDashboard, getDashboard: () => dashboard, hookRunning: () => hookRunning, foregroundApp });
 });
 
 // Settings that belong to this computer stay as they are when the extension sends its copy.

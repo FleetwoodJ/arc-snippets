@@ -1,5 +1,5 @@
 // Help: Get started, the Guide to every command, and Get the apps.
-import { useState } from 'preact/hooks';
+import { useState, useEffect } from 'preact/hooks';
 import { H1 } from '../ui.jsx';
 import { COMMANDS, COMMAND_GROUPS, FORMULA_FUNCTIONS } from '../../commandDefs.js';
 import { PRODUCT_NAME } from '../../../core/library.js';
@@ -40,7 +40,8 @@ const GUIDE_SECTIONS = [
 function jump(id) {
   const h = document.getElementById('guide-' + id);
   if (!h) return;
-  h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  h.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
   h.focus({ preventScroll: true });
 }
 
@@ -52,7 +53,15 @@ const Section = ({ id, children }) => (
 
 function Guide() {
   const [group, setGroup] = useState('all');
-  const [query, setQuery] = useState('');
+  // Search can open the Guide on one command.
+  const [query, setQuery] = useState(() => {
+    const q = sessionStorage.getItem('arc-guide-query') || '';
+    sessionStorage.removeItem('arc-guide-query');
+    return q;
+  });
+  useEffect(() => {
+    if (query) setTimeout(() => jump('commands'), 50);
+  }, []);
   const q = query.trim().toLowerCase();
   const list = COMMANDS.filter((c) => group === 'all' || c.group === group).filter(
     (c) => !q || [c.label, c.id, c.desc].some((t) => (t || '').toLowerCase().includes(q)),

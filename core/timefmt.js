@@ -24,7 +24,7 @@ function names(locale, opts, date) {
 
 function dayOfYear(d) {
   const start = new Date(d.getFullYear(), 0, 1);
-  return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - start) / 864e5) + 1;
+  return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - start.getTime()) / 864e5) + 1;
 }
 
 function isoWeek(d) {
@@ -32,7 +32,7 @@ function isoWeek(d) {
   const day = t.getUTCDay() || 7;
   t.setUTCDate(t.getUTCDate() + 4 - day);
   const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+  return Math.ceil(((t.getTime() - y0.getTime()) / 864e5 + 1) / 7);
 }
 
 function localeWeekStartsMonday(locale) {
@@ -526,7 +526,7 @@ export function dateDiff(a, b, unit) {
     case 'W':
       return Math.trunc(ms / 6048e5);
     case 'D':
-      return Math.round((startOf(b, 'D') - startOf(a, 'D')) / 864e5);
+      return Math.round((+startOf(b, 'D') - +startOf(a, 'D')) / 864e5);
     case 'h':
       return Math.trunc(ms / 36e5);
     case 'm':

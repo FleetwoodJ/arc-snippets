@@ -254,12 +254,6 @@ ul.arrows li::before {
   background: var(--arc-dark);
   transform: translateX(12px);
 }
-@media (prefers-reduced-motion: reduce) {
-  .nav-switch-track,
-  .nav-switch-track::after {
-    transition: none;
-  }
-}
 .nav .badge {
   margin-left: auto;
   background: var(--arc-green);
@@ -1551,6 +1545,12 @@ textarea.tryit {
 .gap-top-l {
   margin-top: 24px;
 }
+.settings-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
 .gap-top-xl {
   margin-top: 32px;
 }
@@ -1827,5 +1827,102 @@ dialog.palette::backdrop {
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
+  }
+}
+/* Shown over the page while saving fails, until a save works again */
+.notice.save-alert {
+  position: fixed;
+  top: 12px;
+  left: calc(220px + 24px);
+  right: 24px;
+  z-index: 40;
+  max-width: none;
+  margin: 0;
+  box-shadow: 0 8px 24px rgba(48, 42, 50, 0.18);
+}
+@media (max-width: 860px) {
+  .notice.save-alert {
+    left: calc(64px + 12px);
+    right: 12px;
+  }
+}
+
+/* Windows High Contrast: selected items and switches keep a visible state without colour fills */
+@media (forced-colors: active) {
+  .nav-switch-track {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+  .nav-switch-track::after {
+    top: 1px;
+    left: 1px;
+    background: CanvasText;
+  }
+  .nav-switch[aria-checked='true'] .nav-switch-track {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .nav-switch[aria-checked='true'] .nav-switch-track::after {
+    background: HighlightText;
+  }
+  .nav a.active,
+  .snip-row.active,
+  .palette-list li.active,
+  .chip-btn.on {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .subtabs a {
+    border-bottom-color: Canvas;
+  }
+  .subtabs a.active,
+  .subtabs a[aria-current='page'] {
+    border-bottom-color: Highlight;
+  }
+  .chart .bar {
+    fill: CanvasText;
+  }
+  .chart .bar.on {
+    fill: Highlight;
+  }
+  .nav .badge,
+  .nav-alert-dot {
+    border: 1px solid CanvasText;
+  }
+}
+/* A white High Contrast theme turns the sidebar white, so the white logo turns black */
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  .brand img {
+    filter: brightness(0);
+  }
+}
+
+/* Several snippets selected: a tick beside each, and a bar of what can be done with them */
+.snip-row.picked {
+  background: var(--surface-alt);
+}
+.snip-row.picked .nm::before {
+  content: '✓ ';
+  font-weight: 700;
+}
+.select-bar {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.select-bar .select {
+  width: auto;
+  max-width: 140px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.folder-row.drop {
+  outline: 2px dashed var(--arc-green);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .folder-row.drop {
+    outline-color: Highlight;
   }
 }

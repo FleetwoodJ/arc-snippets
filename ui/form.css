@@ -499,3 +499,37 @@ select.ab-field {
   color: var(--muted);
   opacity: 1;
 }
+
+/* Reduce motion: when the computer asks for less movement, nothing slides, spins or scrolls smoothly */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Windows High Contrast and other forced colours: backgrounds are replaced, so switches get an outline
+   and the system highlight colour for "on". */
+@media (forced-colors: active) {
+  .ab-switch {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+  .ab-switch::after {
+    top: 1px;
+    left: 1px;
+    background: CanvasText;
+  }
+  .ab-toggle.on .ab-switch {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .ab-toggle.on .ab-switch::after {
+    background: HighlightText;
+  }
+}

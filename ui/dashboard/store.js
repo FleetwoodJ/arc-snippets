@@ -6,6 +6,7 @@ import { normaliseLibrary } from '../../core/library.js';
 // (the desktop popup recording usage, shared libraries, the extension syncing).
 export function useLibrary() {
   const [lib, setLib] = useState(null);
+  const [saveError, setSaveError] = useState('');
   const libRef = useRef(null);
   const timer = useRef(null);
   const dirty = useRef(false);
@@ -17,6 +18,7 @@ export function useLibrary() {
       libRef.current = l;
       setLib({ ...l });
     });
+    const offStatus = platform.onSaveStatus?.(setSaveError);
     off = platform.onChange((incoming) => {
       if (dirty.current) return; // our own pending save wins; the host merges
       const l = normaliseLibrary(incoming);
@@ -25,13 +27,14 @@ export function useLibrary() {
     });
     const flush = () => {
       if (dirty.current && libRef.current) {
-        platform.save(libRef.current);
+        save(libRef.current);
         dirty.current = false;
       }
     };
     window.addEventListener('beforeunload', flush);
     return () => {
       off && off();
+      offStatus && offStatus();
       window.removeEventListener('beforeunload', flush);
     };
   }, []);
@@ -44,15 +47,23 @@ export function useLibrary() {
     setLib({ ...l });
     dirty.current = true;
     clearTimeout(timer.current);
-    const save = () => {
-      platform.save(libRef.current);
+    const later = () => {
+      save(libRef.current);
       dirty.current = false;
     };
-    if (immediate) save();
-    else timer.current = setTimeout(save, 400);
+    if (immediate) later();
+    else timer.current = setTimeout(later, 400);
   }, []);
 
-  return [lib, update];
+  // A failed save is shown until a later one works. The desktop app reports its own file errors.
+  function save(l) {
+    Promise.resolve(platform.save(l)).then(
+      () => platform.onSaveStatus || setSaveError(''),
+      (e) => setSaveError((e && e.message) || 'Something stopped the save.'),
+    );
+  }
+
+  return [lib, update, saveError];
 }
 
 export function useHashRoute() {
@@ -77,7 +88,7 @@ export const go = (...parts) => {
 
 export function useToast() {
   const [msg, setMsg] = useState(null);
-  const t = useRef();
+  const t = useRef(null);
   // toast('Saved') or toast({ text: 'Snippet deleted', action: { label: 'Undo', run } })
   const show = useCallback((m) => {
     const next = typeof m === 'string' ? { text: m } : m;

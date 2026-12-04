@@ -30,15 +30,22 @@ export const DEFAULT_SETTINGS = {
   allowedHosts: [], // web hosts that {urlload} and {urlsend} may contact, approved by the user
   notifications: 'all', // 'all', 'problems' (only things that went wrong or need you) or 'off'
   checkUpdates: true, // desktop: look for new versions on the public releases page
+  settingsVersion: 2, // raised when a stored setting needs a one-off change on update
 };
 
+/**
+ * @typedef {{ id: string, name: string, order?: number, trigger?: string, caseSensitive?: boolean, disabled?: boolean,
+ *   created?: number, updated?: number, readOnly?: boolean, subscriptionId?: string }} Folder
+ */
 export function emptyLibrary() {
   const now = Date.now();
   const folderId = uid('f_');
   return {
     version: LIBRARY_VERSION,
     updatedAt: now,
-    folders: [{ id: folderId, name: 'My snippets', trigger: 'start', caseSensitive: false, disabled: false, order: 0, created: now }],
+    folders: /** @type {Folder[]} */ ([
+      { id: folderId, name: 'My snippets', trigger: 'start', caseSensitive: false, disabled: false, order: 0, created: now },
+    ]),
     snippets: [],
     settings: structuredClone(DEFAULT_SETTINGS),
     profile: { name: '', email: '', props: {} },
@@ -71,6 +78,10 @@ export function normaliseLibrary(lib) {
   if (!['all', 'problems', 'off'].includes(out.settings.notifications)) out.settings.notifications = 'all';
   if (lib.settings?.notifyOnSharedChanges === false && !lib.settings?.notifications) out.settings.notifications = 'problems';
   delete out.settings.notifyOnSharedChanges;
+  if (!['system', 'light', 'dark'].includes(out.settings.theme)) out.settings.theme = 'system';
+  // 1.2.7: follow the computer's light or dark setting again, once, for libraries saved before it.
+  if (!(lib.settings?.settingsVersion >= 2)) out.settings.theme = 'system';
+  out.settings.settingsVersion = DEFAULT_SETTINGS.settingsVersion;
   delete out.settings.insertMethod;
   delete out.settings.showTrayIcon;
   return out;
@@ -120,6 +131,11 @@ export function withoutDeviceSecrets(lib) {
 
 const HISTORY_LIMIT = 50;
 
+/**
+ * @param {any} lib
+ * @param {any} snippet
+ * @param {{ author?: string }} [options]
+ */
 export function saveSnippet(lib, snippet, { author } = {}) {
   const now = Date.now();
   const idx = lib.snippets.findIndex((s) => s.id === snippet.id);
@@ -377,6 +393,47 @@ export function mergeLibraries(a, b) {
   out.usage = { daily, perSnippet: per };
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return out;
+}
+
+/**
+ * Moves snippets to another folder. Returns where each one was, for Undo. Read-only folders are
+ * left alone on both sides. `updated` changes so the move wins when libraries are merged.
+ */
+export function moveSnippets(lib, ids, folderId) {
+  const ro = new Set(lib.folders.filter((f) => f.readOnly).map((f) => f.id));
+  if (ro.has(folderId) || !lib.folders.some((f) => f.id === folderId)) return {};
+  const now = Date.now();
+  const was = {};
+  const want = new Set(ids);
+  lib.snippets = lib.snippets.map((s) => {
+    if (!want.has(s.id) || s.folderId === folderId || ro.has(s.folderId)) return s;
+    was[s.id] = s.folderId;
+    return { ...s, folderId, updated: now };
+  });
+  if (Object.keys(was).length) lib.updatedAt = now;
+  return was;
+}
+
+/** Puts back what moveSnippets returned. */
+export function unmoveSnippets(lib, was) {
+  const now = Date.now();
+  lib.snippets = lib.snippets.map((s) =>
+    was[s.id] && lib.folders.some((f) => f.id === was[s.id]) ? { ...s, folderId: was[s.id], updated: now } : s,
+  );
+  lib.updatedAt = now;
+}
+
+/** Moves a folder to `index` in the folder order (0 is the top). */
+export function moveFolder(lib, id, index) {
+  const list = [...lib.folders].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const from = list.findIndex((f) => f.id === id);
+  if (from < 0) return;
+  const [f] = list.splice(from, 1);
+  list.splice(Math.max(0, Math.min(index, list.length)), 0, f);
+  const now = Date.now();
+  const order = new Map(list.map((x, i) => [x.id, i]));
+  lib.folders = lib.folders.map((x) => (x.order === order.get(x.id) ? x : { ...x, order: order.get(x.id), updated: now }));
+  lib.updatedAt = now;
 }
 
 export function deleteSnippet(lib, id) {

@@ -54,3 +54,40 @@ test('the old shared-changes switch becomes the new notifications setting', () =
   assert.equal('notifyOnSharedChanges' in lib.settings, false);
   assert.equal(normaliseLibrary(emptyLibrary()).settings.notifications, 'all');
 });
+
+test('libraries saved before 1.2.7 go back to matching the system theme, once', () => {
+  const old = normaliseLibrary({ settings: { theme: 'light' } });
+  assert.equal(old.settings.theme, 'system');
+  old.settings.theme = 'dark';
+  assert.equal(normaliseLibrary(old).settings.theme, 'dark');
+  assert.equal(normaliseLibrary({}).settings.theme, 'system');
+  assert.equal(normaliseLibrary({ settings: { theme: 'neon', settingsVersion: 2 } }).settings.theme, 'system');
+});
+
+test('moving snippets between folders, with Undo, and never into or out of a read-only folder', async () => {
+  const { moveSnippets, unmoveSnippets } = await import('../library.js');
+  const { lib } = demo();
+  const a = lib.folders[0].id;
+  lib.folders.push({ id: 'f_b', name: 'B', order: 1 }, { id: 'f_ro', name: 'Shared', order: 2, readOnly: true });
+  saveSnippet(lib, { id: 's_ro', folderId: 'f_ro', name: 'R', shortcut: '/r', content: 'R', rich: false });
+  const ids = lib.snippets.map((s) => s.id);
+  const was = moveSnippets(lib, ids, 'f_b');
+  assert.ok(lib.snippets.filter((s) => s.id !== 's_ro').every((s) => s.folderId === 'f_b'));
+  assert.equal(lib.snippets.find((s) => s.id === 's_ro').folderId, 'f_ro');
+  assert.deepEqual(moveSnippets(lib, ids, 'f_ro'), {});
+  unmoveSnippets(lib, was);
+  assert.ok(lib.snippets.filter((s) => s.id !== 's_ro').every((s) => s.folderId === a));
+});
+
+test('folders can be put in a new order', async () => {
+  const { moveFolder } = await import('../library.js');
+  const { lib } = demo();
+  lib.folders[0].order = 0;
+  lib.folders[0].name = 'A';
+  lib.folders.push({ id: 'f_b', name: 'B', order: 1 }, { id: 'f_c', name: 'C', order: 2 });
+  moveFolder(lib, 'f_c', 0);
+  const names = () => [...lib.folders].sort((x, y) => x.order - y.order).map((f) => f.name);
+  assert.deepEqual(names(), ['C', 'A', 'B']);
+  moveFolder(lib, 'f_c', 2);
+  assert.deepEqual(names(), ['A', 'B', 'C']);
+});

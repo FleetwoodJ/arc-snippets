@@ -30,7 +30,9 @@ It runs as a desktop app on Windows and macOS, and as an extension for Google Ch
 
 → **Light and dark.** Switch with the moon button next to the logo, or let it follow your computer under Settings, General.
 
-→ **Search.** Press Cmd + K, or Ctrl + K on Windows, to jump to any snippet, page or setting.
+→ **Search.** Press Cmd + K, or Ctrl + K on Windows, to jump to any snippet, page or setting, or find a command in the Guide.
+
+→ **Tidy up in one go.** Cmd-click or Ctrl-click several snippets to move or delete them together, drag them to another folder, and drag folders, or use Alt + arrow keys, to put them in order. Each change can be undone.
 
 → **Draft with AI (optional, desktop app).** Describe a snippet and Claude writes it, using your own Anthropic API key. It stays hidden until you add a key. The key is encrypted with the system keychain (macOS) or Windows data protection, and is never synced, backed up or shared. The browser extension has no AI features, so it never holds a key.
 
@@ -48,11 +50,11 @@ Screenshots use made-up demo data.
 
 Download the files from the [latest release](../../releases/latest). The desktop app checks the same page when it opens and once a day, and offers each new version itself. You can also check any time under Settings, General, Updates.
 
-**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.6-windows-x64.exe` (or `-windows-arm64.exe` on ARM PCs such as Surface Pro X and Copilot+ PCs), or use `Arc-Snippets-1.2.6-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
+**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.7-windows-x64.exe` (or `-windows-arm64.exe` on ARM PCs such as Surface Pro X and Copilot+ PCs), or use `Arc-Snippets-1.2.7-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
 
-**macOS 12 or later.** Open `Arc-Snippets-1.2.6-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.6-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
+**macOS 12 or later.** Open `Arc-Snippets-1.2.7-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.7-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
 
-**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.6.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
+**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.7.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
 
 **Connect the two.** In the desktop app, open Settings and copy the connection code. Paste it into the extension's Settings. The extension then handles Chrome and Edge, and the desktop app handles everything else, so snippets never expand twice. Google Docs and Slides are the exception: they draw text on a canvas that browser extensions cannot type into, so the desktop app handles them, recognising them from the window title.
 
@@ -94,13 +96,13 @@ npm run dist:all
 
 To try a build on this Mac, `npm run install:mac` quits Arc Snippets, installs the new build over it and opens it again. Your snippets and settings are kept.
 
-`npm run check` runs the unit tests, opens every dashboard page and the snippet popup in Electron, and loads the browser extension into a throwaway Google Chrome profile to type real shortcuts into a test page. It uses made-up data only.
+`npm run check` runs the unit tests and a full type check, opens every dashboard page and the snippet popup in Electron, and loads the browser extension into a throwaway Google Chrome profile to type real shortcuts into a test page. It uses made-up data only.
 
-New versions are published as releases of this repository. The desktop app checks for them when it opens and once a day, and you can check any time under Settings, General, Updates. `npm run release` publishes the current build.
+New versions are published as releases of this repository. The desktop app checks for them when it opens and once a day, and you can check any time under Settings, Desktop app, Updates. `npm run release` publishes the current build.
 
 ## Privacy and security
 
-Everything stays on your device. Arc Snippets has no account and no server. Data leaves your device only when you choose to: a shared library file you set up, a web address a snippet loads, or AI drafting, which sends your description to Anthropic using your own key. The desktop app also asks the public releases page which version is newest; that check sends nothing about you, and you can turn it off under Settings, General, Updates.
+Everything stays on your device. Arc Snippets has no account and no server. Data leaves your device only when you choose to: a shared library file you set up, a web address a snippet loads, or AI drafting, which sends your description to Anthropic using your own key. The desktop app also asks the public releases page which version is newest; that check sends nothing about you, and you can turn it off under Settings, Desktop app, Updates.
 
 → **Updates are checked before they install.** The app only downloads from the Arc Snippets releases page, and checks each download against the size and SHA-256 fingerprint GitHub publishes for it before installing.
 

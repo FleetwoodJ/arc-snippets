@@ -40,7 +40,7 @@ function webPlatform() {
       try {
         localStorage.setItem(KEY, JSON.stringify(lib));
       } catch {
-        /* ignore */
+        throw new Error('This browser has no room left for your snippets.');
       }
     },
     onChange(cb) {

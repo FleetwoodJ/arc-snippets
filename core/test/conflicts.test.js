@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findConflicts } from '../matcher.js';
+import { findConflicts, freeShortcut } from '../matcher.js';
 
 const lib = (snippets, trigger = 'start') => ({
   folders: [{ id: 'f', trigger }],
@@ -46,4 +46,22 @@ test('20,000 snippets are checked in well under a second', () => {
   const t = performance.now();
   findConflicts(lib(many));
   assert.ok(performance.now() - t < 1000);
+});
+
+test('a suggested shortcut is really free', () => {
+  const l = lib([
+    { id: 'a', shortcut: '/ad' },
+    { id: 'b', shortcut: '/addr' },
+    { id: 'c', shortcut: '/ty' },
+    { id: 'd', shortcut: '/ty' },
+  ]);
+  // Anything starting "/ad" clashes with "/ad", so only the shorter one gets a suggestion
+  assert.equal(freeShortcut(l, l.snippets[1]), '');
+  const forA = freeShortcut(l, l.snippets[0]);
+  assert.equal(forA, '/ad2');
+  assert.equal(findConflicts({ ...l, snippets: l.snippets.map((s) => (s.id === 'a' ? { ...s, shortcut: forA } : s)) }).has('a'), false);
+  // Two "/ty": "/ty2" would start with the other "/ty", so the suggestion must differ earlier
+  const forD = freeShortcut(l, l.snippets[3]);
+  assert.ok(forD && !forD.toLowerCase().startsWith('/ty'));
+  assert.equal(findConflicts({ ...l, snippets: l.snippets.map((s) => (s.id === 'd' ? { ...s, shortcut: forD } : s)) }).has('d'), false);
 });

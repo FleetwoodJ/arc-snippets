@@ -56,6 +56,10 @@ class RenderCtx {
     this.importDepth = 0;
     this.cursorCount = 0;
     this.pending = false;
+    /** @type {Map<string, any> | undefined} values found on an earlier pass */
+    this.seed = undefined;
+    /** @type {Set<string> | undefined} */
+    this.outerNames = undefined;
     this.functions = builtins({ locale: this.locale(), notify: this.env.notify, now: this.env.now });
     this.formulaCtx = {
       functions: this.functions,

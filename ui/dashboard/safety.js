@@ -1,9 +1,13 @@
-// Automatic copies of the whole library, taken before anything that replaces or adds a lot at once:
-// restoring a backup, importing a file, starting again. The last five are kept on this device only
-// (in the browser storage of the dashboard), and can be put back from Settings, Your data.
+// Automatic copies of the whole library, kept on this device only (in the dashboard's browser storage)
+// and put back from Settings, Your data:
+//   - before anything that replaces or adds a lot at once: restoring a backup, importing, starting again
+//     (the last five are kept)
+//   - once a day, the first time the dashboard opens that day (the last seven are kept)
+// The two kinds are counted separately, so a week of daily copies never pushes out an import copy.
 const DB = 'arc-snippets-safety';
 const STORE = 'copies';
-const KEEP = 5;
+const KEEP = { event: 5, daily: 7 };
+const DAY = 20 * 3600 * 1000; // a little under a day, so a copy is made at the same time each morning
 
 function db() {
   return new Promise((resolve, reject) => {
@@ -30,23 +34,31 @@ function run(mode, fn) {
 }
 
 /** Keeps a copy of the library. Never throws: a copy that cannot be made must not block the action. */
-export async function keepCopy(lib, reason) {
+export async function keepCopy(lib, reason, kind = 'event') {
   try {
     const copy = JSON.parse(JSON.stringify(lib));
-    await run('readwrite', (s) => s.put({ at: Date.now(), reason, snippets: copy.snippets.length, library: copy }));
-    const all = await listCopies();
-    if (all.length > KEEP) await run('readwrite', (s) => all.slice(KEEP).forEach((c) => s.delete(c.at)));
+    await run('readwrite', (s) => s.put({ at: Date.now(), reason, kind, snippets: copy.snippets.length, library: copy }));
+    const old = (await listCopies()).filter((c) => c.kind === kind).slice(KEEP[kind]);
+    if (old.length) await run('readwrite', (s) => old.forEach((c) => s.delete(c.at)));
     return true;
   } catch {
     return false;
   }
 }
 
+/** Keeps the day's copy, unless one was kept in the last day or the library is empty. */
+export async function keepDailyCopy(lib) {
+  if (!lib?.snippets?.length) return false;
+  const last = (await listCopies()).find((c) => c.kind === 'daily');
+  if (last && Date.now() - last.at < DAY) return false;
+  return keepCopy(lib, 'Daily copy', 'daily');
+}
+
 /** Newest first, without the library itself: { at, reason, snippets }. */
 export async function listCopies() {
   try {
     const all = (await run('readonly', (s) => s.getAll())) || [];
-    return all.map(({ at, reason, snippets }) => ({ at, reason, snippets })).sort((a, b) => b.at - a.at);
+    return all.map(({ at, reason, snippets, kind }) => ({ at, reason, snippets, kind: kind || 'event' })).sort((a, b) => b.at - a.at);
   } catch {
     return [];
   }

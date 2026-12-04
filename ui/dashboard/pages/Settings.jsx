@@ -7,6 +7,7 @@ import { getPlatform } from '../../platform.js';
 import { Tabs, modKey } from './common.jsx';
 import { ask, tell } from '../dialogs.jsx';
 import { keepCopy, listCopies, getCopy } from '../safety.js';
+import { buildDiagnostics } from '../diagnostics.js';
 
 // AI drafting is in the desktop app only, so elsewhere that tab is just about web addresses.
 // The desktop app and the extension each get a tab of their own settings; the web preview has none.
@@ -48,8 +49,24 @@ export function SettingsPage({ lib, update, route, toast }) {
         </>
       )}
       {tab === 'data' && <DataSettings lib={lib} update={update} toast={toast} />}
-      <p class="small muted gap-top-xl">
-        {PRODUCT_NAME} {p.version} · Arc (U.K.) Systems Ltd
+      <p class="small muted gap-top-xl settings-foot">
+        <span>
+          {PRODUCT_NAME} {p.version} · Arc (U.K.) Systems Ltd
+        </span>
+        <button
+          class="ab-btn small ghost"
+          title="Copies the version, system and recent problems, to paste into a problem report. Nothing is sent."
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(await buildDiagnostics(lib));
+              toast('Diagnostics copied. Nothing was sent, so paste them into your problem report.');
+            } catch {
+              toast('Could not copy the diagnostics');
+            }
+          }}
+        >
+          Copy diagnostics
+        </button>
       </p>
     </div>
   );
@@ -268,7 +285,7 @@ function DataSettings({ lib, update, toast }) {
       </section>
       <section class="panel">
         <h3>Automatic copies</h3>
-        <p class="muted small">Kept on this device before a restore, an import or starting again. The last five are kept.</p>
+        <p class="muted small">Kept on this device once a day, and before a restore, an import or starting again.</p>
         {copies && copies.length === 0 && <p class="empty-note">None yet.</p>}
         {copies && copies.length > 0 && (
           <ul class="copy-list">

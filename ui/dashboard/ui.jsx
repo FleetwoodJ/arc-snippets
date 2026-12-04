@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 
 let modalCount = 0;
+/** @param {{ title: any, children?: any, foot?: any, onClose: () => void, wide?: boolean }} props */
 export function Modal({ title, children, foot, onClose, wide }) {
-  const ref = useRef();
+  const ref = useRef(null);
   const headId = useMemo(() => 'modal-title-' + ++modalCount, []);
   useEffect(() => {
-    const prev = document.activeElement;
-    const el = ref.current?.querySelector('input, textarea, select, button:not(.x)');
+    const prev = /** @type {HTMLElement | null} */ (document.activeElement);
+    const el = /** @type {HTMLElement | null} */ (ref.current?.querySelector('input, textarea, select, button:not(.x)'));
     el && el.focus();
     const onKey = (e) => {
       if (e.key === 'Escape') {

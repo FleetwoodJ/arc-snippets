@@ -26,7 +26,7 @@ let fitQueued = false;
 let fitObserver = null;
 function fitWindow() {
   fitQueued = false;
-  const form = document.querySelector('.popup.form .ab-form');
+  const form = /** @type {HTMLElement | null} */ (document.querySelector('.popup.form .ab-form'));
   const body = form && form.querySelector('.ab-form-body');
   if (!form || !body || !popup.resize) return;
   const natural = form.offsetHeight - body.clientHeight + body.scrollHeight;

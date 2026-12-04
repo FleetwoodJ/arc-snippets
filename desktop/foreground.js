@@ -93,6 +93,7 @@ export function loadWinApi(koffi) {
 // Every request carries a number and every answer repeats it, so an answer that arrives after its
 // request timed out is dropped instead of being handed to the next request.
 export class WinHelper {
+  /** @param {(...args: any[]) => any} [launch] starts the helper; tests pass a stand-in */
   constructor(launch = spawn) {
     this.launch = launch;
     this.proc = null;

@@ -20,7 +20,13 @@ window.arcPlatform = {
     return (await chrome.storage.local.get('library')).library || ask({ type: 'get-library' });
   },
   async save(lib) {
-    await chrome.storage.local.set({ library: lib });
+    try {
+      await chrome.storage.local.set({ library: lib });
+    } catch (e) {
+      throw new Error(
+        /quota/i.test(e?.message || '') ? 'The browser has no room left for your snippets.' : 'The browser would not store your snippets.',
+      );
+    }
   },
   onChange(cb) {
     const h = (changes, area) => {

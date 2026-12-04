@@ -38,105 +38,245 @@ const ROUTES = [
   'print',
 ];
 
-app.whenReady().then(async () => {
-  const lib = demoLibrary();
-  const partition = 'arc-check-' + Date.now();
-  const win = new BrowserWindow({ width: 1280, height: 800, show: false, webPreferences: { partition } });
-  const errors = [];
-  win.webContents.on('console-message', (e) => {
-    if (e.level === 'error') errors.push(e.message);
-  });
-  await win.loadURL(fileUrl(join(UI, 'popup.css')));
-  await win.webContents.executeJavaScript(`localStorage.setItem('arc-snippets-library', ${JSON.stringify(JSON.stringify(lib))}); 1`);
+app
+  .whenReady()
+  .then(async () => {
+    const lib = demoLibrary();
+    // A second, empty folder to move snippets into and reorder.
+    lib.folders.push({ id: 'f_second', name: 'Second folder', trigger: 'start', order: 1, created: Date.now(), updated: Date.now() });
+    // Made-up details, which Copy diagnostics must leave out.
+    lib.profile = { name: 'Sam Patel', email: 'sam.patel@example.com', props: {} };
+    // One earlier version, so History has something to restore.
+    lib.snippets[0].history = [
+      { at: Date.now() - 86400000, name: lib.snippets[0].name, shortcut: lib.snippets[0].shortcut, content: 'Old text', rich: false },
+    ];
+    const partition = 'arc-check-' + Date.now();
+    const win = new BrowserWindow({ width: 1280, height: 800, show: false, webPreferences: { partition } });
+    const errors = [];
+    win.webContents.on('console-message', (e) => {
+      if (e.level === 'error') errors.push(e.message);
+    });
+    await win.loadURL(fileUrl(join(UI, 'popup.css')));
+    await win.webContents.executeJavaScript(`localStorage.setItem('arc-snippets-library', ${JSON.stringify(JSON.stringify(lib))}); 1`);
 
-  const first = lib.snippets[0];
-  const unnamed = [];
-  for (const route of [...ROUTES, `snippets/${first.folderId}/${first.id}`]) {
-    errors.length = 0;
-    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/' + route);
+    const first = lib.snippets[0];
+    const unnamed = [];
+    for (const route of [...ROUTES, `snippets/${first.folderId}/${first.id}`]) {
+      errors.length = 0;
+      await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/' + route);
+      await sleep(700);
+      const text = await win.webContents.executeJavaScript('document.body.innerText.length');
+      const name = route.startsWith('snippets/') ? 'snippets/<snippet>' : route;
+      check(`dashboard #/${name} renders without errors`, text > 50 && errors.length === 0, errors.slice(0, 2).join(' | '));
+      unnamed.push(...(await win.webContents.executeJavaScript(UNNAMED)).map((x) => `#/${name}: ${x}`));
+    }
+    check('every field, button and link has a name screen readers can read', unnamed.length === 0, unnamed.slice(0, 4).join(' | '));
+
+    // The light or dark button by the logo: changes the page colours straight away and is remembered.
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/snippets');
+    await sleep(600);
+    const themeAfterClick = async () => {
+      await win.webContents.executeJavaScript(`document.querySelector('.theme-toggle').click(); 1`);
+      await sleep(900);
+      return win.webContents.executeJavaScript(
+        `({ checked: String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode'), bg: getComputedStyle(document.body).backgroundColor, saved: JSON.parse(localStorage.getItem('arc-snippets-library')).settings.theme })`,
+      );
+    };
+    const before = await win.webContents.executeJavaScript(
+      `String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode')`,
+    );
+    const a = await themeAfterClick();
+    const b = await themeAfterClick();
+    const darkFirst = before === 'false' ? a : b,
+      lightAfter = before === 'false' ? b : a;
+    check(
+      'light and dark button changes the theme and remembers it',
+      darkFirst.checked === 'true' &&
+        ['dark', 'system'].includes(darkFirst.saved) &&
+        darkFirst.bg === 'rgb(48, 42, 50)' &&
+        lightAfter.checked === 'false' &&
+        ['light', 'system'].includes(lightAfter.saved) &&
+        lightAfter.saved !== darkFirst.saved &&
+        lightAfter.bg === 'rgb(255, 255, 255)',
+      JSON.stringify({ before, a, b }),
+    );
+
+    // A failed save is shown, and the message goes once saving works again.
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/settings/general');
+    await sleep(600);
+    const saveAlert = async (fail) => {
+      await win.webContents.executeJavaScript(`(() => {
+      window.__realSet = window.__realSet || Storage.prototype.setItem;
+      Storage.prototype.setItem = ${fail} ? function () { throw new Error('QuotaExceededError'); } : window.__realSet;
+      document.querySelector('.theme-toggle').click();
+      return 1;
+    })()`);
+      await sleep(900);
+      return win.webContents.executeJavaScript(`document.querySelector('.save-alert')?.textContent || ''`);
+    };
+    const failing = await saveAlert(true);
+    const working = await saveAlert(false);
+    check(
+      'a failed save shows a lasting message, which goes once saving works',
+      failing.includes('not being saved') && working === '',
+      JSON.stringify({ failing, working }),
+    );
+
+    // Undo after restoring an old version, and after clearing statistics; a daily copy is kept.
+    const stored = `JSON.parse(localStorage.getItem('arc-snippets-library'))`;
+    const first0 = lib.snippets[0];
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + `#/snippets/${first0.folderId}/${first0.id}`);
     await sleep(700);
-    const text = await win.webContents.executeJavaScript('document.body.innerText.length');
-    const name = route.startsWith('snippets/') ? 'snippets/<snippet>' : route;
-    check(`dashboard #/${name} renders without errors`, text > 50 && errors.length === 0, errors.slice(0, 2).join(' | '));
-    unnamed.push(...(await win.webContents.executeJavaScript(UNNAMED)).map((x) => `#/${name}: ${x}`));
-  }
-  check('every field, button and link has a name screen readers can read', unnamed.length === 0, unnamed.slice(0, 4).join(' | '));
-
-  // The light or dark button by the logo: changes the page colours straight away and is remembered.
-  await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/snippets');
-  await sleep(600);
-  const themeAfterClick = async () => {
-    await win.webContents.executeJavaScript(`document.querySelector('.theme-toggle').click(); 1`);
-    await sleep(900);
-    return win.webContents.executeJavaScript(
-      `({ checked: String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode'), bg: getComputedStyle(document.body).backgroundColor, saved: JSON.parse(localStorage.getItem('arc-snippets-library')).settings.theme })`,
+    await win.webContents.executeJavaScript(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('History')).click(); 1`,
     );
-  };
-  const before = await win.webContents.executeJavaScript(
-    `String(document.querySelector('.theme-toggle').getAttribute('aria-label') === 'Switch to light mode')`,
-  );
-  const a = await themeAfterClick();
-  const b = await themeAfterClick();
-  const darkFirst = before === 'false' ? a : b,
-    lightAfter = before === 'false' ? b : a;
-  check(
-    'light and dark button changes the theme and remembers it',
-    darkFirst.checked === 'true' &&
-      darkFirst.saved === 'dark' &&
-      darkFirst.bg === 'rgb(48, 42, 50)' &&
-      lightAfter.checked === 'false' &&
-      lightAfter.saved === 'light' &&
-      lightAfter.bg === 'rgb(255, 255, 255)',
-    JSON.stringify({ before, a, b }),
-  );
-
-  // Search: Ctrl+K opens it, typing a shortcut finds the snippet, Enter opens it.
-  await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/analytics');
-  await sleep(600);
-  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] });
-  await sleep(300);
-  const opened = await win.webContents.executeJavaScript(`!!document.querySelector('dialog.palette[open]')`);
-  await win.webContents.executeJavaScript(
-    `(() => { const i = document.querySelector('.palette-input'); i.value = '${lib.snippets[1].shortcut}'; i.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`,
-  );
-  await sleep(300);
-  await win.webContents.executeJavaScript(
-    `document.querySelector('.palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); 1`,
-  );
-  await sleep(500);
-  const landed = await win.webContents.executeJavaScript(`location.hash`);
-  check(
-    'search opens with Ctrl+K and finds a snippet by its shortcut',
-    opened && landed.endsWith(lib.snippets[1].id),
-    `opened ${opened}, went to ${landed}`,
-  );
-
-  // Desktop popup: the form should report a height that fits it, well under the 540px maximum for one field.
-  const pop = new BrowserWindow({ width: 600, height: 540, show: false, frame: false, webPreferences: { partition } });
-  const page = join(UI, '_check-popup.html');
-  for (const [label, snippet, max] of [
-    ['one field', lib.snippets.find((s) => s.shortcut === '/one'), 260],
-    ['several fields', lib.snippets.find((s) => s.shortcut === '/tkt'), 540],
-  ]) {
-    writeFileSync(
-      page,
-      `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head><body><div id="root"></div><script>window.__h=[];let cb;window.arcPopup={onShow:(f)=>{cb=f;return()=>{}},insert(){},cancel(){},openDashboard(){},notify(){},resize:(h)=>window.__h.push(h)};setTimeout(()=>cb({mode:'form',snippetId:${JSON.stringify(snippet.id)},trigger:${JSON.stringify(snippet.shortcut)},clipboard:''}),150);</script><script src="popup.js"></script></body></html>`,
-    );
-    pop.setContentSize(600, 540);
-    await pop.loadURL('about:blank');
-    await pop.loadURL(fileUrl(page));
-    await sleep(1000);
-    const heights = await pop.webContents.executeJavaScript('window.__h');
-    const h = heights[heights.length - 1];
-    pop.setContentSize(600, Math.round(Math.min(540, Math.max(160, h))));
     await sleep(300);
-    const clipped = await pop.webContents.executeJavaScript(
-      `(() => { const b = document.querySelector('.ab-form-body'); return b.scrollHeight - b.clientHeight; })()`,
+    await win.webContents.executeJavaScript(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Restore this version')).click(); 1`,
     );
-    check(`desktop popup fits a form with ${label}`, h > 140 && h <= max && clipped <= 1, `asked for ${h}px, ${clipped}px hidden`);
-  }
-  rmSync(page, { force: true });
-  await win.webContents.session.clearStorageData();
-  console.log(JSON.stringify(results));
-  app.quit();
-});
+    await sleep(600);
+    const restored = await win.webContents.executeJavaScript(`${stored}.snippets.find((s) => s.id === '${first0.id}').content`);
+    await win.webContents.executeJavaScript(`document.querySelector('.toast-action').click(); 1`);
+    await sleep(800);
+    const undone = await win.webContents.executeJavaScript(
+      `({ saved: ${stored}.snippets.find((s) => s.id === '${first0.id}').content, shown: document.querySelector('.editor').innerText.includes('An update on ticket') })`,
+    );
+    check(
+      'Undo after restoring an old version puts the newer text back, on screen too',
+      restored === 'Old text' && undone.saved === first0.content && undone.shown,
+      JSON.stringify({ restored, undone }),
+    );
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/analytics');
+    await sleep(600);
+    await win.webContents.executeJavaScript(
+      `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Clear statistics')).click(); 1`,
+    );
+    await sleep(600);
+    const cleared = await win.webContents.executeJavaScript(`Object.keys(${stored}.usage.daily).length`);
+    await win.webContents.executeJavaScript(`document.querySelector('.toast-action').click(); 1`);
+    await sleep(800);
+    const back = await win.webContents.executeJavaScript(`Object.keys(${stored}.usage.daily).length`);
+    check('Undo after clearing statistics brings them back', cleared === 0 && back > 0, JSON.stringify({ cleared, back }));
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/settings/data');
+    await sleep(900);
+    const copies = await win.webContents.executeJavaScript(`document.querySelector('.copy-list')?.innerText || ''`);
+    check('a daily copy of the library is kept', copies.includes('Daily copy'), copies.slice(0, 80));
+
+    // Selecting several snippets, moving them with Undo, and reordering folders from the keyboard.
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/snippets');
+    await sleep(700);
+    const folderOf = (id) => `${stored}.snippets.find((s) => s.id === '${id}').folderId`;
+    const [s1, s2] = [lib.snippets[1], lib.snippets[2]];
+    await win.webContents.executeJavaScript(`(() => {
+    const rows = [...document.querySelectorAll('.snip-row')];
+    for (const name of ['${s1.name}', '${s2.name}']) {
+      const r = rows.find((x) => x.querySelector('.nm').textContent.startsWith(name));
+      r.focus();
+      r.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    }
+    return 1;
+  })()`);
+    await sleep(300);
+    const bar = await win.webContents.executeJavaScript(`document.querySelector('.select-bar')?.textContent || ''`);
+    await win.webContents.executeJavaScript(`(() => {
+    const sel = document.querySelector('.select-bar select');
+    sel.value = 'f_second';
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return 1;
+  })()`);
+    await sleep(500);
+    const moved = await win.webContents.executeJavaScript(`[${folderOf(s1.id)}, ${folderOf(s2.id)}]`);
+    await win.webContents.executeJavaScript(`document.querySelector('.toast-action').click(); 1`);
+    await sleep(600);
+    const movedBack = await win.webContents.executeJavaScript(`[${folderOf(s1.id)}, ${folderOf(s2.id)}]`);
+    check(
+      'two snippets can be selected, moved to another folder, and moved back with Undo',
+      bar.includes('2 selected') && moved.every((f) => f === 'f_second') && movedBack.every((f) => f === s1.folderId),
+      JSON.stringify({ bar, moved, movedBack }),
+    );
+    await win.webContents.executeJavaScript(`(() => {
+    const t = document.querySelector('.folder-toggle');
+    t.focus();
+    t.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }));
+    return 1;
+  })()`);
+    await sleep(500);
+    const order = await win.webContents.executeJavaScript(`[...${stored}.folders].sort((a, b) => a.order - b.order).map((f) => f.name)`);
+    check('Alt+Down moves a folder down the list', order[0] === 'Second folder', JSON.stringify(order));
+
+    // Search: Ctrl+K opens it, typing a shortcut finds the snippet, Enter opens it.
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/analytics');
+    await sleep(600);
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] });
+    await sleep(300);
+    const opened = await win.webContents.executeJavaScript(`!!document.querySelector('dialog.palette[open]')`);
+    await win.webContents.executeJavaScript(
+      `(() => { const i = document.querySelector('.palette-input'); i.value = '${lib.snippets[1].shortcut}'; i.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`,
+    );
+    await sleep(300);
+    await win.webContents.executeJavaScript(
+      `document.querySelector('.palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); 1`,
+    );
+    await sleep(500);
+    const landed = await win.webContents.executeJavaScript(`location.hash`);
+    check(
+      'search opens with Ctrl+K and finds a snippet by its shortcut',
+      opened && landed.endsWith(lib.snippets[1].id),
+      `opened ${opened}, went to ${landed}`,
+    );
+
+    // Copy diagnostics: a stand-in clipboard catches the text, so the real clipboard is left alone.
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/settings/general');
+    await sleep(600);
+    const diag = await win.webContents.executeJavaScript(`(async () => {
+    let copied = '';
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: async (t) => { copied = t; } });
+    window.dispatchEvent(new ErrorEvent('error', { message: 'Could not read /Users/sam/Library/file.json for sam.patel@example.com' }));
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Copy diagnostics').click();
+    for (let i = 0; i < 20 && !copied; i++) await new Promise((r) => setTimeout(r, 50));
+    return copied;
+  })()`);
+    check(
+      'Copy diagnostics gives the version, library and recent problems, without names, email addresses or home folders',
+      /Arc Snippets/.test(diag) &&
+        /Library: \d+ snippets/.test(diag) &&
+        /Recent problems:\n→/.test(diag) &&
+        !/Sam|sam\.patel|\/Users\/sam/.test(diag),
+      diag.slice(0, 300),
+    );
+
+    // Desktop popup: the form should report a height that fits it, well under the 540px maximum for one field.
+    const pop = new BrowserWindow({ width: 600, height: 540, show: false, frame: false, webPreferences: { partition } });
+    const page = join(UI, '_check-popup.html');
+    for (const [label, snippet, max] of [
+      ['one field', lib.snippets.find((s) => s.shortcut === '/one'), 260],
+      ['several fields', lib.snippets.find((s) => s.shortcut === '/tkt'), 540],
+    ]) {
+      writeFileSync(
+        page,
+        `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head><body><div id="root"></div><script>window.__h=[];let cb;window.arcPopup={onShow:(f)=>{cb=f;return()=>{}},insert(){},cancel(){},openDashboard(){},notify(){},resize:(h)=>window.__h.push(h)};setTimeout(()=>cb({mode:'form',snippetId:${JSON.stringify(snippet.id)},trigger:${JSON.stringify(snippet.shortcut)},clipboard:''}),150);</script><script src="popup.js"></script></body></html>`,
+      );
+      pop.setContentSize(600, 540);
+      await pop.loadURL('about:blank');
+      await pop.loadURL(fileUrl(page));
+      await sleep(1000);
+      const heights = await pop.webContents.executeJavaScript('window.__h');
+      const h = heights[heights.length - 1];
+      pop.setContentSize(600, Math.round(Math.min(540, Math.max(160, h))));
+      await sleep(300);
+      const clipped = await pop.webContents.executeJavaScript(
+        `(() => { const b = document.querySelector('.ab-form-body'); return b.scrollHeight - b.clientHeight; })()`,
+      );
+      check(`desktop popup fits a form with ${label}`, h > 140 && h <= max && clipped <= 1, `asked for ${h}px, ${clipped}px hidden`);
+    }
+    rmSync(page, { force: true });
+    await win.webContents.session.clearStorageData();
+    console.log(JSON.stringify(results));
+    app.quit();
+  })
+  .catch((e) => {
+    // A step that throws must fail the run, not leave it waiting forever.
+    check('every step of the dashboard checks ran', false, String(e?.message || e).slice(0, 200));
+    console.log(JSON.stringify(results));
+    app.exit(1);
+  });

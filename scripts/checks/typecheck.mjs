@@ -1,38 +1,24 @@
-// Type checks the JavaScript source with TypeScript (nothing is compiled). Fails only on errors that
-// are always real bugs: a name or import that does not exist, or a misspelt property. Looser errors,
-// such as untyped component props, are counted but do not fail, because the source has no type notes.
+// Type checks the JavaScript source with TypeScript (nothing is compiled). Every note fails the check:
+// a missing name or import, a misspelt property, a wrong number of arguments, or a call the library no
+// longer has (this is how Electron 45's new clipboard was caught). Where a value really is loose, the
+// source says so with a short JSDoc note.
 // Run alone with: npm run typecheck
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REAL = {
-  TS2304: 'name does not exist',
-  TS2552: 'name does not exist',
-  TS2305: 'import does not exist',
-  TS2724: 'import does not exist',
-  TS2307: 'module not found',
-  TS2551: 'misspelt property',
-  TS2300: 'declared twice',
-  TS2451: 'declared twice',
-  TS2393: 'declared twice',
-};
-
 export function typecheck(root) {
-  const tsc = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
-  const run = spawnSync(tsc, ['-p', root, '--pretty', 'false'], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' });
-  const lines = (run.stdout || '').split('\n').filter((l) => / error TS\d+/.test(l));
-  const real = lines.filter((l) => REAL[l.match(/error (TS\d+)/)[1]] || /error TS1\d{3}/.test(l));
-  return { real, other: lines.length - real.length };
+  // TypeScript's own script run by Node, so no shell is needed on Windows and spaces in paths are fine.
+  const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc');
+  const run = spawnSync(process.execPath, [tsc, '-p', root, '--pretty', 'false'], { cwd: root, encoding: 'utf8' });
+  const real = (run.stdout || '').split('\n').filter((l) => / error TS\d+/.test(l));
+  if (run.status !== 0 && !real.length) real.push(`TypeScript stopped: ${(run.stderr || run.stdout || 'no output').trim().slice(0, 200)}`);
+  return { real, other: 0 };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { real, other } = typecheck(fileURLToPath(new URL('../..', import.meta.url)));
+  const { real } = typecheck(fileURLToPath(new URL('../..', import.meta.url)));
   for (const l of real) console.log(l);
-  console.log(
-    real.length
-      ? `\n${real.length} real problem${real.length === 1 ? '' : 's'}.`
-      : `No missing names, imports or misspelt properties.${other ? ` (${other} looser type notes, not checked.)` : ''}`,
-  );
+  console.log(real.length ? `\n${real.length} type problem${real.length === 1 ? '' : 's'}.` : 'No type problems.');
   process.exit(real.length ? 1 : 0);
 }

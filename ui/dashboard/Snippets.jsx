@@ -1,9 +1,19 @@
-import { useState, useMemo } from 'preact/hooks';
+import { useState, useMemo, useRef } from 'preact/hooks';
 import { Editor } from './Editor.jsx';
 import { Modal } from './ui.jsx';
 import { go } from './store.js';
 import { findConflicts, searchSnippets } from '../../core/matcher.js';
-import { uid, saveSnippet, deleteSnippet, deleteFolder, restoreDeleted, exportFolders } from '../../core/library.js';
+import {
+  uid,
+  saveSnippet,
+  deleteSnippet,
+  deleteFolder,
+  restoreDeleted,
+  exportFolders,
+  moveSnippets,
+  unmoveSnippets,
+  moveFolder,
+} from '../../core/library.js';
 import { askText } from './dialogs.jsx';
 import { getPlatform } from '../platform.js';
 import { importFromFile } from './importer.js';
@@ -129,6 +139,10 @@ export function SnippetsPage({ lib, update, route, toast }) {
   const [q, setQ] = useState('');
   const [closed, setClosed] = useState(() => new Set());
   const [folderDlg, setFolderDlg] = useState(null);
+  const [picked, setPicked] = useState(() => new Set());
+  const [dropOn, setDropOn] = useState(null);
+  const lastPick = useRef(null);
+  const dragging = useRef(null);
   const conflicts = useMemo(() => findConflicts(lib), [lib.snippets, lib.folders]);
   const snippet = lib.snippets.find((s) => s.id === snippetId);
   const folders = useMemo(() => [...lib.folders].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [lib.folders]);
@@ -215,15 +229,114 @@ export function SnippetsPage({ lib, update, route, toast }) {
     n.has(id) ? n.delete(id) : n.add(id);
     setClosed(n);
   };
+
+  /* ----- selecting several snippets, moving them, and putting folders in order ----- */
+  const readOnly = useMemo(() => new Set(lib.folders.filter((f) => f.readOnly).map((f) => f.id)), [lib.folders]);
+  const visible = results ? results.map((r) => r.snippet) : folders.flatMap((f) => (closed.has(f.id) ? [] : byFolder.get(f.id) || []));
+  const exists = new Set(lib.snippets.map((s) => s.id));
+  const chosen = [...picked].filter((id) => exists.has(id));
+  const pickable = (s) => !readOnly.has(s.folderId);
+  const pick = (s, e) => {
+    const from = lastPick.current;
+    lastPick.current = s.id;
+    // Works from the latest selection, so quick presses in a row all count.
+    setPicked((prev) => {
+      const n = new Set([...prev].filter((id) => exists.has(id)));
+      if (e.shiftKey && from) {
+        const ids = visible.map((x) => x.id);
+        const [a, b] = [ids.indexOf(from), ids.indexOf(s.id)].sort((x, y) => x - y);
+        if (a >= 0)
+          visible
+            .slice(a, b + 1)
+            .filter(pickable)
+            .forEach((x) => n.add(x.id));
+      } else n.has(s.id) ? n.delete(s.id) : n.add(s.id);
+      return n;
+    });
+  };
+  const clearPicks = () => setPicked(new Set());
+  const moveTo = (ids, folderId) => {
+    const target = lib.folders.find((f) => f.id === folderId);
+    let was = {};
+    update((l) => (was = moveSnippets(l, ids, folderId)), { immediate: true });
+    const n = Object.keys(was).length;
+    clearPicks();
+    if (!n) return;
+    toast({
+      text: `Moved ${n} snippet${n === 1 ? '' : 's'} to ${target.name}`,
+      action: { label: 'Undo', run: () => update((l) => unmoveSnippets(l, was), { immediate: true }) },
+    });
+  };
+  const deletePicked = () => {
+    const gone = lib.snippets.filter((s) => chosen.includes(s.id)).map((s) => ({ ...s }));
+    update((l) => gone.forEach((s) => deleteSnippet(l, s.id)), { immediate: true });
+    clearPicks();
+    if (chosen.includes(snippetId)) go('snippets', folderSel);
+    toast({
+      text: `Deleted ${gone.length} snippet${gone.length === 1 ? '' : 's'}`,
+      action: { label: 'Undo', run: () => update((l) => restoreDeleted(l, { snippets: gone }), { immediate: true }) },
+    });
+  };
+  const placeFolder = (id, index) => update((l) => moveFolder(l, id, index), { immediate: true });
+  const dragOver = (f) => (e) => {
+    const d = dragging.current;
+    const ok = d && (d.kind === 'snippets' ? !f.readOnly : d.id !== f.id && !f.subscriptionId);
+    if (!ok) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dropOn !== f.id) setDropOn(f.id);
+  };
+  const drop = (f) => (e) => {
+    e.preventDefault();
+    const d = dragging.current;
+    dragging.current = null;
+    setDropOn(null);
+    if (!d) return;
+    if (d.kind === 'snippets') moveTo(d.ids, f.id);
+    else
+      placeFolder(
+        d.id,
+        folders.findIndex((x) => x.id === f.id),
+      );
+  };
+  const mod = getPlatform().os === 'mac' ? 'Cmd' : 'Ctrl';
+
   const row = (s) => (
     <div
-      class={'snip-row' + (s.id === snippetId ? ' active' : '') + (s.disabled ? ' disabled' : '')}
-      onClick={() => go('snippets', s.folderId, s.id)}
+      class={
+        'snip-row' + (s.id === snippetId ? ' active' : '') + (s.disabled ? ' disabled' : '') + (chosen.includes(s.id) ? ' picked' : '')
+      }
+      onClick={(e) => {
+        if (pickable(s) && (e.metaKey || e.ctrlKey || (e.shiftKey && chosen.length))) return pick(s, e);
+        clearPicks();
+        go('snippets', s.folderId, s.id);
+      }}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => e.key === 'Enter' && go('snippets', s.folderId, s.id)}
+      title={pickable(s) ? `${mod}-click or press Space to select several. Drag onto a folder to move.` : undefined}
+      draggable={pickable(s)}
+      onDragStart={(e) => {
+        const ids = chosen.includes(s.id) ? chosen : [s.id];
+        dragging.current = { kind: 'snippets', ids };
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', `${ids.length} snippet${ids.length === 1 ? '' : 's'}`);
+      }}
+      onDragEnd={() => {
+        dragging.current = null;
+        setDropOn(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') go('snippets', s.folderId, s.id);
+        else if (e.key === ' ' && pickable(s)) {
+          e.preventDefault();
+          pick(s, e);
+        } else if (e.key === 'Escape' && chosen.length) clearPicks();
+      }}
     >
-      <span class="nm">{s.name || 'Untitled snippet'}</span>
+      <span class="nm">
+        {s.name || 'Untitled snippet'}
+        {chosen.includes(s.id) && <span class="sr-only"> (selected)</span>}
+      </span>
       <span class="sc">{s.shortcut}</span>
       {conflicts.has(s.id) && <span class="conflict">Shortcut clash</span>}
     </div>
@@ -241,17 +354,42 @@ export function SnippetsPage({ lib, update, route, toast }) {
             value={q}
             onInput={(e) => setQ(e.currentTarget.value)}
           />
-          <div class="row">
-            <button class="ab-btn small" onClick={() => newSnippet()}>
-              New snippet
-            </button>
-            <button class="ab-btn small ghost" onClick={newFolder}>
-              New folder
-            </button>
-            <button class="ab-btn small ghost" onClick={() => importFromFile(update, toast)} title="Import snippets from a JSON file">
-              Import
-            </button>
-          </div>
+          {chosen.length > 0 ? (
+            <div class="row select-bar" role="toolbar" aria-label="Selected snippets">
+              <strong aria-live="polite">{chosen.length} selected</strong>
+              <select
+                class="select small"
+                aria-label="Move the selected snippets to"
+                value=""
+                onChange={(e) => e.currentTarget.value && moveTo(chosen, e.currentTarget.value)}
+              >
+                <option value="">Move to…</option>
+                {folders
+                  .filter((f) => !f.readOnly)
+                  .map((f) => (
+                    <option value={f.id}>{f.name}</option>
+                  ))}
+              </select>
+              <button class="ab-btn small ghost" onClick={deletePicked}>
+                Delete
+              </button>
+              <button class="ab-linkbtn" onClick={clearPicks}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <div class="row">
+              <button class="ab-btn small" onClick={() => newSnippet()}>
+                New snippet
+              </button>
+              <button class="ab-btn small ghost" onClick={newFolder}>
+                New folder
+              </button>
+              <button class="ab-btn small ghost" onClick={() => importFromFile(update, toast)} title="Import snippets from a JSON file">
+                Import
+              </button>
+            </div>
+          )}
         </div>
         <div class="tree-body">
           {results ? (
@@ -266,13 +404,41 @@ export function SnippetsPage({ lib, update, route, toast }) {
               const open = !closed.has(f.id);
               return (
                 <div>
-                  <div class={'folder-row' + (open ? ' open' : '')} onClick={() => toggle(f.id)}>
+                  <div
+                    class={'folder-row' + (open ? ' open' : '') + (dropOn === f.id ? ' drop' : '')}
+                    onClick={() => toggle(f.id)}
+                    draggable={!f.subscriptionId}
+                    onDragStart={(e) => {
+                      dragging.current = { kind: 'folder', id: f.id };
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', f.name);
+                    }}
+                    onDragEnd={() => {
+                      dragging.current = null;
+                      setDropOn(null);
+                    }}
+                    onDragOver={dragOver(f)}
+                    onDragLeave={(e) => !e.currentTarget.contains(/** @type {Node} */ (e.relatedTarget)) && setDropOn(null)}
+                    onDrop={drop(f)}
+                  >
                     <button
                       class="folder-toggle"
                       aria-expanded={open}
+                      aria-keyshortcuts={f.subscriptionId ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
+                      title={f.subscriptionId ? undefined : 'Drag, or press Alt and an arrow key, to change the order'}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggle(f.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (!e.altKey || f.subscriptionId || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+                        e.preventDefault();
+                        const at = folders.findIndex((x) => x.id === f.id) + (e.key === 'ArrowUp' ? -1 : 1);
+                        if (at < 0 || at >= folders.length) return;
+                        placeFolder(f.id, at);
+                        toast(`Moved ${f.name} ${e.key === 'ArrowUp' ? 'up' : 'down'}`);
+                        const el = e.currentTarget;
+                        setTimeout(() => el.focus(), 0);
                       }}
                     >
                       <span class="caret" aria-hidden="true" />

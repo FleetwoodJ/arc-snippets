@@ -32,7 +32,8 @@ export function formatNumber(value, spec, locale = 'en-GB') {
   if (Number.isNaN(n)) return String(value);
   const m = RE.exec(String(spec || '').trim());
   if (!m) return String(n);
-  let [, fill = ' ', align = '>', sign = '-', symbol, zero, width, comma, precision, trim, type] = m;
+  // the pattern's text parts become numbers and flags below
+  let [, fill = ' ', align = '>', sign = '-', symbol, zero, width, comma, precision, trim, type] = /** @type {any[]} */ (m);
   if (zero) {
     fill = '0';
     align = '=';

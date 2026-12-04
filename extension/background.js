@@ -70,6 +70,7 @@ async function snippetFetch(req) {
   return fetchUrl(req);
 }
 
+/** @param {{ url: string, method?: string, headers?: Record<string, string>, body?: any }} request */
 async function fetchUrl({ url, method = 'GET', headers = {}, body }) {
   if (!/^https?:\/\//i.test(url)) throw new Error('Only http and https addresses can be loaded');
   const res = await fetch(url, { method, headers, body: method === 'GET' || method === 'HEAD' ? undefined : body, credentials: 'omit' });

@@ -44,7 +44,7 @@ const KEY_LABELS = {
 };
 
 function Field({ seg, onChange, autoFocus, first }) {
-  const ref = useRef();
+  const ref = useRef(null);
   useEffect(() => {
     if (autoFocus && first && ref.current) {
       ref.current.focus();
@@ -270,6 +270,11 @@ function Nodes({ nodes, rich, onChange, onButton, autoFocus, firstFieldId }) {
 /**
  * Live form for a snippet. The parent owns `state` (from newState()) so it survives re-renders.
  */
+/**
+ * @param {{ snippet: any, library: any, env: any, trigger?: string, state?: any, onInsert?: (steps: any, meta?: any) => void,
+ *   onCancel?: () => void, showHead?: boolean, showFoot?: boolean, showHint?: boolean, autoFocus?: boolean,
+ *   insertLabel?: string, onResult?: (result: any) => void }} props
+ */
 export function FormView({
   snippet,
   library,
@@ -429,11 +434,15 @@ export function FormView({
 }
 
 /** Snippet search used by the assistant (desktop hotkey, extension hotkey and popup). */
+/**
+ * @param {{ library: any, search: (library: any, query: string, limit?: number) => any[], onChoose: (snippet: any) => void,
+ *   onClose: () => void, onOpenDashboard?: () => void, hotkeyLabel?: string }} props
+ */
 export function Assistant({ library, search, onChoose, onClose, onOpenDashboard, hotkeyLabel }) {
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
-  const inputRef = useRef();
-  const listRef = useRef();
+  const inputRef = useRef(null);
+  const listRef = useRef(null);
   useEffect(() => {
     inputRef.current && inputRef.current.focus();
   }, []);

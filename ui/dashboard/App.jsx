@@ -3,6 +3,7 @@ import { useLibrary, useHashRoute, useToast, go } from './store.js';
 import { Icon } from './ui.jsx';
 import { DialogHost } from './dialogs.jsx';
 import { Palette } from './Palette.jsx';
+import { keepDailyCopy } from './safety.js';
 import { getPlatform } from '../platform.js';
 import { SnippetsPage } from './Snippets.jsx';
 import { AnalyticsPage } from './pages/Analytics.jsx';
@@ -64,7 +65,7 @@ function useShortcutHealth() {
 const MOVED = { templates: 'snippets', home: 'help/start', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/packs' };
 
 export function App() {
-  const [lib, update] = useLibrary();
+  const [lib, update, saveError] = useLibrary();
   const route = useHashRoute();
   const [toastMsg, toast, hideToast] = useToast();
   const systemDark = useSystemDark();
@@ -92,6 +93,7 @@ export function App() {
 
   useEffect(() => {
     if (lib && !lib.onboarded && !location.hash) go('help', 'start');
+    if (lib) keepDailyCopy(lib);
   }, [!!lib]);
   useEffect(() => {
     if (MOVED[route[0]]) location.replace('#/' + MOVED[route[0]]);
@@ -118,9 +120,10 @@ export function App() {
   const on = lib.settings.expansionEnabled;
   const theme = lib.settings.theme;
   const dark = theme === 'dark' || (theme === 'system' && systemDark);
+  // Choosing the look the computer already has goes back to following the computer.
   const setDark = (v) =>
     update((l) => {
-      l.settings = { ...l.settings, theme: v ? 'dark' : 'light' };
+      l.settings = { ...l.settings, theme: v === systemDark ? 'system' : v ? 'dark' : 'light' };
     });
   const mac = getPlatform().os === 'mac';
 
@@ -189,6 +192,12 @@ export function App() {
           />
         </div>
       </nav>
+      {saveError && (
+        <p class="notice bad save-alert" role="alert">
+          <strong>Your changes are not being saved.</strong> {saveError} Until this is fixed, keep a copy with Export in{' '}
+          <a href="#/settings/data">Your data</a>.
+        </p>
+      )}
       <main class="main" id="main">
         {page === 'snippets' || !Page ? (
           <SnippetsPage lib={lib} update={update} route={page === 'snippets' ? route : ['snippets']} toast={toast} />
