@@ -15,6 +15,7 @@ export function buildIndex(library) {
     if (f && f.disabled) continue;
     entries.push({
       snippet: s,
+      folder: f,
       shortcut: s.shortcut,
       lower: s.shortcut.toLowerCase(),
       mode: (f && f.trigger) || 'start',
@@ -26,13 +27,60 @@ export function buildIndex(library) {
   return entries;
 }
 
+// Friendly app names and the programs they run as, for folders limited to some apps.
+const APP_NAMES = {
+  outlook: ['outlook', 'olk', 'com.microsoft.outlook'],
+  teams: ['teams', 'ms-teams', 'msteams', 'com.microsoft.teams2'],
+  word: ['winword', 'microsoft word', 'com.microsoft.word'],
+  excel: ['excel', 'microsoft excel', 'com.microsoft.excel'],
+  edge: ['msedge', 'microsoft edge', 'com.microsoft.edgemac'],
+  chrome: ['chrome', 'google chrome', 'com.google.chrome'],
+};
+const BROWSER_WORDS = /^(edge|msedge|microsoft edge|chrome|google chrome|browser|browsers)$/i;
+const norm = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .trim()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '')
+    .replace(/\.(exe|app)$/, '');
+/** An entry with a dot in it is a website (autotask.net); anything else is an app (Outlook). */
+export const isWebsiteEntry = (x) => /\./.test(norm(x)) && !/\.(exe|app)$/i.test(String(x).trim());
+
+/**
+ * Whether a folder's shortcuts work here. A folder with no list works everywhere.
+ * where.app: the app in front ({ name, id }), in the desktop app; where.host: the web page's host, in the
+ * extension; where.browser: the app in front is a web browser (the desktop app cannot see which website).
+ * @param {{ onlyIn?: string[] } | undefined} folder
+ * @param {{ app?: { name?: string, id?: string } | null, host?: string, browser?: boolean }} where
+ */
+export function folderAllowedHere(folder, where) {
+  const list = (folder?.onlyIn || []).map((x) => String(x).trim()).filter(Boolean);
+  if (!list.length) return true;
+  const host = norm(where.host);
+  const names = where.app ? [norm(where.app.name), norm(where.app.id)].filter(Boolean) : [];
+  return list.some((entry) => {
+    const e = norm(entry);
+    if (isWebsiteEntry(entry)) {
+      if (host) return host === e || host.endsWith('.' + e);
+      return !!where.browser; // the desktop app in a browser: the website cannot be told, so it counts
+    }
+    if (host || where.browser) if (BROWSER_WORDS.test(e)) return true;
+    const aliases = APP_NAMES[e] || [e];
+    return names.some((n) => aliases.some((a) => n === a || (a.length >= 5 && n.includes(a))));
+  });
+}
+
 // text is everything typed before the caret (only the tail matters).
-// Returns { snippet, trigger, deleteCount, delimiter } or null.
-export function matchShortcut(index, text) {
+// Returns { snippet, folder, trigger, deleteCount, delimiter } or null.
+// allowed: optional filter, for folders that only work in some apps or websites.
+/** @param {any[]} index @param {string} text @param {(entry: any) => boolean} [allowed] */
+export function matchShortcut(index, text, allowed) {
   if (!text) return null;
   const last = text[text.length - 1];
   const lowerText = text.toLowerCase();
   for (const e of index) {
+    if (allowed && !allowed(e)) continue;
     if (e.mode === 'both') {
       // need a delimiter after the shortcut
       if (WORD.test(last)) continue;
@@ -40,14 +88,20 @@ export function matchShortcut(index, text) {
       if (!matchesEnd(body, lowerText.slice(0, -1), e)) continue;
       const before = body[body.length - e.shortcut.length - 1];
       if (before !== undefined && WORD.test(before) && WORD.test(e.shortcut[0])) continue;
-      return { snippet: e.snippet, trigger: body.slice(-e.shortcut.length), deleteCount: e.shortcut.length + 1, delimiter: last };
+      return {
+        snippet: e.snippet,
+        folder: e.folder,
+        trigger: body.slice(-e.shortcut.length),
+        deleteCount: e.shortcut.length + 1,
+        delimiter: last,
+      };
     }
     if (!matchesEnd(text, lowerText, e)) continue;
     if (e.mode === 'start') {
       const before = text[text.length - e.shortcut.length - 1];
       if (before !== undefined && WORD.test(before) && WORD.test(e.shortcut[0])) continue;
     }
-    return { snippet: e.snippet, trigger: text.slice(-e.shortcut.length), deleteCount: e.shortcut.length, delimiter: '' };
+    return { snippet: e.snippet, folder: e.folder, trigger: text.slice(-e.shortcut.length), deleteCount: e.shortcut.length, delimiter: '' };
   }
   return null;
 }

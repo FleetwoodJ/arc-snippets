@@ -36,7 +36,7 @@ import {
   unrecordUsage,
   snippetFromSelection,
 } from '../core/library.js';
-import { buildIndex, matchShortcut } from '../core/matcher.js';
+import { buildIndex, matchShortcut, folderAllowedHere } from '../core/matcher.js';
 import { renderSnippet, buildInsertion, canInsert, newState, undoLength } from '../core/render.js';
 import { draftWithClaude } from '../shared/ai-client.js';
 import { makeCharMap, LETTER_CODES, MODIFIER_CODES, RESET_CODES, K } from './keymap.js';
@@ -339,10 +339,19 @@ async function cleanSteps(steps) {
   return steps.map((s) => (s.type === 'insert' && s.html ? { ...s, html: null } : s));
 }
 
-async function onMatch(m) {
+async function onMatch(m, text) {
   const settings = lib.settings;
-  const front = settings.excludedApps.length || extensionConnected() ? await foregroundApp() : null;
+  const limited = !!m.folder?.onlyIn?.length;
+  const front = settings.excludedApps.length || extensionConnected() || limited ? await foregroundApp() : null;
   if (front && isExcluded(front, settings.excludedApps)) return;
+  // A folder that only works in some apps: here, another snippet with a matching shortcut may still fit
+  if (limited) {
+    const where = { app: front, browser: isBrowser(front) };
+    if (!folderAllowedHere(m.folder, where)) {
+      m = matchShortcut(index, text, (e) => folderAllowedHere(e.folder, where));
+      if (!m) return;
+    }
+  }
   if (front && settings.ignoreBrowsersWhenExtensionConnected && extensionConnected() && isBrowser(front)) {
     // the extension handles the browser, except Google Docs and Slides, which only real keystrokes can reach
     if (!isGoogleCanvasEditor(await windowTitle(front))) return;
@@ -557,8 +566,9 @@ function onKeyDown(e) {
   if (!lib.settings.expansionEnabled || ourWindowFocused()) return;
   const m = matchShortcut(index, typed);
   if (m) {
+    const text = typed;
     typed = '';
-    onMatch(m).catch((err) => {
+    onMatch(m, text).catch((err) => {
       console.error(err);
       busy = false;
     });

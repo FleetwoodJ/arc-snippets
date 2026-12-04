@@ -3,7 +3,7 @@
 import { render } from 'preact';
 import { FormView, Assistant } from '../ui/components/FormView.jsx';
 import { normaliseLibrary, unapprovedHosts } from '../core/library.js';
-import { buildIndex, matchShortcut, searchSnippets } from '../core/matcher.js';
+import { buildIndex, matchShortcut, searchSnippets, folderAllowedHere } from '../core/matcher.js';
 import { renderSnippet, buildInsertion, canInsert, newState, undoLength } from '../core/render.js';
 import { sanitizeSteps, keptFormatting } from '../ui/sanitize.js';
 import tokensCss from '../ui/tokens.css';
@@ -553,7 +553,8 @@ function main() {
       if (!el || blocked()) return;
       const before = textBeforeCaret(el);
       if (!before) return;
-      const m = matchShortcut(index, before);
+      const where = { host: location.hostname, browser: true };
+      const m = matchShortcut(index, before, (x) => folderAllowedHere(x.folder, where));
       if (!m) return;
       useSnippet(m.snippet, m.trigger, saveCaret(el), m);
     },

@@ -4,7 +4,7 @@ import { renderSnippet, buildInsertion, newState, clickButton, canInsert, undoLe
 import { parseTemplate } from '../template.js';
 import { formatDate, shiftDate, parseDate } from '../timefmt.js';
 import { formatNumber } from '../numfmt.js';
-import { buildIndex, matchShortcut, findConflicts, suggestShortcuts, shortcutFree } from '../matcher.js';
+import { buildIndex, matchShortcut, findConflicts, suggestShortcuts, shortcutFree, folderAllowedHere } from '../matcher.js';
 import { emptyLibrary, mergeLibraries, exportFolders, importFolders, saveSnippet } from '../library.js';
 
 const NOW = new Date(2026, 11, 3, 14, 5, 9); // Thu 3 Dec 2026 14:05:09
@@ -361,4 +361,33 @@ test('shortcut suggestions come from the name, use the usual prefix and never cl
   assert.ok(!got.includes(';tu') && !got.includes(';tick'));
   assert.deepEqual(suggestShortcuts(lib, { ...me, name: '' }), []);
   assert.equal(suggestShortcuts(emptyLibrary(), { id: 'x', name: 'Due date' })[0], '/dd');
+});
+
+test('a folder limited to some apps and websites only fires there', () => {
+  const out = { onlyIn: ['Outlook', 'autotask.net'] };
+  const outlook = { name: 'OUTLOOK', id: 'outlook.exe' };
+  const newOutlook = { name: 'olk', id: 'olk.exe' };
+  const word = { name: 'WINWORD', id: 'winword.exe' };
+  assert.ok(folderAllowedHere(out, { app: outlook }));
+  assert.ok(folderAllowedHere(out, { app: newOutlook }), 'the new Outlook for Windows counts as Outlook');
+  assert.ok(!folderAllowedHere(out, { app: word }));
+  assert.ok(folderAllowedHere(out, { host: 'ww4.autotask.net', browser: true }));
+  assert.ok(folderAllowedHere(out, { host: 'autotask.net', browser: true }));
+  assert.ok(!folderAllowedHere(out, { host: 'notautotask.net', browser: true }));
+  assert.ok(!folderAllowedHere(out, { host: 'mail.example.com', browser: true }));
+  assert.ok(folderAllowedHere(out, { app: { name: 'msedge' }, browser: true }), 'the desktop app cannot see the website');
+  assert.ok(folderAllowedHere({}, { app: word }) && folderAllowedHere({ onlyIn: [] }, { host: 'x.org' }), 'no list: everywhere');
+  assert.ok(folderAllowedHere({ onlyIn: ['Edge'] }, { host: 'x.org', browser: true }));
+  assert.ok(folderAllowedHere({ onlyIn: ['https://ww4.autotask.net/Mvc/'] }, { host: 'ww4.autotask.net' }));
+
+  const lib = emptyLibrary();
+  const f1 = lib.folders[0];
+  f1.onlyIn = ['autotask.net'];
+  lib.folders.push({ id: 'f2', name: 'Everywhere', order: 1 });
+  saveSnippet(lib, { id: 'a', folderId: f1.id, name: 'Ticket', shortcut: '/sig', content: 'Autotask signature' });
+  saveSnippet(lib, { id: 'b', folderId: 'f2', name: 'Other', shortcut: '/sig', content: 'Plain signature' });
+  const index = buildIndex(lib);
+  const at = (host) => matchShortcut(index, 'x /sig', (e) => folderAllowedHere(e.folder, { host, browser: true }))?.snippet.id;
+  assert.equal(at('ww4.autotask.net'), 'a');
+  assert.equal(at('example.com'), 'b', 'another snippet with the same shortcut fires elsewhere');
 });

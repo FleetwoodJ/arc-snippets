@@ -121,6 +121,29 @@ export async function extensionCheck(root, name) {
     await sleep(1200);
     check('keystrokes faked by a web page are ignored', (await value('#t')) === '/ty', await value('#t'));
 
+    // A folder limited to some apps and websites: not here while it lists only Outlook, here once it lists this site
+    const limit = (list) =>
+      dash.ev(
+        `chrome.storage.local.get('library').then(({ library }) => { library.folders[0].onlyIn = ${JSON.stringify(list)}; library.updatedAt = Date.now(); return chrome.storage.local.set({ library }); }).then(() => 1)`,
+      );
+    await limit(['Outlook']);
+    await sleep(500);
+    await clear();
+    await type('#t', '/ty');
+    const notHere = await value('#t');
+    await limit(['Outlook', '127.0.0.1']);
+    await sleep(500);
+    await clear();
+    await type('#t', '/ty');
+    const here = await value('#t');
+    await limit([]);
+    await sleep(300);
+    check(
+      'a folder limited to some apps and websites only fires there',
+      notHere === '/ty' && here === 'Thank you for getting in touch.',
+      `${notHere} / ${here}`,
+    );
+
     // Selected text on a page becomes a snippet, keeping its line breaks (Edge's right-click menu and search)
     await page.ev(
       `(() => { const c = document.querySelector('#ce'); c.innerHTML = 'Kind regards,<br>Sam Patel'; const r = document.createRange(); r.selectNodeContents(c); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return 1; })()`,

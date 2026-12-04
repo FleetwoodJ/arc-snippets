@@ -30,11 +30,16 @@ const TRIGGERS = [
 
 function FolderDialog({ lib, folder, update, onClose, toast }) {
   const [f, setF] = useState({ ...folder });
+  const [onlyIn, setOnlyIn] = useState((folder.onlyIn || []).join('\n'));
   const count = lib.snippets.filter((s) => s.folderId === folder.id).length;
   const save = () => {
     update((l) => {
       const x = l.folders.find((y) => y.id === folder.id);
-      Object.assign(x, f, { updated: Date.now() });
+      const list = onlyIn
+        .split('\n')
+        .map((v) => v.trim())
+        .filter(Boolean);
+      Object.assign(x, f, { onlyIn: list, updated: Date.now() });
     });
     onClose();
   };
@@ -123,6 +128,21 @@ function FolderDialog({ lib, folder, update, onClose, toast }) {
       <label class="check">
         <input type="checkbox" checked={!f.disabled} onChange={(e) => setF({ ...f, disabled: !e.currentTarget.checked })} />
         <span>Shortcuts in this folder are on</span>
+      </label>
+      <h3>Where shortcuts work</h3>
+      <label class="lbl">
+        Only in these apps and websites
+        <textarea
+          class="input"
+          rows={3}
+          placeholder={'Outlook\nautotask.net'}
+          value={onlyIn}
+          onInput={(e) => setOnlyIn(e.currentTarget.value)}
+          aria-describedby="folder-only-hint"
+        />
+        <span id="folder-only-hint" class="muted small">
+          One per line. Empty means everywhere. Websites are checked by the browser extension.
+        </span>
       </label>
       {folder.subscriptionId && (
         <p class="pill">

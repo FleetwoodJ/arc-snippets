@@ -36,7 +36,7 @@ export const DEFAULT_SETTINGS = {
 
 /**
  * @typedef {{ id: string, name: string, order?: number, trigger?: string, caseSensitive?: boolean, disabled?: boolean,
- *   created?: number, updated?: number, readOnly?: boolean, subscriptionId?: string }} Folder
+ *   created?: number, updated?: number, readOnly?: boolean, subscriptionId?: string, onlyIn?: string[] }} Folder
  */
 export function emptyLibrary() {
   const now = Date.now();
