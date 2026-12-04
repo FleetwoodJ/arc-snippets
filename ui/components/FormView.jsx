@@ -449,7 +449,7 @@ export function Assistant({ library, search, onChoose, onClose, onOpenDashboard,
   const results = useMemo(() => search(library, q, 60), [library, q]);
   useEffect(() => setActive(0), [q]);
   useEffect(() => {
-    const el = listRef.current && listRef.current.children[active];
+    const el = listRef.current && listRef.current.querySelectorAll('.ab-assist-item')[active];
     if (el) el.scrollIntoView({ block: 'nearest' });
   }, [active]);
   const onKey = (e) => {
@@ -492,7 +492,13 @@ export function Assistant({ library, search, onChoose, onClose, onOpenDashboard,
       </div>
       <ul class="ab-assist-list" ref={listRef} role="listbox">
         {results.length === 0 && <li class="ab-assist-empty">No snippets match "{q}".</li>}
-        {results.map((r, i) => (
+        {results.map((r, i) => [
+          // Before anything is typed: Pinned and Recent come first, under small headings
+          r.group !== results[i - 1]?.group && (r.group || i > 0) && (
+            <li class="ab-assist-group" role="presentation">
+              {r.group || 'All snippets'}
+            </li>
+          ),
           <li
             class={'ab-assist-item' + (i === active ? ' active' : '')}
             role="option"
@@ -509,8 +515,8 @@ export function Assistant({ library, search, onChoose, onClose, onOpenDashboard,
               {r.folder ? r.folder.name + ' · ' : ''}
               {preview(r.snippet)}
             </span>
-          </li>
-        ))}
+          </li>,
+        ])}
       </ul>
       <div class="ab-assist-foot">
         <span>

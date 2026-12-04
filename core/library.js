@@ -242,6 +242,24 @@ export function lastUsedAt(lib, id) {
   return lib.lastUsed?.[id] || lib.usage?.perSnippet?.[id]?.last || 0;
 }
 
+/**
+ * Snippets not used for a while (90 days by default), oldest first, so they can be tidied away. Snippets
+ * made recently and those in shared, read-only folders are left out.
+ */
+export function unusedSnippets(lib, days = 90, now = Date.now()) {
+  const cutoff = now - days * 864e5;
+  const ro = new Set(lib.folders.filter((f) => f.readOnly).map((f) => f.id));
+  return (
+    lib.snippets
+      .filter((s) => !ro.has(s.folderId) && (s.created || 0) < cutoff)
+      .map((s) => ({ snippet: s, last: lastUsedAt(lib, s.id) }))
+      .filter((x) => x.last < cutoff)
+      // used at a time not recorded (figures from before dates were kept, or a recent reset): not known to be unused
+      .filter((x) => x.last || (!(lib.usage?.perSnippet?.[x.snippet.id]?.count > 0) && !((lib.usage?.resetAt || 0) > cutoff)))
+      .sort((a, b) => a.last - b.last || (a.snippet.created || 0) - (b.snippet.created || 0))
+  );
+}
+
 export function usageSummary(lib, days = 30) {
   const s = lib.settings;
   let count = 0,

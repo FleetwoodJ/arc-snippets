@@ -45,7 +45,9 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
     const next = pending.current;
     if (!next) return;
     pending.current = null;
-    update((l) => saveFns.save(l, next, lib.profile?.name), { immediate: true });
+    // pinning is saved on its own (togglePin), so an edit never puts back an older pin
+    const { pinned: _pinned, ...edit } = next;
+    update((l) => saveFns.save(l, edit, lib.profile?.name), { immediate: true });
   };
   useEffect(() => flush, []);
 
@@ -62,6 +64,15 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
   const set = (patch) => {
     if (!readOnly) commit({ ...draft, ...patch });
   };
+
+  // Pinned snippets come first in search, before anything is typed. Kept on the snippet, so it syncs.
+  const togglePin = () =>
+    update((l) => {
+      const x = l.snippets.find((y) => y.id === snippet.id);
+      if (!x) return;
+      x.pinned = !x.pinned;
+      x.updated = Date.now();
+    });
 
   const insertText = (text) => {
     if (readOnly) return;
@@ -188,7 +199,13 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
             <button class="ab-btn small ghost" onClick={() => setDialog({ kind: 'comments' })}>
               Comments{draft.comments?.length ? ` (${draft.comments.length})` : ''}
             </button>
-            <MoreMenu items={[['Duplicate', onDuplicate], !readOnly && ['Delete snippet', onDelete, true]]} />
+            <MoreMenu
+              items={[
+                !readOnly && [snippet.pinned ? 'Unpin from search' : 'Pin to the top of search', togglePin],
+                ['Duplicate', onDuplicate],
+                !readOnly && ['Delete snippet', onDelete, true],
+              ]}
+            />
           </span>
         </div>
         <div class="editor-meta">

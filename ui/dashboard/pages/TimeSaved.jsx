@@ -1,6 +1,6 @@
 // Time saved, on Home: totals, a chart of snippets per day and the most used snippets.
 import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
-import { usageSummary, resetUsage } from '../../../core/library.js';
+import { usageSummary, resetUsage, unusedSnippets } from '../../../core/library.js';
 import { getPlatform } from '../../platform.js';
 import { fmtMoney, fmtInt } from './common.jsx';
 
@@ -107,6 +107,45 @@ export function resetTimeSaved(lib, update, toast) {
         }),
     },
   });
+}
+
+// Snippets nobody has used in 90 days, to open and tidy away. Shown only when there are some.
+function Unused({ lib }) {
+  const [all, setAll] = useState(false);
+  const list = useMemo(() => unusedSnippets(lib), [lib.snippets, lib.lastUsed, lib.usage]);
+  if (!list.length) return null;
+  const when = (t) =>
+    t ? new Date(t).toLocaleDateString(lib.settings.locale, { day: 'numeric', month: 'short', year: 'numeric' }) : 'Never';
+  return (
+    <>
+      <h3 class="gap-top-l">Not used in 90 days</h3>
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Snippet</th>
+            <th>Shortcut</th>
+            <th class="num">Last used</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(all ? list : list.slice(0, 5)).map(({ snippet, last }) => (
+            <tr>
+              <td>
+                <a href={`#/snippets/${snippet.folderId}/${snippet.id}`}>{snippet.name || 'Untitled snippet'}</a>
+              </td>
+              <td class="mono">{snippet.shortcut}</td>
+              <td class="num">{when(last)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {list.length > 5 && (
+        <button class="ab-btn ghost small gap-top-s" onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : `Show all ${list.length}`}
+        </button>
+      )}
+    </>
+  );
 }
 
 export function TimeSaved({ lib, update, toast }) {
@@ -232,6 +271,7 @@ export function TimeSaved({ lib, update, toast }) {
               </tbody>
             </table>
           )}
+          <Unused lib={lib} />
           <div class="row gap-top-l">
             <button class="ab-btn ghost small" onClick={exportCsv}>
               Export usage as CSV

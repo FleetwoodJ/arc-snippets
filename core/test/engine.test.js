@@ -4,8 +4,8 @@ import { renderSnippet, buildInsertion, newState, clickButton, canInsert, undoLe
 import { parseTemplate } from '../template.js';
 import { formatDate, shiftDate, parseDate } from '../timefmt.js';
 import { formatNumber } from '../numfmt.js';
-import { buildIndex, matchShortcut, findConflicts, suggestShortcuts, shortcutFree, folderAllowedHere } from '../matcher.js';
-import { emptyLibrary, mergeLibraries, exportFolders, importFolders, saveSnippet } from '../library.js';
+import { buildIndex, matchShortcut, findConflicts, suggestShortcuts, shortcutFree, folderAllowedHere, searchSnippets } from '../matcher.js';
+import { emptyLibrary, mergeLibraries, exportFolders, importFolders, saveSnippet, unusedSnippets } from '../library.js';
 
 const NOW = new Date(2026, 11, 3, 14, 5, 9); // Thu 3 Dec 2026 14:05:09
 const env = {
@@ -390,4 +390,64 @@ test('a folder limited to some apps and websites only fires there', () => {
   const at = (host) => matchShortcut(index, 'x /sig', (e) => folderAllowedHere(e.folder, { host, browser: true }))?.snippet.id;
   assert.equal(at('ww4.autotask.net'), 'a');
   assert.equal(at('example.com'), 'b', 'another snippet with the same shortcut fires elsewhere');
+});
+
+test('search shows pinned snippets, then the five used most recently, before anything is typed', () => {
+  const lib = emptyLibrary();
+  const f = lib.folders[0].id;
+  for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])
+    saveSnippet(lib, { id, folderId: f, name: 'Snippet ' + id, shortcut: '/' + id, content: id });
+  lib.snippets.find((s) => s.id === 'h').pinned = true;
+  lib.lastUsed = { a: 100, b: 700, c: 300, d: 500, e: 200, f: 600, g: 50 };
+  const r = searchSnippets(lib, '');
+  assert.deepEqual(
+    r.slice(0, 6).map((x) => [x.snippet.id, x.group]),
+    [
+      ['h', 'Pinned'],
+      ['b', 'Recent'],
+      ['f', 'Recent'],
+      ['d', 'Recent'],
+      ['c', 'Recent'],
+      ['e', 'Recent'],
+    ],
+  );
+  assert.equal(r[6].group, undefined);
+  assert.equal(searchSnippets(lib, 'snippet')[0].snippet.id, 'h', 'a pinned snippet is also nudged up when searching');
+  assert.equal(searchSnippets(lib, '/c')[0].snippet.id, 'c', 'an exact shortcut still wins');
+});
+
+test('unused snippets: not used in 90 days, leaving out new ones and shared read-only folders', () => {
+  const lib = emptyLibrary();
+  const f = lib.folders[0].id;
+  lib.folders.push({ id: 'ro', name: 'Team', readOnly: true });
+  const day = 864e5;
+  const now = 1000 * day;
+  const add = (id, folderId, created, last) => {
+    lib.snippets.push({ id, folderId, name: id, shortcut: '/' + id, content: id, created });
+    if (last) lib.lastUsed[id] = last;
+  };
+  add('old-never', f, now - 400 * day);
+  add('old-stale', f, now - 400 * day, now - 120 * day);
+  add('old-used', f, now - 400 * day, now - 10 * day);
+  add('new', f, now - 5 * day);
+  add('team', 'ro', now - 400 * day);
+  assert.deepEqual(
+    unusedSnippets(lib, 90, now).map((x) => x.snippet.id),
+    ['old-never', 'old-stale'],
+  );
+});
+
+test('unused snippets leave out ones whose last use is not known', () => {
+  const lib = emptyLibrary();
+  const f = lib.folders[0].id;
+  const day = 864e5;
+  const now = 1000 * day;
+  lib.snippets.push({ id: 'counted', folderId: f, name: 'a', content: 'a', created: now - 400 * day });
+  lib.usage.perSnippet.counted = { count: 3, chars: 10 };
+  assert.deepEqual(unusedSnippets(lib, 90, now), []);
+  lib.usage.perSnippet = {};
+  lib.usage.resetAt = now - 10 * day;
+  assert.deepEqual(unusedSnippets(lib, 90, now), [], 'time saved was reset lately, so its history is gone');
+  lib.usage.resetAt = now - 200 * day;
+  assert.equal(unusedSnippets(lib, 90, now).length, 1);
 });

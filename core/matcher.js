@@ -231,7 +231,30 @@ export function searchSnippets(library, query, limit = 50) {
     else if (body.includes(q)) score = 10;
     if (!score) continue;
     score += Math.min(20, (usage[s.id]?.count || 0) / 5);
-    scored.push({ snippet: s, folder: folders.get(s.folderId), score });
+    if (s.pinned) score += q ? 15 : 0;
+    scored.push({ snippet: s, folder: folders.get(s.folderId), score, group: undefined });
+  }
+  if (!q) {
+    // Before anything is typed: pinned snippets, then the five used most recently, then the rest
+    const last = (s) => library.lastUsed?.[s.id] || usage[s.id]?.last || 0;
+    const recent = scored
+      .filter((r) => !r.snippet.pinned && last(r.snippet))
+      .sort((a, b) => last(b.snippet) - last(a.snippet))
+      .slice(0, 5);
+    const recentIds = new Map(recent.map((r, i) => [r.snippet.id, i]));
+    for (const r of scored) {
+      if (r.snippet.pinned) r.group = 'Pinned';
+      else if (recentIds.has(r.snippet.id)) r.group = 'Recent';
+    }
+    const rank = (r) => (r.group === 'Pinned' ? 0 : r.group === 'Recent' ? 1 : 2);
+    scored.sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (a.group === 'Recent' ? recentIds.get(a.snippet.id) - recentIds.get(b.snippet.id) : 0) ||
+        b.score - a.score ||
+        (a.snippet.name || '').localeCompare(b.snippet.name || ''),
+    );
+    return scored.slice(0, limit);
   }
   scored.sort((a, b) => b.score - a.score || (a.snippet.name || '').localeCompare(b.snippet.name || ''));
   return scored.slice(0, limit);
