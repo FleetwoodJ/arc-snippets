@@ -43,9 +43,17 @@ ul.arrows li::before { -webkit-text-stroke: .3px var(--arrow-stroke); }
 .nav a.active { background: rgba(255,255,255,.1); color: var(--white); box-shadow: inset 3px 0 0 var(--arc-green); }
 .nav svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .nav .spacer { flex: 1; }
-.nav .status { font-size: 12px; color: rgba(255,255,255,.7); padding: 10px; display: flex; align-items: center; gap: 8px; }
-.nav .status .led { width: 8px; height: 8px; border-radius: 50%; background: var(--arc-green); flex: none; }
-.nav .status .led.off { background: rgba(255,255,255,.3); }
+/* Sidebar switches: shortcuts on or paused, and dark mode. Always on Arc dark, so colours are fixed. */
+.nav-foot { display: grid; gap: 2px; border-top: 1px solid rgba(255,255,255,.1); padding-top: 10px; }
+.nav-switch { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: rgba(255,255,255,.78); font: 600 13px/1.2 var(--font); text-align: left; cursor: pointer; }
+.nav-switch:hover { background: rgba(255,255,255,.07); color: var(--white); }
+.nav-switch:focus-visible { outline: 2px solid var(--arc-green); outline-offset: 1px; }
+.nav-switch-label { flex: 1; }
+.nav-switch-track { width: 28px; height: 16px; border-radius: 10px; background: rgba(255,255,255,.24); position: relative; flex: none; transition: background .15s; }
+.nav-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--white); transition: transform .15s; }
+.nav-switch[aria-checked="true"] .nav-switch-track { background: var(--arc-green); }
+.nav-switch[aria-checked="true"] .nav-switch-track::after { background: var(--arc-dark); transform: translateX(12px); }
+@media (prefers-reduced-motion: reduce) { .nav-switch-track, .nav-switch-track::after { transition: none; } }
 .nav .badge { margin-left: auto; background: var(--arc-green); color: var(--arc-dark); font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 7px; }
 .main { overflow: auto; min-width: 0; }
 .page { padding: 32px 40px 60px; max-width: 1100px; }
@@ -204,7 +212,8 @@ pre.block { background: var(--surface-alt); border-radius: 8px; padding: 12px 14
 }
 @media (max-width: 860px) {
   .app { grid-template-columns: 64px 1fr; }
-  .nav a span, .brand span, .nav .status span { display: none; }
+  .nav a span, .brand span, .nav-switch-label { display: none; }
+  .nav-switch { flex-direction: column; gap: 6px; padding: 8px 4px; }
   .brand img { height: 16px; }
   .brand { padding: 10px 8px 22px; }
   .workspace { grid-template-columns: 220px 1fr; }
@@ -260,3 +269,13 @@ textarea.tryit { width: 100%; max-width: 720px; display: block; }
 
 .progress { height: 6px; border-radius: 3px; background: var(--surface-alt); border: 1px solid var(--line); overflow: hidden; margin-top: 12px; }
 .progress span { display: block; height: 100%; background: var(--arc-green); transition: width .2s; }
+
+/* A notice that needs action, such as a missing permission. Green rule on the left, never green text. */
+.notice { background: var(--surface-alt); border: 1px solid var(--line); border-left: 4px solid var(--arc-green); border-radius: var(--radius); padding: 16px 20px; margin: 0 0 22px; max-width: 880px; }
+.notice h3 { margin: 0 0 6px; font-size: 15px; }
+.notice p { margin: 0 0 12px; }
+.notice.bad { border-left-color: var(--red); margin: 0 0 22px; }
+
+/* Editor preview fills its column, so Copy result sits at the bottom */
+.preview-pane .pane-body > .ab-form { min-height: 100%; }
+.preview-pane .ab-form-body { flex: 1 1 auto; }

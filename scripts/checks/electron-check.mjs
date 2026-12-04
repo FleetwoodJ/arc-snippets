@@ -32,6 +32,20 @@ app.whenReady().then(async () => {
     check(`dashboard #/${route.startsWith('snippets/') ? 'snippets/<snippet>' : route} renders without errors`, text > 50 && errors.length === 0, errors.slice(0, 2).join(' | '));
   }
 
+  // The sidebar's Dark mode switch: changes the page colours straight away and is remembered.
+  await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/snippets');
+  await sleep(600);
+  const themeAfterClick = async () => {
+    await win.webContents.executeJavaScript(`[...document.querySelectorAll('.nav-switch')].find((b) => b.textContent.includes('Dark mode')).click(); 1`);
+    await sleep(900);
+    return win.webContents.executeJavaScript(`({ checked: [...document.querySelectorAll('.nav-switch')].find((b) => b.textContent.includes('Dark mode')).getAttribute('aria-checked'), bg: getComputedStyle(document.body).backgroundColor, saved: JSON.parse(localStorage.getItem('arc-snippets-library')).settings.theme })`);
+  };
+  const before = await win.webContents.executeJavaScript(`[...document.querySelectorAll('.nav-switch')].find((b) => b.textContent.includes('Dark mode')).getAttribute('aria-checked')`);
+  const a = await themeAfterClick();
+  const b = await themeAfterClick();
+  const darkFirst = before === 'false' ? a : b, lightAfter = before === 'false' ? b : a;
+  check('dark mode switch changes the theme and remembers it', darkFirst.checked === 'true' && darkFirst.saved === 'dark' && darkFirst.bg === 'rgb(48, 42, 50)' && lightAfter.checked === 'false' && lightAfter.saved === 'light' && lightAfter.bg === 'rgb(255, 255, 255)', JSON.stringify({ before, a, b }));
+
   // Desktop popup: the form should report a height that fits it, well under the 540px maximum for one field.
   const pop = new BrowserWindow({ width: 600, height: 540, show: false, frame: false, webPreferences: { partition } });
   const page = join(UI, '_check-popup.html');

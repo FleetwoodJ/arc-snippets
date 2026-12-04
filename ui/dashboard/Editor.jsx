@@ -304,7 +304,7 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
         <div class="toolbar" onMouseDown={rememberSelection}>
           <InsertMenu onPick={(def) => { rememberSelection(); if (!def.fields.length) insertText(buildCommand(def, {})); else setDialog({ kind: 'cmd', def }); }} />
           <span class="sep" />
-          <button class={'tb' + (draft.rich ? ' on' : '')} onClick={toggleRich} title="Rich text keeps bold, links, lists, tables and images">Rich text</button>
+          <button class={'tb' + (draft.rich ? ' on' : '')} onClick={toggleRich} title="Rich text keeps bold, links, lists, tables and images" aria-pressed={!!draft.rich}>Rich text</button>
           {draft.rich && <>
             <button class="tb" onClick={() => fmt('bold')} title="Bold"><b>B</b></button>
             <button class="tb" onClick={() => fmt('italic')} title="Italic (in your snippet text)">I</button>
@@ -322,7 +322,7 @@ export function Editor({ lib, update, snippet, conflicts, toast, onDelete, onDup
       )}
       <div class="split">
         <div class="pane">
-          <div class="pane-head">Snippet <span class="spacer" /><span class="pane-note">{draft.rich ? 'Rich text' : 'Plain text'}</span></div>
+          <div class="pane-head">Snippet</div>
           <div class="pane-body">
             {draft.rich
               ? <RichEditor value={draft.content} editorRef={richRef} readOnly={readOnly} onChange={(c) => set({ content: c })} />

@@ -1,9 +1,8 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useLibrary, useHashRoute, useToast, go } from './store.js';
 import { Icon } from './ui.jsx';
 import { SnippetsPage } from './Snippets.jsx';
 import { AnalyticsPage, SharingPage, PrintPage, SettingsPage, HelpPage } from './Pages.jsx';
-import { getPlatform } from '../platform.js';
 
 const NAV = [
   ['snippets', 'Snippets'],
@@ -16,13 +15,33 @@ const NAV = [
 const PAGES = { analytics: AnalyticsPage, sharing: SharingPage, print: PrintPage, settings: SettingsPage, help: HelpPage };
 
 // Older addresses, from before Settings and Help had tabs.
+// True when the system asks for dark, kept up to date if the user changes it while the app is open.
+function useSystemDark() {
+  const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const [dark, setDark] = useState(!!mq?.matches);
+  useEffect(() => {
+    if (!mq) return undefined;
+    const on = (e) => setDark(e.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return dark;
+}
+
+// A switch in the sidebar. The sidebar is always Arc dark, so it has its own switch style.
+const NavSwitch = ({ icon, label, checked, onChange, title }) => (
+  <button class="nav-switch" role="switch" aria-checked={checked} title={title} onClick={() => onChange(!checked)}>
+    <Icon name={icon} /><span class="nav-switch-label">{label}</span><span class="nav-switch-track" aria-hidden="true" />
+  </button>
+);
+
 const MOVED = { templates: 'snippets', home: 'help/start', apps: 'help/apps', profile: 'settings/profile', packs: 'settings/packs' };
 
 export function App() {
   const [lib, update] = useLibrary();
   const route = useHashRoute();
   const [toastMsg, toast] = useToast();
-  const p = getPlatform();
+  const systemDark = useSystemDark();
 
   useEffect(() => {
     if (!lib) return;
@@ -43,6 +62,8 @@ export function App() {
   const unread = lib.notifications.filter((n) => !n.read).length;
   const active = page === 'print' ? 'sharing' : page;
   const on = lib.settings.expansionEnabled;
+  const theme = lib.settings.theme;
+  const dark = theme === 'dark' || (theme === 'system' && systemDark);
 
   return (
     <div class="app">
@@ -55,11 +76,12 @@ export function App() {
           </a>
         ))}
         <div class="spacer" />
-        <button class="status" style="background:none;border:0;cursor:pointer;text-align:left;font:inherit" title={on ? 'Pause all shortcuts' : 'Turn shortcuts back on'}
-          onClick={() => { update((l) => { l.settings = { ...l.settings, expansionEnabled: !on }; }, { immediate: true }); toast(on ? 'Shortcuts paused' : 'Shortcuts on'); }}>
-          <span class={'led' + (on ? '' : ' off')} /><span>{on ? 'Shortcuts on' : 'Shortcuts paused'}</span>
-        </button>
-        <div class="status small"><span>{p.kind === 'desktop' ? 'Desktop app' : p.kind === 'extension' ? 'Browser extension' : 'Web preview'} · free, no limits</span></div>
+        <div class="nav-foot">
+          <NavSwitch icon="power" label={on ? 'Shortcuts on' : 'Shortcuts paused'} checked={on} title={on ? 'Pause all shortcuts' : 'Turn shortcuts back on'}
+            onChange={(v) => { update((l) => { l.settings = { ...l.settings, expansionEnabled: v }; }, { immediate: true }); toast(v ? 'Shortcuts on' : 'Shortcuts paused'); }} />
+          <NavSwitch icon="moon" label="Dark mode" checked={dark} title="Switch between light and dark. To follow your computer instead, choose Match my system in Settings."
+            onChange={(v) => update((l) => { l.settings = { ...l.settings, theme: v ? 'dark' : 'light' }; })} />
+        </div>
       </nav>
       <main class="main" id="main">
         {page === 'snippets' || !Page

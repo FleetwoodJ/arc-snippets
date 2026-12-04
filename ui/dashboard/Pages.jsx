@@ -34,7 +34,8 @@ function GetStarted({ lib, update, toast }) {
   };
   return (
     <>
-      <p class="lede">Stop retyping the same messages. Save text you use often as a snippet with a short shortcut, then type the shortcut in any app and {PRODUCT_NAME} types the text for you. Free, with no limits.</p>
+      {p.kind === 'desktop' && p.desktop && <AccessibilityCard />}
+      <p class="lede">Save text you type often as a snippet with a short shortcut. Type the shortcut in any app and {PRODUCT_NAME} types the text for you.</p>
       <div class="steps">
         <div class="step"><h3>Make a snippet</h3><p class="muted">Write the text once, or import snippets you already have from a JSON file.</p></div>
         <div class="step"><h3>Give it a shortcut</h3><p class="muted">Something short you would never type by accident, such as <code>/ty</code> for a thank-you note.</p></div>
@@ -44,16 +45,10 @@ function GetStarted({ lib, update, toast }) {
         <button class="ab-btn" onClick={newSnippet}>Make your first snippet</button>
         <button class="ab-btn ghost" onClick={() => importFromFile(update, toast).then((ids) => ids && go('snippets', ids[0]))}>Import from a file</button>
       </div>
-      {p.kind === 'desktop' && p.desktop && <AccessibilityCard />}
       <h2>Try it here</h2>
-      <p class="muted">Type a shortcut in the box below to see what happens in other apps.</p>
+      <p class="muted">Type a shortcut in the box to see what happens in other apps.</p>
       <TryIt lib={lib} />
-      <h2>When you are ready</h2>
-      <div class="grid cols-3">
-        <div class="card pale"><h3>Share with your team</h3><p class="muted">Keep a shared library on OneDrive, SharePoint or a network drive, so everyone has the same snippets.</p><div class="foot"><button class="ab-btn small ghost" onClick={() => go('sharing')}>Set up sharing</button></div></div>
-        <div class="card pale"><h3>Add forms and dates</h3><p class="muted">Fill-in fields, menus and dates for the parts that change each time.</p><div class="foot"><button class="ab-btn small ghost" onClick={() => go('help', 'guide')}>Open the guide</button></div></div>
-        <div class="card pale"><h3>Install everywhere</h3><p class="muted">The desktop app for Windows and macOS, and the extension for Chrome and Edge.</p><div class="foot"><button class="ab-btn small ghost" onClick={() => go('help', 'apps')}>Get the apps</button></div></div>
-      </div>
+      <p class="muted small" style="margin-top:24px">Next: add form fields and dates with the <a href="#/help/guide">Guide</a>, or share folders with your team on the <a href="#/sharing">Sharing</a> page.</p>
       {!lib.onboarded && <div class="row" style="margin-top:24px"><button class="ab-btn ghost" onClick={() => { update((l) => { l.onboarded = true; }); go('snippets'); }}>Done, show my snippets</button></div>}
     </>
   );
@@ -64,15 +59,14 @@ function AccessibilityCard() {
   const d = getPlatform().desktop;
   useEffect(() => { d.status().then(setStatus); const t = setInterval(() => d.status().then(setStatus), 3000); return () => clearInterval(t); }, []);
   if (!status) return null;
-  if (status.os !== 'mac') return <p class="pill" style="margin-top:18px"><span class={'led' + (status.hookRunning ? '' : ' bad')} />{status.hookRunning ? 'Shortcuts are working in every app' : 'The keyboard listener is not running. Restart the app.'}</p>;
+  if (status.os !== 'mac') return status.hookRunning ? null : <p class="notice bad" role="alert">The keyboard listener is not running, so shortcuts will not work. Restart {PRODUCT_NAME}.</p>;
+  if (status.accessibility) return null;
   return (
-    <div class="card pale" style="margin-top:18px">
-      <h3>macOS permission</h3>
-      {status.accessibility ? <p class="pill"><span class="led" />Accessibility access is on. Shortcuts work in every app.</p> : <>
-        <p>macOS needs you to allow {PRODUCT_NAME} under Privacy and Security, Accessibility, so it can see your shortcuts and type snippets.</p>
-        <div class="row"><button class="ab-btn" onClick={() => d.requestAccessibility()}>Open Accessibility settings</button><span class="muted small">Switch {PRODUCT_NAME} on, then come back here.</span></div>
-      </>}
-    </div>
+    <section class="notice" aria-labelledby="mac-permission">
+      <h3 id="mac-permission">One step left: allow {PRODUCT_NAME} on this Mac</h3>
+      <p>macOS needs you to allow {PRODUCT_NAME} under Privacy and Security, Accessibility, so it can see your shortcuts and type snippets.</p>
+      <div class="row"><button class="ab-btn" onClick={() => d.requestAccessibility()}>Open Accessibility settings</button><span class="muted small">Switch {PRODUCT_NAME} on, then come back here.</span></div>
+    </section>
   );
 }
 
@@ -115,7 +109,7 @@ const insertedText = (steps) => steps.filter((s) => s.type === 'insert').map((s)
 function PacksSettings({ lib, update }) {
   return (
     <>
-      <p class="lede">Packs add extra commands to your snippets. They are all off to start with, so snippets stay simple. Turn on only the ones you need.</p>
+      <p class="lede">Extra commands for your snippets. Turn on only the ones you need.</p>
       <div class="grid cols-2">
         {PACKS.map((p) => {
           const on = lib.settings.packs[p.id] === true;
@@ -193,14 +187,15 @@ export function AnalyticsPage({ lib, update }) {
   return (
     <div class="page">
       <H1>Time saved</H1>
-      <p class="lede">How much typing your snippets do for you. Based on {lib.settings.typingSpeed} characters a minute and {fmtMoney(lib.settings.hourlyRate, lib.settings.currency)} an hour, which you can change in Settings. All figures stay on this device.</p>
+      <p class="lede">How much typing your snippets have done for you.</p>
       <div class="grid cols-4">
         <div class="tile"><div class="v">{fmtInt(s.count)}</div><div class="l">Snippets inserted, all time</div></div>
         <div class="tile"><div class="v">{fmtInt(s.chars)}</div><div class="l">Characters typed for you</div></div>
         <div class="tile"><div class="v">{s.hours.toFixed(1)}</div><div class="l">Hours saved</div></div>
         <div class="tile"><div class="v">{fmtMoney(s.money, lib.settings.currency)}</div><div class="l">Value of time saved</div></div>
       </div>
-      <div class="row" style="margin-top:28px"><h2 style="margin:0;flex:1">Snippets inserted per day</h2>
+      <p class="muted small" style="margin-top:10px">Worked out at {lib.settings.typingSpeed} characters a minute and {fmtMoney(lib.settings.hourlyRate, lib.settings.currency)} an hour. <a href="#/settings/general">Change these</a>. These figures stay on this device.</p>
+      <div class="row" style="margin-top:24px"><h2 style="margin:0;flex:1">Snippets inserted per day</h2>
         {[30, 90].map((d) => <button class={'chip-btn' + (days === d ? ' on' : '')} onClick={() => setDays(d)}>Last {d} days</button>)}
         <button class="ab-btn small ghost" onClick={() => setAsTable(!asTable)}>{asTable ? 'Show chart' : 'Show as table'}</button>
       </div>
@@ -248,16 +243,12 @@ export function SharingPage({ lib, update, toast }) {
   return (
     <div class="page">
       <H1>Sharing</H1>
-      <p class="lede">Share folders with your team so everyone uses the same wording, and updates reach everyone automatically. There is no account and no server: a shared library is a file in a place your team already shares.</p>
+      <p class="lede">Share folders with your team, so everyone uses the same wording and gets every update.</p>
 
       <section class="panel wide">
       <h3>Shared libraries</h3>
-      <ul class="arrows">
-        <li><strong>Owner or editor:</strong> keep the library file in a synced OneDrive or SharePoint folder, or on a network drive. Your changes are saved to it straight away.</li>
-        <li><strong>Viewer:</strong> connect to the same file read only, or subscribe to a web link. Your copy updates whenever the file changes.</li>
-        <li>Each person's details come from their own Profile, so <code>{'{user: name}'}</code> fills in correctly for everyone.</li>
-      </ul>
-      {lib.subscriptions.length === 0 && <p class="muted">You are not connected to any shared libraries yet.</p>}
+      <p class="muted small">A shared library is one file in a synced OneDrive or SharePoint folder, or on a network drive. No account or server needed.</p>
+      {lib.subscriptions.length === 0 && <p class="empty-note">You are not connected to any shared libraries yet.</p>}
       {lib.subscriptions.length > 0 && (
         <table class="tbl"><thead><tr><th>Library</th><th>Location</th><th>Your role</th><th>Last updated</th><th /></tr></thead>
           <tbody>{lib.subscriptions.map((s) => (
@@ -280,12 +271,12 @@ export function SharingPage({ lib, update, toast }) {
         <button class="ab-btn ghost" onClick={subscribeUrl}>Subscribe to a web link</button>
         {p.syncShared && lib.subscriptions.length > 0 && <button class="ab-btn ghost" onClick={() => { p.syncShared(); toast('Checking for updates'); }}>Check for updates now</button>}
       </div>
-      {!p.desktop && <p class="small muted" style="margin-top:8px">Creating and editing shared library files needs the desktop app. Connect the extension to the desktop app in Settings to share the same library in the browser.</p>}
+      {!p.desktop && <p class="small muted" style="margin-top:8px">Creating a shared library needs the desktop app.</p>}
       </section>
 
       <section class="panel wide">
       <h3>Export and import</h3>
-      <p class="muted">Send folders to someone as a file, or keep a backup. Choose folders, or leave all unticked to export everything.</p>
+      <p class="muted small">Send folders to someone as a file. Leave every folder unticked to export them all.</p>
       <div class="grid cols-3" style="margin-bottom:12px">{own.map((f) => <label class="check"><input type="checkbox" checked={sel.has(f.id)} onChange={() => toggle(f.id)} /><span>{f.name} <span class="muted small">({lib.snippets.filter((s) => s.folderId === f.id).length})</span></span></label>)}</div>
       <div class="row"><button class="ab-btn" onClick={doExport}>Export {sel.size ? `${sel.size} folder${sel.size > 1 ? 's' : ''}` : 'all folders'}</button><button class="ab-btn ghost" onClick={doImport}>Import from a file</button></div>
       </section>
@@ -317,11 +308,11 @@ function CreateSharedDialog({ lib, onClose, toast }) {
   };
   return (
     <Modal title="Create a shared library" onClose={onClose} foot={<><span class="spacer" /><button class="ab-btn ghost" onClick={onClose}>Cancel</button><button class="ab-btn" disabled={!sel.size} onClick={go2}>Choose where to save</button></>}>
-      <p class="muted">Pick the folders to share, then save the library file somewhere your team can reach, such as a synced SharePoint or OneDrive folder or a network drive. You become its owner.</p>
+      <p class="muted">Pick the folders to share, then save the library file somewhere your team can reach, such as a synced SharePoint or OneDrive folder or a network drive. You become its owner, and your changes are saved to the file straight away.</p>
       <label class="lbl">Library name<input class="input" value={name} onInput={(e) => setName(e.currentTarget.value)} /></label>
       <h3>Folders</h3>
       {own.map((f) => <label class="check"><input type="checkbox" checked={sel.has(f.id)} onChange={() => { const n = new Set(sel); n.has(f.id) ? n.delete(f.id) : n.add(f.id); setSel(n); }} /><span>{f.name}</span></label>)}
-      <p class="small muted">Teammates then choose Connect to a library file and pick the same file. Give viewers read-only access to the folder in SharePoint or Windows if you want to stop them editing.</p>
+      <p class="small muted">Teammates then choose Connect to a library file and pick the same file. Their copy updates whenever the file changes, and <code>{'{user: name}'}</code> fills in from each person's own Profile. To stop someone editing, give them read-only access to the folder in SharePoint or Windows.</p>
     </Modal>
   );
 }
@@ -398,7 +389,7 @@ export function SettingsPage({ lib, update, route, toast }) {
       {tab === 'packs' && <PacksSettings lib={lib} update={update} />}
       {tab === 'ai' && <><AiSettings lib={lib} set={set} toast={toast} /><AllowedHosts lib={lib} set={set} /></>}
       {tab === 'data' && <DataSettings lib={lib} update={update} toast={toast} />}
-      <p class="small muted" style="margin-top:32px">{PRODUCT_NAME} {p.version} · Free, with no limits · Arc (U.K.) Systems Ltd</p>
+      <p class="small muted" style="margin-top:32px">{PRODUCT_NAME} {p.version} · Arc (U.K.) Systems Ltd</p>
     </div>
   );
 }
@@ -450,7 +441,7 @@ function DataSettings({ lib, update, toast }) {
     <>
       <section class="panel">
         <h3>Backups</h3>
-        <p class="muted small">Your library is stored on this device{p.kind === 'desktop' ? ' in your user profile folder' : ' in the browser'}. Nothing is sent anywhere unless you share it. A backup holds every snippet and setting, but never your AI key.</p>
+        <p class="muted small">Your library is stored on this device and is only sent anywhere if you share it. A backup holds every snippet and setting{p.kind === 'desktop' ? ', but never your AI key' : ''}.</p>
         <div class="row" style="margin-top:12px">
         <button class="ab-btn ghost" onClick={() => p.saveFile(`arc-snippets-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(lib, null, 2))}>Download full backup</button>
         <button class="ab-btn ghost" onClick={async () => {
@@ -551,7 +542,7 @@ function UpdatesPanel({ lib, set }) {
           : <button class="ab-btn ghost" disabled={busy} onClick={() => u.check()}>Check for updates</button>}
       </div>
       {st.status === 'downloading' && <div class="progress" role="progressbar" aria-valuenow={st.progress} aria-valuemin={0} aria-valuemax={100}><span style={`width:${st.progress}%`} /></div>}
-      <label class="check" style="margin-top:8px"><input type="checkbox" checked={auto} onChange={(e) => set({ checkUpdates: e.currentTarget.checked })} /><span>Check when Arc Snippets opens, and once a day, and tell me when a new version is ready<br /><span class="muted small">Only asks the public releases page which version is newest. Nothing about you is sent.</span></span></label>
+      <label class="check" style="margin-top:8px"><input type="checkbox" checked={auto} onChange={(e) => set({ checkUpdates: e.currentTarget.checked })} /><span>Check for updates automatically<br /><span class="muted small">When the app opens and once a day. Only the version number is checked, and nothing about you is sent.</span></span></label>
     </section>
   );
 }
@@ -674,7 +665,7 @@ function GetApps() {
     <>
       <p class="lede">Use {PRODUCT_NAME} everywhere you type. The desktop apps work in every program; the browser extension adds website features. Install both and connect them to share one library.</p>
       <div class="grid cols-3">
-        <div class="card"><span class="kicker">Windows 10 and 11</span><h3>Windows app</h3><ul class="arrows small"><li>Works in Outlook, Word, Teams, Excel and every other app</li><li>Search with Ctrl + Shift + /</li><li>Runs in the system tray</li></ul><p class="small muted">Install with <code>Arc Snippets Setup.exe</code>, or run the portable version with no install.</p></div>
+        <div class="card"><span class="kicker">Windows 10 and 11</span><h3>Windows app</h3><ul class="arrows small"><li>Works in Outlook, Word, Teams, Excel and every other app</li><li>Search with Ctrl + Shift + /</li><li>Runs in the system tray</li></ul><p class="small muted">Run the installer for your PC (x64, or ARM for Surface Pro X and Copilot+ PCs), or the portable version with no install.</p></div>
         <div class="card"><span class="kicker">macOS 12 or later</span><h3>Mac app</h3><ul class="arrows small"><li>Works in Mail, Pages, Slack and every other app</li><li>Search with Cmd + Shift + /</li><li>Runs in the menu bar</li></ul><p class="small muted">Open the .dmg and drag {PRODUCT_NAME} to Applications. The first time, right-click it and choose Open.</p></div>
         <div class="card"><span class="kicker">Chrome and Edge</span><h3>Browser extension</h3><ul class="arrows small"><li>Reads page data with {'{site}'} and clicks buttons with {'{click}'}</li><li>Right-click menu and address bar search</li><li>Search with {modKey()} + Shift + Space</li></ul><p class="small muted">Open chrome://extensions or edge://extensions, switch on Developer mode, choose Load unpacked and select the extension folder.</p></div>
       </div>
