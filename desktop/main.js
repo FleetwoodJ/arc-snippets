@@ -37,18 +37,19 @@ import {
   snippetFromSelection,
 } from '../core/library.js';
 import { buildIndex, matchShortcut, folderAllowedHere } from '../core/matcher.js';
-import { renderSnippet, buildInsertion, canInsert, newState, undoLength } from '../core/render.js';
+import { renderSnippet, buildInsertion, canInsert, newState } from '../core/render.js';
 import { draftWithClaude } from '../shared/ai-client.js';
 import { makeCharMap, LETTER_CODES, MODIFIER_CODES, RESET_CODES, K } from './keymap.js';
 import { foregroundApp, focusApp, isBrowser, isExcluded, windowTitle, isGoogleCanvasEditor, warmUp, shutdown } from './foreground.js';
-import { runSteps, deleteChars, saveClipboard, restoreClipboard, readClipboard } from './inserter.js';
+import { runSteps, deleteChars, copySelection } from './inserter.js';
+import { rememberInsert, forgetInsert, takeUndo, undoInsert } from './backspace-undo.js';
 import { runStartCheck } from './startcheck.js';
 import { readJson, writeJson, writeFileAtomic, newToken } from './storage.js';
 import { startSyncServer } from './syncserver.js';
 import { findExpanders } from './expanders.js';
 import { storeAiKey, readAiKey } from './aikey.js';
 import { fetchUrl } from './network.js';
-import { backupToFolder } from './backup.js';
+import { initDailyBackups, startDailyBackups, backupTo } from './daily-backup.js';
 import { initSharedLibraries, syncAllShared, writeSharedLibraries, watchSharedLibraries, pickSharedLibrary } from './shared.js';
 import { checkForUpdates, installUpdate, openReleasePage, updateState, onUpdateChange, startUpdateChecks } from './updater.js';
 
@@ -76,9 +77,6 @@ let hookRunning = false;
 let typed = '';
 let capsLock = false;
 let busy = false;
-// The snippet that just went in, so Backspace straight after it can put the shortcut back.
-/** @type {{ remove: number, put: string, snippetId: string, chars: number, at: number } | null} */
-let lastInsert = null;
 let charMap = makeCharMap('uk');
 let pairing = null;
 let extensionSeenAt = 0;
@@ -92,6 +90,7 @@ initSharedLibraries({
   notify: (message, kind) => notify(message, kind),
   dashboard: () => dashboard,
 });
+initDailyBackups({ lib: () => lib, mutate: (fn) => mutate(fn), notify: (message) => notify(message), dashboard: () => dashboard });
 
 /* ---------------- library ---------------- */
 function loadLib() {
@@ -340,6 +339,20 @@ async function cleanSteps(steps) {
   return steps.map((s) => (s.type === 'insert' && s.html ? { ...s, html: null } : s));
 }
 
+// While the app types, the key hook ignores the keys it presses itself. A short wait after, then the
+// typed-text buffer starts afresh.
+async function whileTyping(fn) {
+  busy = true;
+  try {
+    return await fn();
+  } finally {
+    setTimeout(() => {
+      busy = false;
+      typed = '';
+    }, 120);
+  }
+}
+
 async function onMatch(m, text) {
   const settings = lib.settings;
   const limited = !!m.folder?.onlyIn?.length;
@@ -358,8 +371,7 @@ async function onMatch(m, text) {
     if (!isGoogleCanvasEditor(await windowTitle(front))) return;
   }
 
-  busy = true;
-  try {
+  await whileTyping(async () => {
     const clip = await clipboard.readText().catch(() => '');
     const env = renderEnv(clip);
     let result;
@@ -387,12 +399,7 @@ async function onMatch(m, text) {
       };
       await showPopup({ mode: 'form', snippetId: m.snippet.id, trigger: m.trigger, clipboard: clip }, [600, 540]);
     }
-  } finally {
-    setTimeout(() => {
-      busy = false;
-      typed = '';
-    }, 120);
-  }
+  });
 }
 
 function renderEnv(clip) {
@@ -423,8 +430,7 @@ async function insertFromPopup(steps, meta) {
   const ctx = popupContext;
   popupContext = null;
   hidePopup();
-  busy = true;
-  try {
+  await whileTyping(async () => {
     if (ctx?.app) await focusApp(ctx.app);
     await new Promise((r) => setTimeout(r, isMac ? 220 : 160));
     if (ctx?.deleteCount) await deleteChars(ctx.deleteCount);
@@ -434,63 +440,27 @@ async function insertFromPopup(steps, meta) {
     if (snippet) mutate((l) => recordUsage(l, snippet, chars));
     // a form opened by a shortcut can be undone too; a snippet picked in search has no shortcut to put back
     if (snippet && ctx?.deleteCount) rememberInsert(steps, ctx.trigger || snippet.shortcut, snippet.id, chars);
-  } finally {
-    setTimeout(() => {
-      busy = false;
-      typed = '';
-    }, 120);
-  }
+  });
 }
 
-function rememberInsert(steps, trigger, snippetId, chars) {
-  const remove = undoLength(steps);
-  lastInsert = remove && trigger ? { remove, put: trigger, snippetId, chars, at: Date.now() } : null;
+// Backspace straight after a snippet: the shortcut goes back, and the use is no longer counted.
+async function undoLastInsert(u) {
+  await whileTyping(() => undoInsert(u, { restoreClipboard: lib.settings.restoreClipboard }));
+  const snippet = lib.snippets.find((s) => s.id === u.snippetId);
+  if (snippet) mutate((l) => unrecordUsage(l, snippet, u.chars));
 }
 
-// The person's Backspace has already taken out one character; take out the rest and type the shortcut back.
-async function undoInsert(u) {
-  busy = true;
-  try {
-    await deleteChars(u.remove - 1);
-    await runSteps([{ type: 'insert', text: u.put, html: null, cursorBack: 0, hasCursor: false }], {
-      restoreClipboard: lib.settings.restoreClipboard,
-    });
-    const snippet = lib.snippets.find((s) => s.id === u.snippetId);
-    if (snippet) mutate((l) => unrecordUsage(l, snippet, u.chars));
-  } finally {
-    setTimeout(() => {
-      busy = false;
-      typed = '';
-    }, 120);
-  }
-}
-
-// "Save selected text" in search: copy the selection in the app that was in front, put the clipboard
-// back, and open the new snippet in the dashboard.
+// "Save selected text" in search: copy the selection in the app that was in front (the clipboard is put
+// back), and open the new snippet in the dashboard.
 async function saveSelection() {
   const ctx = popupContext;
   popupContext = null;
   hidePopup();
-  busy = true;
-  let text = '';
-  let html = '';
-  try {
+  const { text, html } = await whileTyping(async () => {
     if (ctx?.app) await focusApp(ctx.app);
     await new Promise((r) => setTimeout(r, isMac ? 260 : 200));
-    const saved = await saveClipboard();
-    clipboard.clear();
-    uIOhook.keyTap(K.C, [isMac ? K.Meta : K.Ctrl]);
-    for (let i = 0; i < 12 && !text; i++) {
-      await new Promise((r) => setTimeout(r, 60));
-      ({ text, html } = await readClipboard());
-    }
-    await restoreClipboard(saved);
-  } finally {
-    setTimeout(() => {
-      busy = false;
-      typed = '';
-    }, 120);
-  }
+    return copySelection();
+  });
   if (!text.trim()) {
     notify('Nothing was selected. Select some text, then open search and choose Save selected text.');
     return;
@@ -511,28 +481,6 @@ async function saveSelection() {
   if (made) showDashboard(`snippets/${made.folderId}/${made.id}`);
 }
 
-/* ---------------- daily backup to a chosen folder ---------------- */
-let backupStatus = { at: 0, error: '' };
-let backupWarnedOn = '';
-function runBackup(force = false) {
-  const folder = lib.settings.backupFolder;
-  if (!folder) return backupStatus;
-  try {
-    const r = backupToFolder(folder, withoutDeviceSecrets(lib), { force });
-    if (r.file && !r.skipped) backupStatus = { at: Date.now(), error: '' };
-    else if (!backupStatus.at) backupStatus = { at: Date.now(), error: '' };
-  } catch (e) {
-    backupStatus = { ...backupStatus, error: e.message };
-    const today = new Date().toDateString();
-    if (backupWarnedOn !== today) {
-      backupWarnedOn = today;
-      notify(`Could not back up your snippets to ${folder}. ${e.message}`);
-    }
-  }
-  if (dashboard && !dashboard.isDestroyed()) dashboard.webContents.send('backup:changed', backupStatus);
-  return backupStatus;
-}
-
 function ourWindowFocused() {
   const w = BrowserWindow.getFocusedWindow();
   return !!w && !w.isDestroyed();
@@ -547,19 +495,9 @@ function onKeyDown(e) {
   }
   if (MODIFIER_CODES.has(code)) return;
   // Backspace straight after a snippet went in: any other key, or a click, keeps the snippet
-  const undo = lastInsert;
-  lastInsert = null;
-  if (
-    undo &&
-    code === K.Backspace &&
-    !e.ctrlKey &&
-    !e.metaKey &&
-    !e.altKey &&
-    !e.shiftKey &&
-    lib.settings.backspaceUndo !== false &&
-    Date.now() - undo.at < 60000
-  ) {
-    undoInsert(undo).catch((err) => console.error(err));
+  const undo = takeUndo(e, lib.settings.backspaceUndo !== false);
+  if (undo) {
+    undoLastInsert(undo).catch((err) => console.error(err));
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) {
@@ -612,7 +550,7 @@ function startHook() {
     uIOhook.on('keydown', onKeyDown);
     uIOhook.on('mousedown', () => {
       typed = '';
-      lastInsert = null;
+      forgetInsert();
     });
     uIOhook.start();
     hookRunning = true;
@@ -810,25 +748,6 @@ function registerIpc() {
   ipcMain.handle('desktop:requestAccessibility', () => requestAccessibility());
   ipcMain.handle('desktop:pickShared', (e, mode, opts) => pickSharedLibrary(mode, opts));
   ipcMain.handle('desktop:expanders', () => findExpanders());
-  ipcMain.handle('backup:status', () => backupStatus);
-  ipcMain.handle('backup:choose', async () => {
-    const r = await dialog.showOpenDialog(dashboard, {
-      title: 'Choose a folder for daily backups',
-      properties: ['openDirectory', 'createDirectory'],
-    });
-    if (r.canceled || !r.filePaths[0]) return null;
-    mutate((l) => {
-      l.settings.backupFolder = r.filePaths[0];
-    });
-    return runBackup(true);
-  });
-  ipcMain.handle('backup:off', () => {
-    mutate((l) => {
-      l.settings.backupFolder = '';
-    });
-    backupStatus = { at: 0, error: '' };
-    return backupStatus;
-  });
   ipcMain.handle('desktop:pairing', () => ({ token: pairing.token, connected: extensionConnected() }));
   ipcMain.handle('desktop:resetPairing', () => {
     pairing = { token: newToken() };
@@ -927,8 +846,7 @@ app.whenReady().then(() => {
   ensurePopup();
   watchSharedLibraries();
   syncAllShared();
-  runBackup();
-  setInterval(() => runBackup(), 60 * 60_000);
+  startDailyBackups();
   setInterval(() => {
     if (lib.subscriptions.some((s) => s.url)) syncAllShared();
   }, 15 * 60_000);
@@ -983,12 +901,7 @@ app.whenReady().then(() => {
       extensionConnected,
       shortcuts: () => lib.snippets.map((s) => s.shortcut),
       focusApp,
-      backupTo: (folder) => {
-        mutate((l) => {
-          l.settings.backupFolder = folder;
-        });
-        return runBackup(true);
-      },
+      backupTo,
     });
 });
 

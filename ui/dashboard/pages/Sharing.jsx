@@ -92,6 +92,7 @@ export function SharingPage({ lib, update, toast }) {
                     {s.role === 'owner' ? (
                       <>
                         Owner
+                        <div class="small muted">{accessSummary(s.access)}</div>
                         <div>
                           <button class="ab-btn small ghost" onClick={() => setAccessFor(s.id)}>
                             Who can edit
@@ -101,7 +102,9 @@ export function SharingPage({ lib, update, toast }) {
                     ) : (
                       <>
                         {s.role === 'editor' ? 'Can edit' : 'View only'}
-                        <div class="small muted">{s.url ? 'Web links are view only' : 'Set by the owner'}</div>
+                        <div class="small muted">
+                          {s.url ? 'Web links are view only' : s.access ? 'Set by the owner' : 'The owner has not chosen yet'}
+                        </div>
                       </>
                     )}
                   </td>
@@ -299,6 +302,14 @@ function CreateSharedDialog({ lib, onClose, toast }) {
       </p>
     </Modal>
   );
+}
+
+// What the owner's row says about everyone else's access. Libraries made before 1.3.0 have no choice saved.
+function accessSummary(access) {
+  if (!access) return 'Anyone who can write to the file can edit';
+  if (access.others === 'edit') return 'Everyone can edit';
+  const n = (access.editors || []).length;
+  return n ? `View only, ${n} ${n === 1 ? 'person' : 'people'} can edit` : 'Everyone else can view only';
 }
 
 function OthersChoice({ value, onChange }) {

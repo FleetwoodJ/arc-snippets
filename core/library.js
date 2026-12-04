@@ -387,8 +387,10 @@ const sameName = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toL
  * @returns {'owner' | 'editor' | 'viewer'}
  */
 export function accessRole(access, name, writable = true) {
-  if (sameName(access.owner, name)) return 'owner';
+  // Names are typed by each person, so they only count for someone who can write to the file anyway:
+  // the folder's own permissions are the real lock.
   if (!writable) return 'viewer';
+  if (sameName(access.owner, name)) return 'owner';
   if (access.others === 'edit' || (access.editors || []).some((e) => sameName(e, name))) return 'editor';
   return 'viewer';
 }
@@ -408,7 +410,8 @@ export function applySharedUpdate(lib, sub, data, { writable = true } = {}) {
   if (data.access && (data.access.at || 0) > (sub.access?.at || 0)) sub.access = data.access;
   let role = sub.role;
   if (sub.url) role = 'viewer';
-  else if (sub.access && sub.role !== 'owner') role = accessRole(sub.access, lib.profile?.name, writable);
+  // The owner's choice stands on the owner's computer, unless the file can no longer be written to there.
+  else if (sub.access && (sub.role !== 'owner' || !writable)) role = accessRole(sub.access, lib.profile?.name, writable);
   if (role !== sub.role) {
     if (sub.lastSync) changes.push(ROLE_CHANGED[role]);
     sub.role = role;

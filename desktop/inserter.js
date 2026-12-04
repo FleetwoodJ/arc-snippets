@@ -63,6 +63,30 @@ export async function restoreClipboard(saved) {
     // nothing else to do: the snippet's text stays on the clipboard
   }
 }
+/**
+ * Copies whatever is selected in the app in front, and puts back what the person had copied before,
+ * whatever happens. Gives empty text when nothing was selected or the copy failed.
+ * @returns {Promise<{ text: string, html: string }>}
+ */
+export async function copySelection() {
+  let saved = null;
+  let got = { text: '', html: '' };
+  try {
+    saved = await saveClipboard();
+    clipboard.clear();
+    tap(K.C, [PASTE_MOD]);
+    for (let i = 0; i < 12 && !got.text; i++) {
+      await sleep(60);
+      got = await readClipboard();
+    }
+  } catch {
+    got = { text: '', html: '' };
+  } finally {
+    await restoreClipboard(saved);
+  }
+  return got;
+}
+
 export const writeSnippet = (text, html) =>
   clipboard.write([new ClipboardItem(html ? { 'text/plain': text, 'text/html': html } : { 'text/plain': text })]);
 

@@ -75,6 +75,7 @@ test('who can edit a shared library follows what its owner saved in the file', (
   assert.equal(accessRole(view, ' sam patel '), 'editor', 'named editors match whatever the case and spaces');
   assert.equal(accessRole(view, 'Sam Patel', false), 'viewer', 'nobody can edit a file they cannot write to');
   assert.equal(accessRole(view, 'Alex Morgan'), 'owner', "the owner's other computers are recognised");
+  assert.equal(accessRole(view, 'Alex Morgan', false), 'viewer', "typing the owner's name gives nothing without write access to the file");
   assert.equal(accessRole(view, ''), 'viewer', 'an empty name is never the owner or an editor');
   assert.equal(accessRole({ others: 'edit' }, 'Jo Smith'), 'editor');
 
@@ -110,6 +111,8 @@ test('the owner keeps control, and a web link is always view only', () => {
   applySharedUpdate(lib, own, { kind: EXPORT_KIND, access: { others: 'edit', at: 5 }, folders: [] });
   assert.equal(own.role, 'owner');
   assert.equal(own.access.others, 'view', "an older file does not undo the owner's choice");
+  applySharedUpdate(lib, own, { kind: EXPORT_KIND, folders: [] }, { writable: false });
+  assert.equal(own.role, 'viewer', 'an owner who can no longer write to the file can only view it');
 
   const link = { id: 'sub_link', url: 'https://example.com/team.json', role: 'editor', lastSync: 1 };
   lib.subscriptions.push(link);
