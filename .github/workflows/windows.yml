@@ -48,6 +48,10 @@ jobs:
         run: npm run check
       - name: Desktop app starts on Windows on ARM
         if: success() || failure()
+        env:
+          # No new window can come to the front on this runner, so typing into another app is skipped
+          # there with a note, instead of failing. The x64 jobs still type into Notepad.
+          ARC_START_CHECK_NO_FRONT: '1'
         run: |
           # This runner opens a Microsoft account sign-in window, Windows Search and a WSL console, which
           # would stay in front of Notepad. The Notepad check also closes any such panel it finds in front.
