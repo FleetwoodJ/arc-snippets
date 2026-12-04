@@ -34,6 +34,13 @@ contextBridge.exposeInMainWorld('arcPlatform', {
     pairing: () => ipcRenderer.invoke('desktop:pairing'),
     resetPairing: () => ipcRenderer.invoke('desktop:resetPairing'),
   },
+  updates: {
+    status: () => ipcRenderer.invoke('updates:status'),
+    check: () => ipcRenderer.invoke('updates:check'),
+    install: () => ipcRenderer.invoke('updates:install'),
+    openPage: () => ipcRenderer.invoke('updates:page'),
+    onChange: (cb) => listen('updates:changed', cb),
+  },
 });
 
 contextBridge.exposeInMainWorld('arcPopup', {

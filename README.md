@@ -24,6 +24,8 @@ It runs as a desktop app on Windows and macOS, and as an extension for Google Ch
 
 → **Sharing without a server.** Keep a shared library file on OneDrive, SharePoint or a network drive, with owner, editor and viewer roles, change history, comments and change notifications. Or export and import folders as files.
 
+→ **Updates built in.** The desktop app tells you when a new version is ready and installs it for you, keeping your snippets and settings.
+
 → **Time saved.** How many snippets you inserted, characters typed for you, and hours and money saved.
 
 → **Draft with AI (optional).** Describe a snippet and Claude writes it, using your own Anthropic API key. It stays hidden until you add a key. The desktop app keeps the key encrypted with the system keychain (macOS) or Windows data protection; the browser extension keeps it in the extension's own local storage. Either way it is never synced, backed up or shared.
@@ -40,13 +42,13 @@ Screenshots use made-up demo data.
 
 ## Install
 
-Download the files from the [latest release](../../releases/latest).
+Download the files from the [latest release](https://github.com/FleetwoodJ/arc-snippets-releases/releases/latest). The desktop app checks the same page and offers each new version itself, under Settings, General, Updates.
 
-**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.0-windows.exe`, or use `Arc-Snippets-1.2.0-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
+**Windows 10 and 11.** Run `Arc-Snippets-Setup-1.2.1-windows.exe`, or use `Arc-Snippets-1.2.1-windows-portable.exe` with no install. The builds are not code signed yet, so Windows SmartScreen may warn you: choose More info, then Run anyway.
 
-**macOS 12 or later.** Open `Arc-Snippets-1.2.0-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.0-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
+**macOS 12 or later.** Open `Arc-Snippets-1.2.1-mac-apple-silicon.dmg` or `Arc-Snippets-1.2.1-mac-intel.dmg` and drag Arc Snippets to Applications. The app is not notarised yet, so the first time, right-click it and choose Open. Then allow it under System Settings, Privacy and Security, Accessibility, so it can see shortcuts and type snippets.
 
-**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.0.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
+**Chrome and Edge.** Unzip `Arc-Snippets-extension-1.2.1.zip`, open `chrome://extensions` or `edge://extensions`, switch on Developer mode, choose Load unpacked and select the unzipped folder.
 
 **Connect the two.** In the desktop app, open Settings and copy the connection code. Paste it into the extension's Settings. The extension then handles Chrome and Edge, and the desktop app handles everything else, so snippets never expand twice. Google Docs and Slides are the exception: they draw text on a canvas that browser extensions cannot type into, so the desktop app handles them, recognising them from the window title.
 
@@ -84,11 +86,17 @@ npm start
 npm run dist:all
 ```
 
-`npm run dist:all` writes the macOS .dmg files, the Windows installer and portable app, and the extension zip to `release/`. `npm run icons` regenerates the icons.
+`npm run dist:all` writes the macOS .dmg files, the Windows installer and portable app, and the extension zip to `release/`, then removes the unpacked app folders so they do not show up in Launchpad. `npm run icons` regenerates the icons.
+
+To try a build on this Mac, `npm run install:mac` quits Arc Snippets, installs the new build over it and opens it again. Your snippets and settings are kept.
+
+To ship a version, raise `version` in `package.json` and `extension/manifest.json`, run `npm run dist:all`, then `npm run release -- --notes notes.md`. That publishes the installers to [arc-snippets-releases](https://github.com/FleetwoodJ/arc-snippets-releases), and every installed desktop app offers the update within a few hours.
 
 ## Privacy and security
 
-Everything stays on your device. Arc Snippets has no account and no server. Data leaves your device only when you choose to: a shared library file you set up, a web address a snippet loads, or AI drafting, which sends your description to Anthropic using your own key.
+Everything stays on your device. Arc Snippets has no account and no server. Data leaves your device only when you choose to: a shared library file you set up, a web address a snippet loads, or AI drafting, which sends your description to Anthropic using your own key. The desktop app also asks the public releases page which version is newest; that check sends nothing about you, and you can turn it off under Settings, General, Updates.
+
+→ **Updates are checked before they install.** The app only downloads from the Arc Snippets releases page, and checks each download against the size and SHA-256 fingerprint GitHub publishes for it before installing.
 
 → **Web addresses need your approval.** A snippet that loads from or sends to a web address (`{urlload}`, `{urlsend}`) asks you to allow that address the first time, so a snippet from a shared library or an imported file cannot send your text anywhere you have not approved. Manage the list under Settings, AI and web.
 

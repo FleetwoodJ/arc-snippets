@@ -257,3 +257,6 @@ textarea.tryit { width: 100%; max-width: 720px; display: block; }
 .prop-add .input { max-width: 320px; flex: 1; }
 .empty-note { margin: 10px 0 0; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 8px; font-size: 13px; color: var(--muted); }
 .panel ul.arrows { margin-top: 8px; }
+
+.progress { height: 6px; border-radius: 3px; background: var(--surface-alt); border: 1px solid var(--line); overflow: hidden; margin-top: 12px; }
+.progress span { display: block; height: 100%; background: var(--arc-green); transition: width .2s; }

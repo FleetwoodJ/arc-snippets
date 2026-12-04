@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   siteBlocklist: [],        // extension: hostnames where expansion is off
   allowedHosts: [],         // web hosts that {urlload} and {urlsend} may contact, approved by the user
   notifyOnSharedChanges: true,
+  checkUpdates: true,       // desktop: look for new versions on the public releases page
 };
 
 export function emptyLibrary() {

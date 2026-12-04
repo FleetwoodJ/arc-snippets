@@ -1,7 +1,7 @@
 {
   "name": "arc-snippets",
   "productName": "Arc Snippets",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Arc Snippets: snippets and smart templates that type for you in any app. Free, no limits.",
   "author": "Arc (U.K.) Systems Ltd",
   "license": "UNLICENSED",
@@ -13,10 +13,12 @@
     "test": "node --test core/test/*.test.js",
     "start": "npm run build && electron .",
     "icons": "node scripts/icons.mjs",
-    "dist:mac": "npm run build && electron-builder --mac --publish never",
-    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never && node scripts/tidy-release.mjs",
+    "dist:win": "npm run build && electron-builder --win --publish never && node scripts/tidy-release.mjs",
     "dist:ext": "npm run build && node scripts/zip-extension.mjs",
-    "dist:all": "npm run build && electron-builder --mac --win --publish never && node scripts/zip-extension.mjs"
+    "dist:all": "npm run build && electron-builder --mac --win --publish never && node scripts/zip-extension.mjs && node scripts/tidy-release.mjs",
+    "install:mac": "node scripts/install-mac.mjs",
+    "release": "node scripts/publish.mjs"
   },
   "build": {
     "appId": "uk.co.arcsystems.arcsnippets",

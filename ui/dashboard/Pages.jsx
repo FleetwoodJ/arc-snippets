@@ -435,6 +435,7 @@ function GeneralSettings({ lib, set, toast }) {
       </div>
       </section>
 
+      {p.updates && <UpdatesPanel lib={lib} set={set} />}
       {p.kind === 'desktop' && <DesktopSettings lib={lib} set={set} toast={toast} />}
       {p.kind === 'extension' && <ExtensionSettings lib={lib} set={set} toast={toast} />}
     </>
@@ -515,6 +516,41 @@ function AllowedHosts({ lib, set }) {
       )}
       </section>
     </>
+  );
+}
+
+function UpdatesPanel({ lib, set }) {
+  const u = getPlatform().updates;
+  const [st, setSt] = useState(null);
+  useEffect(() => { u.status().then(setSt); return u.onChange(setSt); }, []);
+  if (!st) return null;
+  const auto = lib.settings.checkUpdates !== false;
+  const busy = ['checking', 'downloading', 'installing'].includes(st.status);
+  let line;
+  switch (st.status) {
+    case 'checking': line = 'Checking for updates...'; break;
+    case 'current': line = `You have the latest version, ${st.current}.`; break;
+    case 'available': line = `Version ${st.latest} is ready. You have ${st.current}.`; break;
+    case 'downloading': line = `Downloading version ${st.latest}... ${st.progress}%`; break;
+    case 'installing': line = `Installing version ${st.latest}. Arc Snippets will close and open again.`; break;
+    case 'saved': line = st.message; break;
+    default: line = `You have version ${st.current}.`;
+  }
+  return (
+    <section class="panel">
+      <div class="panel-row">
+        <div>
+          <h3>Updates</h3>
+          <p class="muted small" aria-live="polite">{line}</p>
+          {st.error && <p class="small warn" role="alert">{st.error}</p>}
+        </div>
+        {st.status === 'available'
+          ? <button class="ab-btn" onClick={() => (st.canInstall ? u.install() : u.openPage())}>{st.canInstall ? 'Update now' : 'Download'}</button>
+          : <button class="ab-btn ghost" disabled={busy} onClick={() => u.check()}>Check for updates</button>}
+      </div>
+      {st.status === 'downloading' && <div class="progress" role="progressbar" aria-valuenow={st.progress} aria-valuemin={0} aria-valuemax={100}><span style={`width:${st.progress}%`} /></div>}
+      <label class="check" style="margin-top:8px"><input type="checkbox" checked={auto} onChange={(e) => set({ checkUpdates: e.currentTarget.checked })} /><span>Check automatically and tell me when a new version is ready<br /><span class="muted small">Only asks the public releases page which version is newest. Nothing about you is sent.</span></span></label>
+    </section>
   );
 }
 

@@ -13,6 +13,7 @@ import { foregroundApp, focusApp, isBrowser, isExcluded, windowTitle, isGoogleCa
 import { runSteps, deleteChars } from './inserter.js';
 import { readJson, writeJson, writeFileAtomic, newToken } from './storage.js';
 import { startSyncServer } from './syncserver.js';
+import { checkForUpdates, installUpdate, openReleasePage, updateState, onUpdateChange, startUpdateChecks } from './updater.js';
 
 const isMac = process.platform === 'darwin';
 const OS = isMac ? 'mac' : process.platform === 'win32' ? 'win' : 'linux';
@@ -306,6 +307,9 @@ function updateTray() {
     { label: `Search snippets${hk ? `  (${hk})` : ''}`, click: () => openAssistant() },
     { label: 'New snippet', click: () => showDashboard('snippets') },
     { type: 'separator' },
+    updateState().status === 'available'
+      ? { label: `Update to version ${updateState().latest}...`, click: () => showDashboard('settings/general') }
+      : { label: 'Check for updates', click: () => checkForUpdates().then((s) => notify(s.status === 'available' ? `Version ${s.latest} is ready. Open Settings to update.` : s.status === 'current' ? `You have the latest version, ${s.current}.` : s.error)) },
     { label: on ? 'Pause shortcuts' : 'Turn shortcuts back on', click: () => mutate((l) => { l.settings = { ...l.settings, expansionEnabled: !on }; }) },
     ...(isMac && !accessibilityOk() ? [{ label: 'Allow Accessibility access...', click: requestAccessibility }] : []),
     ...(!hookRunning && accessibilityOk() ? [{ label: 'Keyboard listener not running', enabled: false }] : []),
@@ -499,6 +503,10 @@ function registerIpc() {
   ipcMain.handle('desktop:resetPairing', () => { pairing = { token: newToken() }; writeJson('pairing.json', pairing); extensionSeenAt = 0; return { token: pairing.token, connected: false }; });
   ipcMain.handle('shared:sync', () => syncAllShared());
   ipcMain.handle('app:info', () => ({ os: OS, version: app.getVersion() }));
+  ipcMain.handle('updates:status', () => updateState());
+  ipcMain.handle('updates:check', () => checkForUpdates());
+  ipcMain.handle('updates:install', () => installUpdate());
+  ipcMain.handle('updates:page', () => openReleasePage());
   ipcMain.handle('popup:insert', popupOnly((e, steps, meta) => insertFromPopup(Array.isArray(steps) ? steps : [], meta)));
   ipcMain.handle('popup:cancel', popupOnly(() => cancelPopup()));
   ipcMain.handle('popup:dashboard', popupOnly((e, route) => { cancelPopup(); showDashboard(typeof route === 'string' ? route : ''); }));
@@ -532,6 +540,8 @@ app.whenReady().then(() => {
   watchSharedLibraries();
   syncAllShared();
   setInterval(() => { if (lib.subscriptions.some((s) => s.url)) syncAllShared(); }, 15 * 60_000);
+  onUpdateChange((s) => { updateTray(); if (dashboard && !dashboard.isDestroyed()) dashboard.webContents.send('updates:changed', s); });
+  startUpdateChecks({ enabled: () => lib.settings.checkUpdates !== false, onOpen: () => showDashboard('settings/general') });
   startSyncServer({
     token: () => pairing.token,
     version: app.getVersion(),
@@ -554,6 +564,6 @@ app.whenReady().then(() => {
 
 // Settings that belong to this computer stay as they are when the extension sends its copy.
 function pickDesktopSettings(s) {
-  const { assistantHotkey, keyboardLayout, launchAtLogin, restoreClipboard, excludedApps, ignoreBrowsersWhenExtensionConnected, ai } = s;
-  return { assistantHotkey, keyboardLayout, launchAtLogin, restoreClipboard, excludedApps, ignoreBrowsersWhenExtensionConnected, ai };
+  const { assistantHotkey, keyboardLayout, launchAtLogin, restoreClipboard, excludedApps, ignoreBrowsersWhenExtensionConnected, checkUpdates, ai } = s;
+  return { assistantHotkey, keyboardLayout, launchAtLogin, restoreClipboard, excludedApps, ignoreBrowsersWhenExtensionConnected, checkUpdates, ai };
 }
