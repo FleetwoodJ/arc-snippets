@@ -23,11 +23,16 @@ const settingsTabs = (kind) => [
 // Addresses from before the tabs were combined still open the right tab.
 const OLD_TABS = { app: 'typing', packs: 'commands', ai: 'commands' };
 
+/** The tab an address such as #/settings/typing opens. Anything unknown, or not offered here, opens General. */
+export function settingsTab(kind, asked) {
+  const id = OLD_TABS[asked] || asked;
+  return settingsTabs(kind).some(([t]) => t === id) ? id : 'general';
+}
+
 export function SettingsPage({ lib, update, route, toast }) {
   const p = getPlatform();
   const tabs = settingsTabs(p.kind);
-  const asked = OLD_TABS[route[1]] || route[1];
-  const tab = tabs.some(([id]) => id === asked) ? asked : 'general';
+  const tab = settingsTab(p.kind, route[1]);
   const set = (patch) =>
     update((l) => {
       l.settings = { ...l.settings, ...patch };

@@ -30,9 +30,12 @@ const step = (name, fn) => {
   }
 };
 
-const tests = readdirSync(join(root, 'core', 'test'))
-  .filter((f) => f.endsWith('.test.js'))
-  .map((f) => join(root, 'core', 'test', f));
+// The engine and library tests, then the dashboard's own.
+const tests = ['core/test', 'ui/test'].flatMap((d) =>
+  readdirSync(join(root, d))
+    .filter((f) => f.endsWith('.test.js'))
+    .map((f) => join(root, d, f)),
+);
 step('unit tests pass', () => execFileSync(process.execPath, ['--test', ...tests], { cwd: root, encoding: 'utf8', stdio: 'pipe' }));
 step('the type check finds no problems', () => {
   const { real } = typecheck(root);

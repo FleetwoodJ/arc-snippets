@@ -12,7 +12,7 @@
   "main": "build/desktop/main.cjs",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test core/test/*.test.js",
+    "test": "node --test core/test/*.test.js ui/test/*.test.js",
     "start": "npm run build && electron .",
     "icons": "node scripts/icons.mjs",
     "dist:mac": "npm run build && electron-builder --mac --publish never && node scripts/tidy-release.mjs",
