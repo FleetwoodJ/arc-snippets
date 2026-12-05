@@ -106,7 +106,7 @@ function FolderDialog({ lib, folder, update, onClose, toast }) {
               onChange={() => setF({ ...f, icon: id })}
               aria-label={label}
             />
-            <FolderIcon name={id} />
+            <FolderIcon name={id} colour={f.colour} />
           </label>
         ))}
       </fieldset>
