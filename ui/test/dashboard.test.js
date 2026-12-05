@@ -54,7 +54,7 @@ before(async () => {
       `export { scrub, buildDiagnostics } from ${from('ui/dashboard/diagnostics.js')};`,
       `export { settingsTab } from ${from('ui/dashboard/pages/Settings.jsx')};`,
       `export { resetTimeSaved } from ${from('ui/dashboard/pages/TimeSaved.jsx')};`,
-      `export { go } from ${from('ui/dashboard/store.js')};`,
+      `export { go, freshen } from ${from('ui/dashboard/store.js')};`,
     ].join('\n'),
   );
   const out = join(dir, 'dashboard.mjs');
@@ -222,4 +222,17 @@ test('Copy diagnostics leaves out email addresses, names in file paths and snipp
   for (const secret of ['Private greeting', 'Secret body', 'Sam Patel', 'sampatel', 'sam.patel@example.com']) {
     assert.ok(!text.includes(secret), `diagnostics must not include "${secret}"`);
   }
+});
+
+test("after a change, the library's lists are fresh copies, so every page redraws them", () => {
+  const lib = demoLibrary();
+  const { folders, snippets, settings } = lib;
+  const imported = { ...lib.folders[0], id: 'f_new', name: 'Imported' };
+  lib.folders.push(imported); // as an import does
+  dash.freshen(lib);
+  assert.notEqual(lib.folders, folders);
+  assert.notEqual(lib.snippets, snippets);
+  assert.notEqual(lib.settings, settings);
+  assert.ok(lib.folders.includes(imported), 'nothing is lost');
+  assert.deepEqual(lib.settings, settings);
 });

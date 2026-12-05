@@ -4,6 +4,17 @@ import { normaliseLibrary } from '../../core/library.js';
 
 // Holds the library, saves it (debounced) and picks up changes made elsewhere
 // (the desktop popup recording usage, shared libraries, the extension syncing).
+// Changes often add to the library's lists in place (an import pushes folders and snippets). Pages keep
+// lists worked out from lib.folders, lib.snippets and the like until those change, so after every change
+// each top-level list and record is a fresh copy, and every page sees it straight away.
+export function freshen(lib) {
+  for (const [key, value] of Object.entries(lib)) {
+    if (Array.isArray(value)) lib[key] = value.slice();
+    else if (value && typeof value === 'object') lib[key] = { ...value };
+  }
+  return lib;
+}
+
 export function useLibrary() {
   const [lib, setLib] = useState(null);
   const [saveError, setSaveError] = useState('');
@@ -43,6 +54,7 @@ export function useLibrary() {
     const l = libRef.current;
     if (!l) return;
     mutate(l);
+    freshen(l);
     l.updatedAt = Date.now();
     setLib({ ...l });
     dirty.current = true;

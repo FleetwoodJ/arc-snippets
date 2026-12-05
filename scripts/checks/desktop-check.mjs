@@ -204,6 +204,28 @@ app
     const copies = await win.webContents.executeJavaScript(`document.querySelector('.copy-list')?.innerText || ''`);
     check('a daily copy of the library is kept', copies.includes('Daily copy'), copies.slice(0, 80));
 
+    // Importing a file on the Snippets page shows its folder and snippets straight away (made-up data).
+    await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/snippets');
+    await sleep(700);
+    const importFile = {
+      kind: 'arc-snippets-folder',
+      folders: [
+        {
+          id: 'f_imported',
+          name: 'Imported replies',
+          snippets: [{ id: 's_imported', name: 'Imported thanks', shortcut: '/impthx', content: 'Thanks, Sam Patel', rich: false }],
+        },
+      ],
+    };
+    const shown = await win.webContents.executeJavaScript(`(async () => {
+      window.arcPlatform.openFile = async () => ({ name: 'replies.json', text: ${JSON.stringify(JSON.stringify(importFile))} });
+      document.querySelector('button[title="Import snippets from a JSON file"]').click();
+      await new Promise((r) => setTimeout(r, 500));
+      const tree = document.querySelector('.tree')?.innerText || '';
+      return { folder: tree.includes('Imported replies'), snippet: tree.includes('Imported thanks') };
+    })()`);
+    check('an imported file shows on Snippets straight away', shown.folder && shown.snippet, JSON.stringify(shown));
+
     // Selecting several snippets, moving them with Undo, and reordering folders from the keyboard.
     await win.loadURL(fileUrl(join(UI, 'dashboard.html')) + '#/snippets');
     await sleep(700);
