@@ -199,3 +199,13 @@ test('time saved is worked out from an average typing speed, with no money value
   assert.equal(s.hours, 1, '12,000 characters at 200 a minute is one hour');
   assert.ok(!('money' in s));
 });
+
+test('AI drafting recommends Haiku, and moves the old Opus default to it once', () => {
+  assert.equal(normaliseLibrary(null).settings.ai.model, 'claude-haiku-5-5');
+  const old = normaliseLibrary({ settings: { settingsVersion: 2, ai: { model: 'claude-opus-5-5' } } });
+  assert.equal(old.settings.ai.model, 'claude-haiku-5-5', 'the old default moves once');
+  const sonnet = normaliseLibrary({ settings: { settingsVersion: 2, ai: { model: 'claude-sonnet-5-5' } } });
+  assert.equal(sonnet.settings.ai.model, 'claude-sonnet-5-5', 'any other choice is kept');
+  const chosen = normaliseLibrary({ settings: { settingsVersion: 3, ai: { model: 'claude-opus-5-5' } } });
+  assert.equal(chosen.settings.ai.model, 'claude-opus-5-5', 'Opus chosen after the change stays');
+});

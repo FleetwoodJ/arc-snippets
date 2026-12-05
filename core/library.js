@@ -26,13 +26,13 @@ export const DEFAULT_SETTINGS = {
   ignoreBrowsersWhenExtensionConnected: true,
   launchAtLogin: true,
   packs: { randomize: false, gmail: false, linkedin: false, text: false }, // all off until switched on in Settings
-  ai: { model: 'claude-opus-5-5', hasKey: false }, // the key itself is kept outside the library, on each device
+  ai: { model: 'claude-haiku-5-5', hasKey: false }, // the key itself is kept outside the library, on each device
   siteBlocklist: [], // extension: hostnames where expansion is off
   allowedHosts: [], // web hosts that {urlload} and {urlsend} may contact, approved by the user
   notifications: 'all', // 'all', 'problems' (only things that went wrong or need you) or 'off'
   checkUpdates: true, // desktop: look for new versions on the public releases page
   backupFolder: '', // desktop: a folder to keep a copy of the library in every day; off until one is chosen
-  settingsVersion: 2, // raised when a stored setting needs a one-off change on update
+  settingsVersion: 3, // raised when a stored setting needs a one-off change on update
 };
 
 /**
@@ -89,6 +89,9 @@ export function normaliseLibrary(lib) {
   if (!['system', 'light', 'dark'].includes(out.settings.theme)) out.settings.theme = 'system';
   // 1.2.7: follow the computer's light or dark setting again, once, for libraries saved before it.
   if (!(lib.settings?.settingsVersion >= 2)) out.settings.theme = 'system';
+  // 1.3.6: AI drafting recommends Haiku, which uses far less of a person's Anthropic usage. Opus was the
+  // default before, so it moves to Haiku once; anyone who wants Opus can choose it again.
+  if (!(lib.settings?.settingsVersion >= 3) && out.settings.ai.model === 'claude-opus-5-5') out.settings.ai.model = 'claude-haiku-5-5';
   out.settings.settingsVersion = DEFAULT_SETTINGS.settingsVersion;
   delete out.settings.insertMethod;
   delete out.settings.showTrayIcon;

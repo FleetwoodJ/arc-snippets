@@ -2,7 +2,8 @@
 // so the API key never touches web pages. Uses the user's own key (Settings), stored only on their device.
 import Anthropic from '@anthropic-ai/sdk';
 
-export const DEFAULT_MODEL = 'claude-opus-5-5';
+// Drafting a snippet is a short, simple task, so the quickest model, which uses the least, is the default.
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
 
 export async function draftWithClaude({ apiKey, model, system, prompt }) {
   if (!apiKey) throw new Error('Add your Anthropic API key in Settings to use AI drafting.');
@@ -11,7 +12,7 @@ export async function draftWithClaude({ apiKey, model, system, prompt }) {
   try {
     response = await client.beta.messages.create({
       model: model || DEFAULT_MODEL,
-      max_tokens: 16000,
+      max_tokens: 4000, // plenty for a snippet, and a cap on what one draft can use
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system,

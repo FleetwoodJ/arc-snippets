@@ -55,16 +55,20 @@ export function AiSettings({ lib, set, toast }) {
           </div>
         )}
       </Setting>
-      <Setting id="set-model" title="Model">
+      <Setting
+        id="set-model"
+        title="Model"
+        hint="Haiku is quick and uses the least of your Anthropic usage. Sonnet and Opus write more carefully but use more."
+      >
         <select
           class="select"
           value={ai.model}
           onChange={(e) => set({ ai: { ...ai, model: e.currentTarget.value } })}
-          {...named('set-model', false)}
+          {...named('set-model')}
         >
-          <option value="claude-opus-5-5">Claude Opus 5.5 (recommended)</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 (recommended)</option>
           <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
-          <option value="claude-haiku-5-5">Claude Haiku 5.5</option>
+          <option value="claude-opus-5-5">Claude Opus 5.5</option>
         </select>
       </Setting>
     </Group>
