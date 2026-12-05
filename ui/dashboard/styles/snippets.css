@@ -646,6 +646,12 @@ textarea.input {
 .folder-chip[data-colour='pink'] {
   --chip: #fbd9e8;
 }
+.folder-chip[data-colour='red'] {
+  --chip: #ffc8c2;
+}
+.folder-chip[data-colour='yellow'] {
+  --chip: #fff0b3;
+}
 .folder-chip[data-colour='peach'] {
   --chip: #fde0cc;
 }

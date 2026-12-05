@@ -13,15 +13,17 @@ export const FOLDER_ICONS = {
   doc: ['Document', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7'],
 };
 
-// Pastel colours a folder can have, drawn as a soft tile behind its icon (a faint tint in dark mode).
-// No red or yellow: in Arc those mean errors and warnings. The values are in snippets.css.
+// Pastel colours a folder can have, drawn as a soft tile behind its icon. The values are in snippets.css.
+// Red and yellow are soft pastels, well apart from the strong red and yellow Arc uses for errors and warnings.
 export const FOLDER_COLOURS = {
   mint: 'Mint',
   sky: 'Sky',
   aqua: 'Aqua',
   lavender: 'Lavender',
   pink: 'Pink',
+  red: 'Red',
   peach: 'Peach',
+  yellow: 'Yellow',
   stone: 'Stone',
 };
 
