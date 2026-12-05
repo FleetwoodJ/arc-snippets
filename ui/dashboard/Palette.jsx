@@ -24,7 +24,7 @@ function pages(kind) {
   ];
 }
 
-// Individual settings, so typing "typing speed" or "backup" goes straight to the right tab.
+// Individual settings, so typing "theme" or "backup" goes straight to the right tab.
 // [label, page, extra words people may type, where it exists]
 const SETTINGS = [
   ['Date and number language', 'settings/general', 'locale region format'],
@@ -32,8 +32,6 @@ const SETTINGS = [
   ['Start when I sign in', 'settings/general', 'login startup launch', 'desktop'],
   ['Notifications', 'settings/general', 'alerts', 'apps'],
   ['Updates', 'settings/general', 'version check', 'desktop'],
-  ['Typing speed', 'settings/general', 'characters minute time saved'],
-  ['Value of an hour', 'settings/general', 'money rate currency'],
   ['Reset time saved', 'settings/general', 'clear statistics zero figures'],
   ['Copy diagnostics', 'settings/general', 'support problem report bug version'],
   ['Search snippets hotkey', 'settings/typing', 'keyboard shortcut', 'apps'],

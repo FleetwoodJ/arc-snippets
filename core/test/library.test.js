@@ -188,3 +188,14 @@ test('selected text becomes a snippet in a folder of your own, named after its f
     'a folder of your own is made when there is none',
   );
 });
+
+test('time saved is worked out from an average typing speed, with no money value', async () => {
+  const { usageSummary, TYPING_SPEED } = await import('../library.js');
+  const lib = normaliseLibrary({ settings: { typingSpeed: 900, hourlyRate: 50, currency: 'EUR' } });
+  assert.equal(TYPING_SPEED, 200);
+  for (const old of ['typingSpeed', 'hourlyRate', 'currency']) assert.ok(!(old in lib.settings), `${old} is no longer kept`);
+  lib.usage.daily['2026-12-01'] = { count: 6, chars: 12000 };
+  const s = usageSummary(lib);
+  assert.equal(s.hours, 1, '12,000 characters at 200 a minute is one hour');
+  assert.ok(!('money' in s));
+});

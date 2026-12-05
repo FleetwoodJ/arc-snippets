@@ -11,13 +11,13 @@ export function uid(prefix = '') {
   return prefix + r;
 }
 
+// Time saved assumes an average typing speed: 200 characters a minute, about 40 words.
+export const TYPING_SPEED = 200;
+
 export const DEFAULT_SETTINGS = {
   locale: 'en-GB',
   keyboardLayout: 'uk',
   theme: 'system',
-  typingSpeed: 200, // characters per minute, used for time saved
-  hourlyRate: 30, // value of an hour, used for money saved
-  currency: 'GBP',
   expansionEnabled: true,
   assistantHotkey: 'CommandOrControl+Shift+/',
   restoreClipboard: true,
@@ -82,6 +82,10 @@ export function normaliseLibrary(lib) {
   if (!['all', 'problems', 'off'].includes(out.settings.notifications)) out.settings.notifications = 'all';
   if (lib.settings?.notifyOnSharedChanges === false && !lib.settings?.notifications) out.settings.notifications = 'problems';
   delete out.settings.notifyOnSharedChanges;
+  // Time saved no longer asks for a typing speed or works out a money value.
+  delete out.settings.typingSpeed;
+  delete out.settings.hourlyRate;
+  delete out.settings.currency;
   if (!['system', 'light', 'dark'].includes(out.settings.theme)) out.settings.theme = 'system';
   // 1.2.7: follow the computer's light or dark setting again, once, for libraries saved before it.
   if (!(lib.settings?.settingsVersion >= 2)) out.settings.theme = 'system';
@@ -262,14 +266,13 @@ export function unusedSnippets(lib, days = 90, now = Date.now()) {
 }
 
 export function usageSummary(lib, days = 30) {
-  const s = lib.settings;
   let count = 0,
     chars = 0;
   for (const d of Object.values(lib.usage.daily)) {
     count += d.count;
     chars += d.chars;
   }
-  const minutes = chars / (s.typingSpeed || 200);
+  const minutes = chars / TYPING_SPEED;
   const hours = minutes / 60;
   const series = [];
   const today = new Date();
@@ -284,7 +287,7 @@ export function usageSummary(lib, days = 30) {
     .filter((x) => x.snippet)
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
-  return { count, chars, hours, money: hours * (s.hourlyRate || 0), series, top };
+  return { count, chars, hours, series, top };
 }
 
 // ---- export / import of folders ----

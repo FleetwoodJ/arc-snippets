@@ -2,8 +2,6 @@
 import { getPlatform } from '../../platform.js';
 
 export const modKey = () => (getPlatform().os === 'mac' ? 'Cmd' : 'Ctrl');
-export const fmtMoney = (n, currency) =>
-  new Intl.NumberFormat('en-GB', { style: 'currency', currency: currency || 'GBP', maximumFractionDigits: 0 }).format(n || 0);
 export const fmtInt = (n) => new Intl.NumberFormat('en-GB').format(Math.round(n || 0));
 
 /**

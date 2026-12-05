@@ -1,8 +1,8 @@
 // Time saved, on Home: totals, a chart of snippets per day and the most used snippets.
 import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
-import { usageSummary, resetUsage, unusedSnippets } from '../../../core/library.js';
+import { usageSummary, resetUsage, unusedSnippets, TYPING_SPEED } from '../../../core/library.js';
 import { getPlatform } from '../../platform.js';
-import { fmtMoney, fmtInt } from './common.jsx';
+import { fmtInt } from './common.jsx';
 
 function BarChart({ series, label }) {
   const [hover, setHover] = useState(null);
@@ -164,7 +164,7 @@ export function TimeSaved({ lib, update, toast }) {
   return (
     <section aria-labelledby="time-saved">
       <h2 id="time-saved">Time saved</h2>
-      <div class="grid cols-4">
+      <div class="grid cols-3">
         <div class="tile">
           <div class="v">{fmtInt(s.count)}</div>
           <div class="l">Snippets inserted, all time</div>
@@ -186,14 +186,9 @@ export function TimeSaved({ lib, update, toast }) {
             </>
           )}
         </div>
-        <div class="tile">
-          <div class="v">{fmtMoney(s.money, lib.settings.currency)}</div>
-          <div class="l">Value of time saved</div>
-        </div>
       </div>
       <p class="muted small gap-top">
-        Worked out at {lib.settings.typingSpeed} characters a minute and {fmtMoney(lib.settings.hourlyRate, lib.settings.currency)} an hour.{' '}
-        <a href="#/settings/general">Change these</a>. These figures stay on this device.
+        Worked out at an average typing speed of about 40 words a minute. These figures stay on this device.
       </p>
       {s.count === 0 ? (
         <p class="empty-note gap-top">Use a shortcut in any app and the chart and your top snippets show up here.</p>
@@ -258,7 +253,7 @@ export function TimeSaved({ lib, update, toast }) {
                     <td class="mono">{t.snippet.shortcut}</td>
                     <td class="num">{t.count}</td>
                     <td class="num">{fmtInt(t.chars)}</td>
-                    <td class="num">{(t.chars / lib.settings.typingSpeed).toFixed(0)} min</td>
+                    <td class="num">{(t.chars / TYPING_SPEED).toFixed(0)} min</td>
                   </tr>
                 ))}
                 <tr class="total">
@@ -266,7 +261,7 @@ export function TimeSaved({ lib, update, toast }) {
                   <td />
                   <td class="num">{fmtInt(s.top.reduce((a, t) => a + t.count, 0))}</td>
                   <td class="num">{fmtInt(s.top.reduce((a, t) => a + t.chars, 0))}</td>
-                  <td class="num">{(s.top.reduce((a, t) => a + t.chars, 0) / lib.settings.typingSpeed).toFixed(0)} min</td>
+                  <td class="num">{(s.top.reduce((a, t) => a + t.chars, 0) / TYPING_SPEED).toFixed(0)} min</td>
                 </tr>
               </tbody>
             </table>

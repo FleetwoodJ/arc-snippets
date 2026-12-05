@@ -26,7 +26,7 @@ It runs as a desktop app on Windows and macOS, and as an extension for Google Ch
 
 → **Updates built in.** The desktop app tells you when a new version is ready and installs it for you, keeping your snippets and settings.
 
-→ **Home.** The dashboard opens on Home: a box to try your shortcuts in, your library at a glance, and the time saved: snippets inserted, characters typed for you, and hours and money saved. Select Arc Snippets at the top of the menu to come back to it.
+→ **Home.** The dashboard opens on Home: a box to try your shortcuts in, your library at a glance, and the time saved: snippets inserted, characters typed for you, and hours saved. Select Arc Snippets at the top of the menu to come back to it.
 
 → **Gets on with other expanders.** When it opens, the desktop app looks for other text expanders, such as Text Blaze, running on the computer or installed in Chrome and Edge, and says so on Home, as both would replace the same shortcuts. It reads only names, on your computer, and sends nothing.
 

@@ -65,35 +65,7 @@ export function GeneralSettings({ lib, set, update, toast }) {
         </Group>
       )}
 
-      <Group title="Time saved" note="Used to work out the time and money saved, shown on Home.">
-        <Setting id="set-speed" title="Typing speed" hint="Characters a minute. Most people type 150 to 250.">
-          <input
-            class="input set-num"
-            type="number"
-            min="50"
-            max="800"
-            value={s.typingSpeed}
-            onInput={(e) => set({ typingSpeed: Number(e.currentTarget.value) || 200 })}
-            {...named('set-speed')}
-          />
-        </Setting>
-        <Setting id="set-rate" title="Value of an hour">
-          <div class="set-pair">
-            <select class="select" value={s.currency} aria-label="Currency" onChange={(e) => set({ currency: e.currentTarget.value })}>
-              {['GBP', 'EUR', 'USD'].map((c) => (
-                <option>{c}</option>
-              ))}
-            </select>
-            <input
-              class="input set-num"
-              type="number"
-              min="0"
-              value={s.hourlyRate}
-              onInput={(e) => set({ hourlyRate: Number(e.currentTarget.value) || 0 })}
-              {...named('set-rate', false)}
-            />
-          </div>
-        </Setting>
+      <Group title="Time saved" note="Shown on Home. Worked out at an average typing speed of about 40 words a minute.">
         <Setting
           id="set-reset-time"
           title="Reset time saved"
