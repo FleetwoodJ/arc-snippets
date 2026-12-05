@@ -17,7 +17,7 @@ import {
 import { askText } from './dialogs.jsx';
 import { getPlatform } from '../platform.js';
 import { importFromFile } from './importer.js';
-import { FOLDER_ICONS, FolderIcon } from './folderIcons.jsx';
+import { FOLDER_ICONS, FOLDER_COLOURS, FolderIcon } from './folderIcons.jsx';
 
 const TRIGGERS = [
   ['start', 'Started by a word break', 'Fires when the shortcut starts a word. "/go" fires in "time to /go" but not "do/go". The default.'],
@@ -107,6 +107,22 @@ function FolderDialog({ lib, folder, update, onClose, toast }) {
               aria-label={label}
             />
             <FolderIcon name={id} />
+          </label>
+        ))}
+      </fieldset>
+      <fieldset class="icon-pick" disabled={folder.readOnly}>
+        <legend>Colour</legend>
+        {[['', 'No colour'], ...Object.entries(FOLDER_COLOURS)].map(([id, label]) => (
+          <label class={'icon-choice' + ((f.colour || '') === id ? ' on' : '')} title={label}>
+            <input
+              type="radio"
+              name="folder-colour"
+              class="sr-only"
+              checked={(f.colour || '') === id}
+              onChange={() => setF({ ...f, colour: id || undefined })}
+              aria-label={label}
+            />
+            <FolderIcon name={f.icon} colour={id} />
           </label>
         ))}
       </fieldset>
@@ -483,7 +499,7 @@ export function SnippetsPage({ lib, update, route, toast }) {
                       }}
                     >
                       <span class="caret" aria-hidden="true" />
-                      <FolderIcon name={f.icon} />
+                      <FolderIcon name={f.icon} colour={f.colour} />
                       <span>{f.name}</span>
                     </button>
                     {f.subscriptionId && <span class="tag">Shared</span>}

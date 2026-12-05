@@ -13,12 +13,31 @@ export const FOLDER_ICONS = {
   doc: ['Document', 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7'],
 };
 
-/** @param {{ name?: string }} props */
-export function FolderIcon({ name }) {
+// Pastel colours a folder can have, drawn as a soft tile behind its icon (a faint tint in dark mode).
+// No red or yellow: in Arc those mean errors and warnings. The values are in snippets.css.
+export const FOLDER_COLOURS = {
+  mint: 'Mint',
+  sky: 'Sky',
+  aqua: 'Aqua',
+  lavender: 'Lavender',
+  pink: 'Pink',
+  peach: 'Peach',
+  stone: 'Stone',
+};
+
+/** @param {{ name?: string, colour?: string }} props */
+export function FolderIcon({ name, colour }) {
   const icon = FOLDER_ICONS[name || 'folder'] || FOLDER_ICONS.folder;
-  return (
+  const svg = (
     <svg class="folder-icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d={icon[1]} />
     </svg>
+  );
+  return colour && FOLDER_COLOURS[colour] ? (
+    <span class="folder-chip" data-colour={colour}>
+      {svg}
+    </span>
+  ) : (
+    svg
   );
 }

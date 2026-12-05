@@ -607,3 +607,48 @@ textarea.input {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* Folder colours: a soft pastel tile behind the icon, with the icon in Arc dark, in light and dark mode alike */
+.folder-chip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--chip);
+}
+.folder-chip .folder-icon {
+  width: 14px;
+  height: 14px;
+  stroke: var(--arc-dark);
+}
+.icon-choice .folder-chip {
+  width: 26px;
+  height: 26px;
+}
+.icon-choice .folder-chip .folder-icon {
+  width: 16px;
+  height: 16px;
+}
+.folder-chip[data-colour='mint'] {
+  --chip: #c9f5e4;
+}
+.folder-chip[data-colour='sky'] {
+  --chip: #d4e6ff;
+}
+.folder-chip[data-colour='aqua'] {
+  --chip: #cdeff3;
+}
+.folder-chip[data-colour='lavender'] {
+  --chip: #e2dafc;
+}
+.folder-chip[data-colour='pink'] {
+  --chip: #fbd9e8;
+}
+.folder-chip[data-colour='peach'] {
+  --chip: #fde0cc;
+}
+.folder-chip[data-colour='stone'] {
+  --chip: #e4e1e8;
+}
